@@ -35,14 +35,14 @@ test('recipe target/beam elements exist in pickers with matching Z', () => {
   }
 });
 
-test('alpha decay chains: each alpha step drops Z by 2 and A by 4', () => {
+test('decay chains: alpha drops Z by 2 and A by 4; electron capture drops Z by 1', () => {
   for (const r of RECIPES) {
-    assert.ok(r.chain.length >= 3, r.id);
+    assert.ok(r.chain.length >= (r.z >= 104 ? 3 : 2), r.id);
     for (let i = 0; i < r.chain.length - 1; i++) {
       const a = r.chain[i]; const b = r.chain[i + 1];
-      assert.equal(a.mode, 'α', `${r.id} step ${i}`);
-      assert.equal(b.z, a.z - 2, `${r.id} step ${i} Z`);
-      assert.equal(b.A, a.A - 4, `${r.id} step ${i} A`);
+      assert.ok(['α', 'EC'].includes(a.mode), `${r.id} step ${i} mode`);
+      assert.equal(b.z, a.z - (a.mode === 'α' ? 2 : 1), `${r.id} step ${i} Z`);
+      assert.equal(b.A, a.A - (a.mode === 'α' ? 4 : 0), `${r.id} step ${i} A`);
       assert.equal(HEAVY[b.z]?.[0] ?? b.symbol, b.symbol, `${r.id} step ${i} symbol`);
     }
     assert.ok(['SF', 'EC', '…'].includes(r.chain.at(-1).mode), `${r.id} terminal`);
@@ -52,10 +52,11 @@ test('alpha decay chains: each alpha step drops Z by 2 and A by 4', () => {
 test('energy windows are sane', () => {
   for (const r of RECIPES) {
     const e = energyModel(r.target, r.beam, r.z);
-    assert.ok(e.barrierCM > 50 && e.barrierCM < 300, `${r.id} barrier ${e.barrierCM}`);
+    assert.ok(e.barrierCM > 10 && e.barrierCM < 300, `${r.id} barrier ${e.barrierCM}`);  // alpha beams sit near 20 MeV
     assert.ok(e.barrier > e.barrierCM, `${r.id} lab > cm`);
     assert.ok(e.lo < e.hi, r.id);
-    assert.ok(e.hi / e.lo <= 1.0601 && e.hi / e.lo >= 1.0299, `${r.id} width`);
+    if (e.lo * 0.03 >= 3) assert.ok(e.hi / e.lo <= 1.0601 && e.hi / e.lo >= 1.0299, `${r.id} width`);
+    else assert.ok(e.hi - e.lo >= 3 && e.hi / e.lo <= 1.2, `${r.id} light-beam width`);
     assert.ok(e.min < e.lo && e.hi < e.max, `${r.id} window inside slider`);
     const ints = Math.floor(e.hi) - Math.ceil(e.lo) + 1;
     assert.ok(ints >= 3, `${r.id} window holds ${ints} integer MeV values`);

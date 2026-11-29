@@ -118,7 +118,7 @@ function mount(root, ctx, params = {}) {
   function onTableSelect(sym) {
     if (seq || flight) return;
     const r = recipeForProduct(sym);
-    if (r) select(r.target.symbol, r.beam.symbol); else ctx.toast('This accelerator makes elements 104–118.');
+    if (r) select(r.target.symbol, r.beam.symbol); else ctx.toast('This element isn’t made in an accelerator. Try the refinery.');
   }
 
   // ---- setup controls ----
@@ -141,8 +141,9 @@ function mount(root, ctx, params = {}) {
     } else {
       const { target: t, beam: b, sum } = combo;
       let tail;
-      if (sum > 118) tail = `<span class="bad">beyond 118: nothing that heavy is known</span>`;
-      else if (sum < 104) tail = `<span class="bad">below 104: not a superheavy</span>`;
+      if (combo.recipe) tail = `<b>${combo.recipe.name}?</b>`;
+      else if (sum > 118) tail = `<span class="bad">beyond 118: nothing that heavy is known</span>`;
+      else if (sum < 104) tail = `<span class="bad">no known lab reaction makes element ${sum} this way</span>`;
       else tail = `<b>${combo.productName}?</b>`;
       mathEl.innerHTML = `${t.z} + ${b.z} = <b>${sum}</b> → ${tail}`;
       isoEl.textContent = `${iso(t.A, t.symbol)} + ${iso(b.A, b.symbol)}  (protons: target + beam)`;
@@ -297,7 +298,8 @@ function mount(root, ctx, params = {}) {
     if (sum > 118) return `${head}. Nothing heavier than 118 has ever been made. The heaviest, oganesson, came from ${how(sug)}.`;
     if (sum < 104) {
       const n = nameOfZ(sum);
-      return `${head}${n ? ` (${n.toLowerCase()})` : ''}, below the superheavy range this accelerator works in (104–118). For ${sug.name.toLowerCase()} (104), real labs used ${how(sug)}.`;
+      if (sug && sug.z === sum) return `${head}${n ? ` (${n.toLowerCase()})` : ''}, but not this way. Real labs made ${sug.name.toLowerCase()} from ${how(sug)}.`;
+      return `${head}${n ? ` (${n.toLowerCase()})` : ''}. This accelerator makes astatine, francium, elements 101–103 and the superheavies 104–118. For ${sug.name.toLowerCase()} (${sug.z}), real labs used ${how(sug)}.`;
     }
     return `${head} would be ${cb.productName.toLowerCase()}, but this pair is not in the lab's recipe book. Real labs used ${how(sug)}.`;
   }

@@ -8,20 +8,26 @@
 
 // Heavy targets: the isotope used as target material in the lab.
 export const TARGETS = [
+  { symbol: 'Au', z: 79, name: 'Gold', A: 197 },
   { symbol: 'Pb', z: 82, name: 'Lead', A: 208 },
   { symbol: 'Bi', z: 83, name: 'Bismuth', A: 209 },
   { symbol: 'Pu', z: 94, name: 'Plutonium', A: 244 },
   { symbol: 'Am', z: 95, name: 'Americium', A: 243 },
   { symbol: 'Cm', z: 96, name: 'Curium', A: 248 },
   { symbol: 'Bk', z: 97, name: 'Berkelium', A: 249 },
+  { symbol: 'U', z: 92, name: 'Uranium', A: 238 },
   { symbol: 'Cf', z: 98, name: 'Californium', A: 249 },
-];
+  { symbol: 'Es', z: 99, name: 'Einsteinium', A: 253 },
+].sort((a, b) => a.z - b.z);
 
 // Beam ions. `A` is the default isotope; a recipe may use another (Ni-64 for Rg).
 export const BEAMS = [
+  { symbol: 'He', z: 2, name: 'Helium (alpha)', A: 4 },
+  { symbol: 'B', z: 5, name: 'Boron', A: 10 },
   { symbol: 'C', z: 6, name: 'Carbon', A: 12 },
   { symbol: 'N', z: 7, name: 'Nitrogen', A: 15 },
   { symbol: 'O', z: 8, name: 'Oxygen', A: 18 },
+  { symbol: 'Ne', z: 10, name: 'Neon', A: 22 },
   { symbol: 'Ca', z: 20, name: 'Calcium', A: 48 },
   { symbol: 'Cr', z: 24, name: 'Chromium', A: 54 },
   { symbol: 'Fe', z: 26, name: 'Iron', A: 58 },
@@ -29,8 +35,9 @@ export const BEAMS = [
   { symbol: 'Zn', z: 30, name: 'Zinc', A: 70 },
 ];
 
-// Names for Z 100–118 (fallback when element data files are still empty).
+// Names for products (fallback when element data files are still empty).
 export const HEAVY = {
+  85: ['At', 'Astatine'], 87: ['Fr', 'Francium'],
   100: ['Fm', 'Fermium'], 101: ['Md', 'Mendelevium'], 102: ['No', 'Nobelium'], 103: ['Lr', 'Lawrencium'],
   104: ['Rf', 'Rutherfordium'], 105: ['Db', 'Dubnium'], 106: ['Sg', 'Seaborgium'], 107: ['Bh', 'Bohrium'],
   108: ['Hs', 'Hassium'], 109: ['Mt', 'Meitnerium'], 110: ['Ds', 'Darmstadtium'], 111: ['Rg', 'Roentgenium'],
@@ -145,6 +152,42 @@ export const RECIPES = [
     lab: 'Dubna (JINR) + LLNL', year: 2002,
     note: 'Named after Yuri Oganessian. Only about five atoms have ever been made.',
     chain: [step(294, 'Og', 118, '0.7 ms', 'α'), step(290, 'Lv', 116, '8 ms', 'α'), step(286, 'Fl', 114, '0.12 s', 'SF')],
+  },
+  // Lighter accelerator-made elements (Z 85–103). Half-lives rounded; chains approx (first steps only).
+  {
+    id: 'At', product: 'At', z: 85, name: 'Astatine', A: 211,
+    target: { symbol: 'Bi', z: 83, A: 209 }, beam: { symbol: 'He', z: 2, A: 4 }, neutrons: 2,
+    lab: 'Berkeley (Corson, MacKenzie & Segrè)', year: 1940,
+    note: 'Made by firing alpha particles at bismuth. Less than a gram exists in Earth’s whole crust at any moment.',
+    chain: [step(211, 'At', 85, '7.2 h', 'α'), step(207, 'Bi', 83, '32 y', 'EC')],
+  },
+  {
+    id: 'Fr', product: 'Fr', z: 87, name: 'Francium', A: 210,
+    target: { symbol: 'Au', z: 79, A: 197 }, beam: { symbol: 'O', z: 8, A: 18 }, neutrons: 5,
+    lab: 'Modern route (discovered by Marguerite Perey, 1939, in actinium decay)', year: 1939,
+    note: 'Labs make francium by hitting gold with oxygen ions, then trap a few thousand atoms with lasers to study them.',
+    chain: [step(210, 'Fr', 87, '3.2 min', 'α'), step(206, 'At', 85, '30 min', 'EC')],
+  },
+  {
+    id: 'Md', product: 'Md', z: 101, name: 'Mendelevium', A: 256,
+    target: { symbol: 'Es', z: 99, A: 253 }, beam: { symbol: 'He', z: 2, A: 4 }, neutrons: 1,
+    lab: 'Berkeley (Ghiorso, Seaborg et al.)', year: 1955,
+    note: 'The first element made one atom at a time: only 17 atoms were detected in the discovery.',
+    chain: [step(256, 'Md', 101, '77 min', 'EC'), step(256, 'Fm', 100, '2.6 h', 'SF')],
+  },
+  {
+    id: 'No', product: 'No', z: 102, name: 'Nobelium', A: 256,
+    target: { symbol: 'U', z: 92, A: 238 }, beam: { symbol: 'Ne', z: 10, A: 22 }, neutrons: 4,
+    lab: 'Dubna (JINR)', year: 1966,
+    note: 'Named after Alfred Nobel. Labs in Stockholm, Berkeley and Dubna all claimed it before Dubna’s result held up.',
+    chain: [step(256, 'No', 102, '2.9 s', 'α'), step(252, 'Fm', 100, '25 h', '…')],
+  },
+  {
+    id: 'Lr', product: 'Lr', z: 103, name: 'Lawrencium', A: 258,
+    target: { symbol: 'Cf', z: 98, A: 252 }, beam: { symbol: 'B', z: 5, A: 10 }, neutrons: 4,
+    lab: 'Berkeley (Ghiorso et al.)', year: 1961,
+    note: 'Named after Ernest Lawrence, who invented the cyclotron particle accelerator.',
+    chain: [step(258, 'Lr', 103, '3.9 s', 'α'), step(254, 'Md', 101, '10 min', 'EC')],
   },
   // Historical alternate: Berkeley's 1970 route to a longer-lived Rf isotope.
   {

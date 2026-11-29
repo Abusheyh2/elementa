@@ -24,7 +24,8 @@ export function energyModel(target, beam, productZ = target.z + beam.z) {
     barrierCM,
     barrier,                          // lab MeV
     lo: barrier,                      // sweet spot, lab MeV
-    hi: barrier * hiFactor(productZ),
+    // at least 3 MeV wide so light (alpha) beams stay hittable with 1 MeV slider steps
+    hi: Math.max(barrier * hiFactor(productZ), barrier + 3),
     min: Math.floor((barrier * 0.7) / 5) * 5,
     max: Math.ceil((barrier * 1.4) / 5) * 5,
   };
@@ -57,6 +58,8 @@ export function analyzeCombo(targetSym, beamSym) {
 
 // Suggest the real lab reaction for a product Z (closest recipe in range).
 export function suggestionFor(sum) {
+  const exact = RECIPES.find((r) => r.z === sum);
+  if (exact) return exact;
   const z = Math.min(118, Math.max(104, sum));
   return RECIPES.find((r) => r.z === z) || null;
 }

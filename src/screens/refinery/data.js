@@ -22,7 +22,7 @@ export const METHODS = {
     about: 'Found as a native element or a simple mineral. Miners dig, crush and wash the ore; dense pieces sink and stay behind.',
   },
   displacement: {
-    label: 'Displacement', scene: null,
+    label: 'Displacement furnace', scene: 'furnace',
     about: 'A more reactive metal pushes this element out of its compound, like iron nails in copper sulfate turning copper-coated.',
   },
   reactor: {
@@ -36,7 +36,7 @@ export const METHODS = {
 };
 
 export const METHOD_ORDER = ['smelting', 'electrolysis-molten', 'electrolysis-water', 'air-separation', 'mining', 'displacement', 'reactor', 'accelerator'];
-export const REFINABLE = new Set(['smelting', 'electrolysis-molten', 'electrolysis-water', 'air-separation', 'mining']);
+export const REFINABLE = new Set(['smelting', 'electrolysis-molten', 'electrolysis-water', 'air-separation', 'mining', 'displacement']);
 
 // Source salt fed to a molten-salt cell (formula, melting point in K).
 export const SALTS = {

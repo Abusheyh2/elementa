@@ -12,7 +12,7 @@ const METHOD_LABEL = {
   reactor: 'Made in a nuclear reactor',
   accelerator: 'Made in a particle accelerator',
 };
-const REFINERY = new Set(['smelting', 'electrolysis-molten', 'electrolysis-water', 'air-separation']);
+const REFINERY = new Set(['smelting', 'electrolysis-molten', 'electrolysis-water', 'air-separation', 'mining', 'displacement', 'reactor']);
 
 const STYLE_ID = 'es-style';
 const MODE_KEY = 'elementa.atomMode';
@@ -130,9 +130,11 @@ function unlockHint(el) {
     case 'electrolysis-water': return 'Pull it out of a water solution with electricity in the refinery.';
     case 'air-separation': return 'Cool air in the refinery until it turns liquid, then boil off each gas one by one.';
     case 'accelerator': return 'Too unstable to dig up. Build it atom by atom: fire a beam at a target in the accelerator.';
-    case 'reactor': return 'Made inside nuclear reactors when heavy atoms soak up neutrons. Keep experimenting with radioactive elements to find it.';
-    case 'mining': return `It turns up native or in a simple mineral${el.ore ? ` (${ore})` : ''}. Explore the sandbox to find it.`;
-    case 'displacement': return 'Freed when a more reactive metal pushes it out of a compound. Try reactions in the sandbox.';
+    case 'reactor': return 'Made inside nuclear reactors when heavy atoms soak up neutrons. Run the reactor in the refinery to make it.';
+    case 'mining': return el.phase === 'gas'
+      ? 'Collected from natural gas wells and purified by deep cooling. Collect it in the refinery.'
+      : `It turns up native or in a simple mineral${el.ore ? ` (${ore})` : ''}. Dig and pan for it in the refinery.`;
+    case 'displacement': return 'Freed when a more reactive substance pushes it out of a compound. Extract it in the refinery’s displacement furnace.';
     default: return 'Keep experimenting to discover this element.';
   }
 }

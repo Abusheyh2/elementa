@@ -26,6 +26,18 @@ function rOuter(y) {
 }
 const rInner = (y) => rOuter(y) - THICK - 0.02;
 
+// The reactive metal in a displacement equation, e.g. "TiCl₄ + 2Mg → Ti + 2MgCl₂" → "magnesium".
+const REDUCERS = { Cl: 'chlorine', La: 'lanthanum', Mg: 'magnesium', Al: 'aluminium', Ca: 'calcium', Na: 'sodium', K: 'potassium', Li: 'lithium', Zn: 'zinc', Fe: 'iron', C: 'carbon', H: 'hydrogen' };
+function reducerOf(eq) {
+  const left = String(eq || '').split('→')[0];
+  if (/SO₂/.test(left)) return 'sulfur dioxide';
+  for (const [sym, word] of Object.entries(REDUCERS)) {
+    // a standalone reactant like "2Mg", "3H₂" or "Cl₂" (not part of a compound such as "MgCl₂")
+    if (new RegExp(`(^|[\\s+\\d])${sym}[₀-₉]*(?=\\s|$)`).test(left)) return word;
+  }
+  return 'reactive metal';
+}
+
 export function buildFurnace(stage, el, { lookup, sfx }) {
   const W = stage.world;
   const timers = createTimers();
@@ -115,7 +127,10 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
     coke: pile(W, -4.9, 0.4, '#24242a', 20),
     lime: pile(W, -4.4, -2.2, '#e8e4d8', 18),
   };
-  const pileLabels = [['ore', ore], ['coke', 'coke'], ['lime', 'limestone']];
+  // Displacement runs in the same furnace, but a reactive metal (Mg, Al, Ca, Na) does the work instead of coke.
+  const displacement = el.method === 'displacement';
+  const reducer = displacement ? reducerOf(el.equation) : 'coke';
+  const pileLabels = [['ore', ore], ['coke', reducer], ['lime', displacement ? 'flux' : 'limestone']];
   for (const [k, txt] of pileLabels) {
     const p = piles[k].top(); const lab = makeLabel(txt, 0.32, '#e8ecff');
     lab.position.set(p.x, p.y + 0.6, p.z); W.add(lab);
@@ -245,7 +260,7 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
     };
   }
 
-  const heatText = `${name} melts at ${fmtK(meltK)}. Pump the bellows to blow air on the coke and keep the heat in the green band (${band[0]}–${band[1]} K).`
+  const heatText = `${name} melts at ${fmtK(meltK)}. Pump the bellows to blow air on the ${displacement ? 'charge' : 'coke'} and keep the heat in the green band (${band[0]}–${band[1]} K).`
     + (targetK < DRAPER_K ? ` That is below the Draper point (798 K), so molten ${lname} barely glows!` : ` At that heat the furnace glows ${glowName(targetK)}.`);
 
   const gauge = {
@@ -266,11 +281,13 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
       items: [{ id: 'ore', label: `Drop ${ore}`, quota: 4, pile: 'ore' }],
     }),
     quotaStep({
-      title: 'Add coke + limestone',
-      text: 'Coke (nearly pure carbon) is the fuel and makes the carbon monoxide that steals oxygen. Limestone grabs sand and rock and turns it into slag.',
+      title: displacement ? `Add ${reducer} + flux` : 'Add coke + limestone',
+      text: displacement
+        ? `${reducer[0].toUpperCase() + reducer.slice(1)} is more reactive than ${lname}, so it grabs the oxygen or halogen and leaves ${lname} behind. The flux melts the waste into slag.`
+        : 'Coke (nearly pure carbon) is the fuel and makes the carbon monoxide that steals oxygen. Limestone grabs sand and rock and turns it into slag.',
       items: [
-        { id: 'coke', label: 'Add coke', quota: 3, pile: 'coke' },
-        { id: 'lime', label: 'Add limestone', quota: 2, pile: 'lime', semi: 5 },
+        { id: 'coke', label: `Add ${reducer}`, quota: 3, pile: 'coke' },
+        { id: 'lime', label: displacement ? 'Add flux' : 'Add limestone', quota: 2, pile: 'lime', semi: 5 },
       ],
     }),
     {
@@ -297,7 +314,7 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
         if (inside) this.prog += dt / 5;
         api.progress(this.prog); api.temp(T);
         if (inside) api.status('Perfect! Hold it in the band.', 'good');
-        else if (T > band[1]) api.status('Too hot! You are burning extra coke.', 'bad');
+        else if (T > band[1]) api.status(displacement ? 'Too hot! Ease off the bellows.' : 'Too hot! You are burning extra coke.', 'bad');
         else api.status(T > band[0] - 200 ? 'Almost there, keep pumping.' : 'Keep pumping the bellows!', 'warn');
         if (this.prog >= 1) { api.score(this.score.score, 14, 'heat'); api.next(); }
       },

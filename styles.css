@@ -56,6 +56,11 @@ button { font-family: inherit; }
 .btn.small { font-size: 13px; padding: 4px 8px 6px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 
+/* keyboard focus: a hard, dashed pixel outline that matches the style (mouse clicks don't show it) */
+:focus-visible { outline: var(--px) dashed var(--c-gold); outline-offset: var(--px); }
+.btn:focus-visible, .tile:focus-visible, a:focus-visible { outline: calc(var(--px) * 2) dashed var(--c-gold); outline-offset: var(--px); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: calc(var(--px) * 2) solid var(--c-gold); outline-offset: 0; }
+
 .tile { width: 46px; height: 50px; background: var(--c-panel-2); border: var(--px) solid var(--c-line); outline: var(--px) solid var(--c-line-dark);
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; color: var(--c-text); cursor: pointer; user-select: none; }
 .tile b { font-weight: 400; font-size: 18px; line-height: 1; }

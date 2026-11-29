@@ -16,7 +16,7 @@ const SCORE_NAMES = { heat: 'Furnace heat', pour: 'Pour', melt: 'Melting', curre
 const CHECK_SVG = '<svg class="rf-check" viewBox="0 0 7 6" shape-rendering="crispEdges"><path fill="currentColor" d="M6 0h1v2H6zM5 2h1v1H5zM4 3h1v1H4zM3 4h1v1H3zM2 5h1v1H2zM1 4h1v1H1zM0 3h1v1H0z"/></svg>';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const closedGroups = new Set(['reactor', 'accelerator']);
+const closedGroups = new Set(['accelerator']);
 // Mining a gas (helium from natural gas) has no pick-and-pan scene: show its info card.
 const isPlayable = (e) => REFINABLE.has(e.method) && !(e.method === 'mining' && e.phase === 'gas');
 
@@ -239,14 +239,50 @@ export default {
         ${el.equation ? `<div class="eq">${esc(el.equation)}</div>` : ''}
         ${el.fact ? `<div class="txt">${esc(el.fact)}</div>` : ''}
         <div class="rf-buttons">
-          ${isAcc ? '<button class="btn primary" data-a="acc" type="button">Go to the accelerator</button>' : '<button class="btn" type="button" disabled>Refinery scene coming soon</button>'}
+          ${isAcc ? '<button class="btn primary" data-a="acc" type="button">Go to the accelerator</button>'
+    : ctx.state.isUnlocked(el.symbol) ? '<button class="btn" type="button" disabled>Already extracted</button>'
+      : `<button class="btn primary" data-a="quick" type="button">${el.method === 'reactor' ? 'Run the reactor' : 'Collect it'}</button>`}
+        </div>
+        <div class="rf-quick" hidden>
+          <div class="txt rf-quick-msg"></div>
+          <div style="height:12px;border:var(--px) solid var(--c-line);background:var(--c-line-dark);margin-top:6px"><div class="rf-quick-bar" style="height:100%;width:0;background:var(--c-gold)"></div></div>
           <button class="btn" data-a="table" type="button">View in periodic table</button>
         </div>`);
       card.addEventListener('click', (e) => {
         const a = e.target.closest('[data-a]')?.dataset.a;
         if (a === 'acc') { ctx.sfx.click(); ctx.go('accelerator', { symbol: el.symbol }); }
         if (a === 'table') { ctx.sfx.click(); ctx.go('elements', { symbol: el.symbol }); }
+        if (a === 'quick') quickExtract(el, card, e.target.closest('button'));
       });
+    }
+
+    // Simplified extraction for methods without a 3D scene (reactor elements, helium from gas wells):
+    // a short stepped progress sequence that teaches the real process, then unlocks the element.
+    function quickExtract(el, card, btn) {
+      btn.disabled = true;
+      const box = card.querySelector('.rf-quick'); const msg = card.querySelector('.rf-quick-msg'); const bar = card.querySelector('.rf-quick-bar');
+      const steps = el.method === 'reactor'
+        ? ['Loading uranium fuel into the core…', 'Neutrons are absorbed by heavy nuclei…', 'Nuclei decay into heavier elements…', `Chemically separating ${el.name.toLowerCase()} from spent fuel…`]
+        : ['Drilling into a natural gas well…', 'Cooling the gas until everything else turns liquid…', `Collecting pure ${el.name.toLowerCase()}…`];
+      box.hidden = false;
+      let i = 0;
+      const tick = () => {
+        if (!card.isConnected) return;
+        if (i < steps.length) {
+          msg.textContent = steps[i]; bar.style.width = `${((i + 1) / steps.length) * 100}%`;
+          ctx.sfx.blip(pitchForMass(el.mass) * (1 + i * 0.12)); i++;
+          setTimeout(tick, 650);
+          return;
+        }
+        msg.textContent = `${el.name} extracted.`;
+        if (ctx.state.unlock(el.symbol, 'refinery')) {
+          ctx.sfx.unlock();
+          ctx.showDiscovery({ tag: 'Element extracted', title: el.name, subtitle: `${el.symbol} · #${el.z}`, text: el.fact, equation: el.equation, color: colorOr(el.color, '#7ee0a8') });
+        }
+        btn.textContent = 'Already extracted';
+        renderList();
+      };
+      tick();
     }
 
     // ----- frame loop -----

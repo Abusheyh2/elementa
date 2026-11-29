@@ -60,12 +60,14 @@ const ctx = {
   go: (route, params) => go(route, params),
 };
 
-function go(route, params = {}) {
-  switching = switching.then(() => doGo(route, params)).catch((e) => console.error(e));
+// history: 'push' adds a Back/Forward entry (normal navigation); 'replace' is for the first load
+// and for hash changes the browser already recorded (Back/Forward, typed URLs, alias normalization).
+function go(route, params = {}, { history: mode = 'push' } = {}) {
+  switching = switching.then(() => doGo(route, params, mode)).catch((e) => console.error(e));
   return switching;
 }
 
-async function doGo(route, params) {
+async function doGo(route, params, mode) {
   const r = resolve(route);
   if (current) {
     try { current.mod?.unmount?.(); } catch (e) { console.error(e); }
@@ -87,33 +89,53 @@ async function doGo(route, params) {
   if (mod) {
     try { mod.mount(root, ctx, params); } catch (e) { console.error(e); root.innerHTML = `<div class="placeholder">This screen crashed. Check the console.</div>`; }
   }
-  try { history.replaceState(null, '', '#' + r.route); } catch (_) { /* ignore */ }
+  const url = '#' + r.route;
+  try {
+    if (mode === 'push' && location.hash !== url) history.pushState(null, '', url);
+    else if (location.hash !== url) history.replaceState(null, '', url);
+  } catch (_) { /* ignore */ }
 }
 
+// Nav buttons are built once and only toggled afterwards, so keyboard focus survives navigation.
+let navSection;   // section id the sub-nav was last built for
 function renderNav(r) {
   const secNav = document.getElementById('sections');
-  secNav.innerHTML = '';
-  SECTIONS.forEach((s) => {
-    const b = document.createElement('button');
-    b.className = 'btn sec-btn' + (r.section?.id === s.id ? ' active' : '');
-    b.textContent = s.name;
-    b.style.setProperty('--sec', s.color);
-    b.addEventListener('click', () => { sfx.click(); go(`${s.id}/${s.screens[0].id}`); });
-    secNav.appendChild(b);
-  });
-  const nav = document.getElementById('nav');
-  nav.innerHTML = '';
-  const subs = r.section?.screens || [];
-  document.getElementById('nav-sep').hidden = subs.length < 2;
-  if (subs.length >= 2) {
-    subs.forEach((s) => {
+  if (!secNav.childElementCount) {
+    SECTIONS.forEach((s) => {
       const b = document.createElement('button');
-      b.className = 'btn nav-btn small' + (r.screen.id === s.id ? ' active' : '');
+      b.className = 'btn sec-btn';
+      b.dataset.sec = s.id;
       b.textContent = s.name;
-      b.addEventListener('click', () => { sfx.click(); go(`${r.section.id}/${s.id}`); });
-      nav.appendChild(b);
+      b.style.setProperty('--sec', s.color);
+      b.addEventListener('click', () => { sfx.click(); go(`${s.id}/${s.screens[0].id}`); });
+      secNav.appendChild(b);
     });
   }
+  secNav.querySelectorAll('.sec-btn').forEach((b) => {
+    const on = b.dataset.sec === r.section?.id;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+
+  const nav = document.getElementById('nav');
+  const subs = r.section?.screens || [];
+  if (navSection !== (r.section?.id ?? null)) {
+    navSection = r.section?.id ?? null;
+    nav.replaceChildren(...(subs.length >= 2 ? subs.map((s) => {
+      const b = document.createElement('button');
+      b.className = 'btn nav-btn small';
+      b.dataset.screen = s.id;
+      b.textContent = s.name;
+      b.addEventListener('click', () => { sfx.click(); go(`${r.section.id}/${s.id}`); });
+      return b;
+    }) : []));
+  }
+  nav.querySelectorAll('.nav-btn').forEach((b) => {
+    const on = b.dataset.screen === r.screen.id;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.getElementById('nav-sep').hidden = subs.length < 2;
   document.getElementById('counter').hidden = r.section?.id !== 'chem';
 }
 
@@ -127,12 +149,15 @@ muteBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); muteBtn.text
 state.on('unlock', updateCounter);
 updateCounter();
 
+// Back/Forward and typed URLs: the browser already recorded the entry, so don't push another.
 window.addEventListener('hashchange', () => {
   const r = resolve(location.hash.slice(1));
-  if (current?.route !== r.route) go(r.route);
+  if (current?.route !== r.route) go(r.route, {}, { history: 'replace' });
 });
+
+document.querySelector('#topbar .logo').addEventListener('click', () => sfx.click());
 
 // debug helpers for testing
 window.elementa = { state, ctx, go };
 
-go(location.hash.slice(1) || 'hub');
+go(location.hash.slice(1) || 'hub', {}, { history: 'replace' });
