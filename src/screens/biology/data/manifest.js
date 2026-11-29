@@ -54,3 +54,4 @@ export default [
   'vertebrates/ruby-throated-hummingbird.js',
   'vertebrates/strawberry-poison-frog.js',
 ];
+export const MICRO = ["human-alveoli","human-capillary","human-cell","human-microvilli","human-muscle-fiber","human-nephron","human-neuron","human-osteon","human-red-blood-cells","human-villi","life-chloroplast","life-compound-eye","life-hyphae","life-insect-trachea","life-leaf-cross-section","life-plant-cell","life-root-hair","life-stomata","life-xylem-phloem","vert-feather","vert-gill-filament"];

@@ -1,3 +1,8 @@
+/* pixel fonts, bundled locally (SIL Open Font License, see vendor/fonts) */
+@font-face { font-family: 'Silkscreen'; src: url('vendor/fonts/silkscreen-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Pixelify Sans'; src: url('vendor/fonts/pixelify-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Pixelify Sans'; src: url('vendor/fonts/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+
 :root {
   --c-bg: #0b0f1c;
   --c-panel: #141a2e;

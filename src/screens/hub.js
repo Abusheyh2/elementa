@@ -10,6 +10,15 @@ const COMING = [
   { name: 'Waves and sound', color: '#5cc8ff', topics: ['Wave interference', 'Sound and hearing', 'Doppler effect', 'Resonance'] },
 ];
 
+// Guided first quest: each step opens the screen where that discovery happens.
+const START = [
+  { title: 'Erupt a volcano', hint: 'Sandbox: press "Volcano demo", then "Heat" view', go: 'chem/sandbox' },
+  { title: 'Look inside an iron atom', hint: 'Elements: switch to "Electron cloud"', go: 'chem/elements', params: { symbol: 'Fe' } },
+  { title: 'Create element 118', hint: 'Accelerator: fire calcium at californium', go: 'chem/accelerator', params: { symbol: 'Og' } },
+  { title: 'Split light into a rainbow', hint: 'Physics lab: white light through a prism', go: 'physics/lab' },
+  { title: 'Zoom into a human cell', hint: 'Biology: Digestion, then down to microvilli', go: 'bio/explorer', params: { organism: 'human', topic: 'villi' } },
+];
+
 const CSS = `
 .hub { position:absolute; inset:0; overflow:auto; padding:24px 16px 40px; }
 .hub-in { max-width: 1120px; margin: 0 auto; }
@@ -25,6 +34,12 @@ const CSS = `
 .hub-card.soon { opacity: .72; }
 .hub-card.soon .nm { padding-right: 112px; }
 .hub-card.soon ul { margin: 0; padding-left: 18px; color: var(--c-muted); font-size: 13px; line-height: 1.6; }
+.hub-start { margin: 0 0 22px; }
+.hub-start .steps { display:grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.hub-start .step { text-align:left; display:flex; gap:10px; align-items:flex-start; padding: 10px 12px 12px; }
+.hub-start .step .n { font-family: var(--font-hd); color: var(--c-gold); font-size: 18px; line-height: 1; }
+.hub-start .step .t { font-size: 14px; line-height: 1.35; }
+.hub-start .step .t small { display:block; color: var(--c-muted); font-size: 12px; margin-top: 3px; }
 .hub-tag { position:absolute; top: 10px; right: 12px; font-family: var(--font-hd); font-size: 11px; color: var(--c-muted);
   border: var(--px) solid var(--c-line); padding: 2px 6px; }
 `;
@@ -53,13 +68,24 @@ export default {
       <div class="hub"><div class="hub-in">
         <h1>Elementa</h1>
         <p class="lead">A visual lab for every science. Pick a field and start experimenting.</p>
+        <div class="panel hub-start">
+          <h3>Start here: your first 5 discoveries</h3>
+          <div class="steps">${START.map((s, i) => `
+            <button class="btn step" data-go="${s.go}" data-params='${JSON.stringify(s.params || {})}'>
+              <span class="n">${i + 1}</span><span class="t">${s.title}<small>${s.hint}</small></span>
+            </button>`).join('')}</div>
+        </div>
         <div class="hub-grid">${live}</div>
         <h2>To be expanded</h2>
         <div class="hub-grid">${soon}</div>
       </div></div>`;
     root.addEventListener('click', (e) => {
       const b = e.target.closest('[data-go]');
-      if (b) { ctx.sfx.click(); ctx.go(b.dataset.go); }
+      if (b) {
+        let params = {};
+        try { params = JSON.parse(b.dataset.params || '{}'); } catch (_) { /* ignore */ }
+        ctx.sfx.click(); ctx.go(b.dataset.go, params);
+      }
     });
   },
   unmount() { styleEl?.remove(); styleEl = null; },

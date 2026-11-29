@@ -13,7 +13,14 @@
 // Every file default-exports one organism or an array of organisms (see CONTRACT.md "Biology organism
 // spec"). Files that fail to import are skipped with a console warning; organisms are validated and
 // normalized by engine/spec.js (bad parts are dropped, bad topic links pruned).
-import manifest from './manifest.js';
+import manifest, * as manifestMod from './manifest.js';
+
+// Only offer "Look closer" for microscope scenes that exist, so the demo never hits a dead end.
+const MICRO_AVAILABLE = Array.isArray(manifestMod.MICRO) ? new Set(manifestMod.MICRO) : null;
+function hideMissingMicro(org) {
+  if (!MICRO_AVAILABLE) return;
+  for (const t of Object.values(org.topics || {})) if (t && t.micro && !MICRO_AVAILABLE.has(t.micro)) t.micro = null;
+}
 import { validateOrganism } from '../engine/spec.js';
 
 const FOLDERS = ['', 'vertebrates/', 'life/'];
@@ -70,6 +77,7 @@ export async function loadOrganisms({ reload = false } = {}) {
       if (!v.ok) { errors.push(...v.errors); return; }
       if (ids.has(v.organism.id)) { errors.push(`${file}: duplicate organism id "${v.organism.id}" skipped`); return; }
       ids.add(v.organism.id);
+      hideMissingMicro(v.organism);
       organisms.push(v.organism);
     });
   });
