@@ -25,7 +25,7 @@ static float ap[N], at_[N], au[N], av[N], u2[N], v2[N], gas[N];
 static uint8_t block[N], shutR[N], shutD[N], gasCount[N];
 static uint16_t solid[N];
 // material tables
-static float meltK[256], boilK[256], density[256], liqDensity[256], molar[256], hc[256], sqrtCond[256], hiK[256], loK[256], hiL[256], loL[256], drag[256], slip[256], visc[256], tough[256], radHeat[256];
+static float meltK[256], boilK[256], density[256], liqDensity[256], molar[256], hc[256], sqrtCond[256], hiK[256], loK[256], hiL[256], loL[256], drag[256], slip[256], visc[256], tough[256], radHeat[256], swell[256];
 static double burnAt[256];
 static uint8_t kind[256], fixedKind[256], solidKind[256], rc[256], inert[256], buoyant[256], isElement[256], look[256];
 // when react() in sim.js can do anything at all: between two temperatures, and for picky materials (1 = touching, 2 = lying on) only with a partner
@@ -45,7 +45,7 @@ static double span = 1;
 static uint32_t dice = 0x2545f491;
 // ids that the loops treat in a special way, set by JavaScript
 static int32_t ID[8];
-enum { ID_FIRE, ID_SPARK, ID_SMOKE, ID_PLANT, ID_FAN };
+enum { ID_FIRE, ID_SPARK, ID_SMOKE, ID_PLANT, ID_FAN, ID_WATER };
 
 JS(flame) void jsFlame(int i, int x, int y);
 JS(phase) void jsPhase(int i, int from, int to);
@@ -62,6 +62,7 @@ static inline double mind(double a, double b) { return a < b ? a : b; }
 static inline double maxd(double a, double b) { return a > b ? a : b; }
 static inline double clampd(double x, double m) { return x > m ? m : x < -m ? -m : x; }
 static inline double rnd() { uint32_t s = (uint32_t)I[SEED]; s ^= s << 13; s ^= s >> 17; s ^= s << 5; I[SEED] = (int32_t)s; return s / 4294967296.0; }
+static inline double roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice / 4294967296.0; }
 static inline bool inside(int x, int y) { return x >= 0 && y >= 0 && x < W && y < H; }
 static inline int cellAt(int x, int y) { return (y / AC) * AW + x / AC; }
 
@@ -293,6 +294,68 @@ static double pressOn(int c) {
   return p;
 }
 
+// ---------------------------------------------------------------- convection
+// Warm liquid is lighter, so it rises, and the rest flows around to take its place. The current is a stream function at the corners of
+// the air cells: whatever its values are, as much flows into every dot as out of it. It carries heat from dot to dot; the dots stay.
+static const int NX = AW + 1, NY = AH + 1;
+static const double LIGHT = 0.0012, SLOWING = 0.94, MAX_CARRY = 0.2;
+static float stream[NX * NY], spin[NX * NY], warmth[N], moved[CAP];
+static uint8_t liquid[N], full[N];
+static bool uneven = false;      // is there a liquid that is not equally warm everywhere, or still moving?
+
+/** Which cells are filled with one liquid, and how light it is there. Water is heaviest at 4 °C. */
+static void survey() {
+  bool was = uneven; uneven = false;
+  for (int c = 0; c < N; c++) {
+    int x0 = c % AW * AC, y0 = c / AW * AC, m = 0, n = 0; double sum = 0;
+    for (int b = 0; b < AC && n >= b * AC - 4; b++) for (int a = 0; a < AC; a++) {
+      int i = map[(y0 + b) * W + x0 + a] - 1; if (i < 0) continue;
+      if (!m && swell[mat[i]] && kindAt(i) == LIQUID) m = mat[i];
+      if (m && mat[i] == m && (kind[m] == LIQUID || kindAt(i) == LIQUID)) { n++; double t = temp[i]; sum += m == ID[ID_WATER] ? absd(t - 277.15) : t - ROOM; }
+    }
+    liquid[c] = n >= 12 ? m : 0; full[c] = n == 16; warmth[c] = n ? sum / n * swell[m] : 0;
+    if (m && !uneven) uneven = (c % AW && liquid[c - 1] == m && liquid[c] && absd((double)warmth[c] - warmth[c - 1]) > 1) || (c >= AW && liquid[c - AW] == m && liquid[c] && absd((double)warmth[c] - warmth[c - AW]) > 1);
+  }
+  if (was && !uneven) { __builtin_memset(stream, 0, sizeof stream); __builtin_memset(spin, 0, sizeof spin); }
+}
+static inline double cornerAt(int x, int y, int m, bool open) {
+  if (!open) { if (x <= 0 || y <= 0 || x >= W || y >= H) return 0; for (int q = 0; q < 4; q++) { int i = map[(y - (q >> 1)) * W + x - (q & 1)] - 1; if (i < 0 || mat[i] != m) return 0; } }
+  int X = x / AC, Y = y / AC; if (X >= AW) X = AW - 1; if (Y >= AH) Y = AH - 1;
+  double fx = (x - X * AC) / 4.0, fy = (y - Y * AC) / 4.0; const float *p = stream + Y * NX + X;
+  return (p[0] * (1 - fx) + p[1] * fx) * (1 - fy) + (p[NX] * (1 - fx) + p[NX + 1] * fx) * fy;
+}
+static void convection() {
+  if (I[TICK] % 4 == 0) survey();
+  if (!uneven) return;
+  double most = 0;
+  for (int k = 0; k < 3; k++) for (int Y = 1; Y < AH; Y++) for (int X = 1; X < AW; X++) {
+    int n = Y * NX + X, c = Y * AW + X, m = liquid[c];
+    if (!m || liquid[c - 1] != m || liquid[c - AW] != m || liquid[c - AW - 1] != m) { stream[n] = spin[n] = 0; continue; }
+    if (!k) {
+      double below = (double)warmth[c] + warmth[c - 1], above = (double)warmth[c - AW] + warmth[c - AW - 1], tilt = (double)warmth[c] + warmth[c - AW] - warmth[c - 1] - warmth[c - AW - 1];
+      if (below > above + 1) tilt += (roll() - 0.5) * 0.2 * (below - above);      // warm under cold tips over by itself: nothing in nature is perfectly even
+      spin[n] = (spin[n] - LIGHT * visc[m] * tilt) * SLOWING;
+    }
+    stream[n] += 1.5 * (((double)stream[n - 1] + stream[n + 1] + stream[n - NX] + stream[n + NX] + spin[n]) / 4 - stream[n]);
+    if (k == 2) most = maxd(most, maxd(absd((double)stream[n] - stream[n - 1]), absd((double)stream[n] - stream[n - NX])));
+  }
+  if (most < 0.01) return;
+  double scale = mind(1, MAX_CARRY * AC / most);
+  for (int pass = 0; pass < 2; pass++) for (int c = 0; c < N; c++) {
+    int m = liquid[c]; if (!m) continue;
+    int X = c % AW, Y = c / AW; const float *p = stream + Y * NX + X; if (!p[0] && !p[1] && !p[NX] && !p[NX + 1]) continue;
+    bool open = full[c] && X && Y && X < AW - 1 && Y < AH - 1; for (int b = -1; open && b < 2; b++) for (int a = -1; a < 2; a++) if (!full[c + b * AW + a] || liquid[c + b * AW + a] != m) open = false;
+    double q[5][5]; if (!pass) for (int b = 0; b < 5; b++) for (int a = 0; a < 5; a++) q[b][a] = cornerAt(X * AC + a, Y * AC + b, m, open) * scale;
+    for (int b = 0; b < AC; b++) for (int a = 0; a < AC; a++) {
+      int x = X * AC + a, y = Y * AC + b, i = map[y * W + x] - 1; if (i < 0 || mat[i] != m) continue;
+      if (pass) { temp[i] += moved[i]; moved[i] = 0; continue; }
+      double right = q[b + 1][a + 1] - q[b][a + 1], down = q[b + 1][a] - q[b + 1][a + 1];
+      if (right) { int j = map[y * W + x + 1] - 1; double h = right * (right > 0 ? temp[i] : temp[j]); moved[i] -= h; moved[j] += h; }
+      if (down) { int j = map[(y + 1) * W + x] - 1; double h = down * (down > 0 ? temp[i] : temp[j]); moved[i] -= h; moved[j] += h; }
+    }
+  }
+}
+
 // ---------------------------------------------------------------- one dot
 static inline void update(int i) {
   int m = mat[i], x = (int)px[i], y = (int)py[i];
@@ -307,7 +370,7 @@ static inline void update(int i) {
   if (bare >= 0 && sqrtCond[m]) {
     int c = airAt(bare % W, bare / W); double da = at_[c] - t;
     if (da > 0.5 || da < -0.5) {
-      double k = t / 1000, more = t > 600 ? 1 + k * k * k : kindOf(m, t) == GAS ? 6 : 1;      // gases mix with the air, so they trade heat faster
+      double k = t / 1000, more = t > 600 ? maxd(1, 0.35 + 0.35 * k * k * k) : kindOf(m, t) == GAS ? 60 : 1;      // gases mix with the air, so they trade heat faster
       t = t - heat(c, -da * mind(mind(0.2, 0.2 * h), 0.02 * sqrtCond[m] * I[RATE] * more)) / h; temp[i] = t; if (da > 40 || da < -40) mark(x, y);
     }
   }
@@ -351,16 +414,16 @@ static inline void update(int i) {
 API void stepAir() { if (I[TICK] % 6 == 0) { walls(); crowd(); } airStep(); }
 /** Second half: every dot, in alternating order so that nothing drifts to one side. */
 API void stepDots() {
+  convection();
   if (I[TICK] & 1) { for (int i = 0; i < I[TOP]; i++) if (mat[i]) update(i); } else for (int i = I[TOP] - 1; i >= 0; i--) if (mat[i]) update(i);
 }
 API void rested() { for (int c = 0; c < CW * CHH; c++) if (wake[c]) wake[c]--; }
-API void forget() { __builtin_memset(map, 0, sizeof map); __builtin_memset(mat, 0, sizeof mat); __builtin_memset(chg, 0, sizeof chg); __builtin_memset(solid, 0, sizeof solid); __builtin_memset(gasCount, 0, sizeof gasCount); __builtin_memset(gas, 0, sizeof gas); __builtin_memset(block, 0, sizeof block); __builtin_memset(shutR, 0, sizeof shutR); __builtin_memset(shutD, 0, sizeof shutD); __builtin_memset(wake, AWAKE, sizeof wake); }
+API void forget() { __builtin_memset(map, 0, sizeof map); __builtin_memset(mat, 0, sizeof mat); __builtin_memset(chg, 0, sizeof chg); __builtin_memset(solid, 0, sizeof solid); __builtin_memset(gasCount, 0, sizeof gasCount); __builtin_memset(gas, 0, sizeof gas); __builtin_memset(block, 0, sizeof block); __builtin_memset(shutR, 0, sizeof shutR); __builtin_memset(shutD, 0, sizeof shutD); __builtin_memset(wake, AWAKE, sizeof wake); __builtin_memset(stream, 0, sizeof stream); __builtin_memset(spin, 0, sizeof spin); uneven = false; }
 
 // ---------------------------------------------------------------- the picture
 // One number per pixel, which the graphics card (gpu.js) or paint.js turns into a color:
 //   bits 0-7 material, 8-17 temperature / 8, 18-25 what matters for this material (life, pH, ...), 26-27 grain, 28-31 charge.
 //   Flames hold the material that colors them in bits 8-15 and "white hot" in bit 17. Empty pixels hold the strength of an air streak.
-static inline double roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice / 4294967296.0; }
 enum { NORMAL, HEATMAP, AIRMAP };
 enum { L_PLAIN = 1, L_FIRE, L_SPARK, L_LAMP, L_PLANT, L_PH, L_INERT };
 /** Pressure for the tint, smoothed in time and over the neighbours. Its range follows the pressure, so a draft and a blast both show as soft zones. */
@@ -421,6 +484,6 @@ API void init() { for (int i = 0; i < CAP; i++) grain[i] = (uint8_t)(roll() * 4)
 /** Where everything lives, in the order of LAYOUT in engine.js. */
 static void *const PLACES[] = {
   map, px, py, vx, vy, temp, lat, fuel, mat, life, aux, ph, rest, dir, chg, am, ae, ao, ap, at_, au, av, gas, block, shutR, shutD, wake,
-  meltK, boilK, density, liqDensity, molar, hc, sqrtCond, hiK, loK, hiL, loL, drag, slip, visc, tough, radHeat, burnAt, kind, fixedKind, solidKind, rc, inert, buoyant, isElement, look, above, below_, picky, partner,
+  meltK, boilK, density, liqDensity, molar, hc, sqrtCond, hiK, loK, hiL, loL, drag, slip, visc, tough, radHeat, swell, burnAt, kind, fixedKind, solidKind, rc, inert, buoyant, isElement, look, above, below_, picky, partner,
   I, D, ID, pic, tint};
 API void *where(int k) { return PLACES[k]; }

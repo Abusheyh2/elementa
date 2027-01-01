@@ -47,6 +47,7 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 ## Known simplifications
 
 - Sandbox current runs as pulses, not as a closed circuit; real circuits are in the Engineering lab. Time is compressed.
+- Heat values in `materials.js` are real measurements, with four exceptions: conductivity is squeezed (power 0.4) because heat can move only about one dot per step; melting and boiling take 27% of the real heat, or steam would not rain down for minutes; gases and air store about 500 times too much; lava and steam have adjusted conductivities (see the comments). Convection moves the heat through a liquid, not the dots.
 - Sandbox heat is tracked exactly, but not the energy of movement: friction and falling do not warm anything. Reactions may change the number of dots.
 - Air in the sandbox is one gas with an oxygen share (21% when fresh). The rest stands for nitrogen and argon. Carbon dioxide, steam and other gases are dots.
 - Beta decay cannot happen in the sandbox (no light element decays fast enough), so the journal does not list it.
@@ -93,3 +94,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Speed menu in the top bar: Efficiency 24 Hz, Balanced 60 Hz, Performance as fast as the monitor. Movement follows real time everywhere |
 | Jan 1, 2027 | Sandbox brush is a square of 1 to 20 dots, picked with a slider |
 | Jan 1, 2027 | Sandbox engine: heavy loops in C++ (WebAssembly), drawing on the graphics card, stats text 8 times a second. About 2 to 2.6 times less work per frame in the worker and 3 times less on the page; results stayed identical to the old engine, dot by dot |
+| Jan 1, 2027 | Realistic heat in the sandbox: real heat storage and conductivity in the table, convection currents in liquids (stream function in `engine.cpp`); long names fit in the two material buttons |

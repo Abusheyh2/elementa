@@ -42,8 +42,8 @@ test('hot air rises and wind pushes sand', () => {
   assert.ok(mean(where(b, id('sand')).map((p) => p[0])) > mean(where(a, id('sand')).map((p) => p[0])) + 20, 'blown to the right');
 });
 test('water freezes and boils at the right temperatures; steam rains back', () => {
-  const s = world(); basin(s, 100, 119, 190); box(s, 100, 215, 119, 221, id('water'), 248); assert.ok(run(s, 60).has('water-freeze')); assert.ok(s.counts[id('ice')] > 100);
-  const h = world(); basin(h, 100, 119, 190); box(h, 100, 215, 119, 221, id('water'), 450); assert.ok(run(h, 30).has('water-boil')); assert.ok(h.counts[id('steam')] > 100);
+  const s = world(); basin(s, 100, 119, 190); box(s, 100, 215, 119, 221, id('water'), 245); assert.ok(run(s, 60).has('water-freeze')); assert.ok(s.counts[id('ice')] > 100);
+  const h = world(); basin(h, 100, 119, 190); box(h, 100, 215, 119, 221, id('water'), 530); assert.ok(run(h, 30).has('water-boil')); assert.ok(h.counts[id('steam')] > 100);
   const e = world(); box(e, 100, 150, 130, 160, id('steam')); assert.ok(run(e, 900).has('steam-condense'));
 });
 test('lava and water make obsidian; lava alone cools to stone; sand melts to glass', () => {
@@ -88,7 +88,7 @@ test('kitchen and school chemistry', () => {
   const pair = (a, b, n = 400, ta, tb) => { const s = world(); basin(s, 100, 119, 180); box(s, 100, 212, 119, 221, M.byKey[b], tb); box(s, 100, 205, 119, 211, M.byKey[a], ta); const ev = run(s, n); sane(s); return { s, ev }; };
   let r = pair('soda', 'vinegar'); assert.ok(r.ev.has('soda-vinegar')); r = pair('chalk', 'acid'); assert.ok(r.ev.has('chalk-acid'));
   r = pair('acid', 'lye'); assert.ok(r.ev.has('neutralize')); assert.ok(r.s.counts[id('saltwater')] > 100);
-  r = pair('salt', 'water'); assert.ok(r.ev.has('salt-dissolve')); r = pair('saltwater', 'sand', 200, 450); assert.ok(r.ev.has('brine-evaporate'));
+  r = pair('salt', 'water'); assert.ok(r.ev.has('salt-dissolve')); r = pair('saltwater', 'sand', 200, 540); assert.ok(r.ev.has('brine-evaporate'));
   r = pair('bluestone', 'water', 900); assert.ok(r.s.counts[id('cuso4')] > 100); r = pair('Fe', 'cuso4', 2500); assert.ok(r.ev.has('displacement') && r.s.counts[el('Cu')] > 10);
   r = pair('Cu', 'cuso4', 600); assert.ok(!r.ev.has('displacement')); r = pair('Fe', 'acid', 600); assert.ok(r.ev.has('acid-metal')); r = pair('Au', 'acid', 600); assert.ok(!r.ev.has('acid-metal'));
   r = pair('cement', 'water', 2500); assert.ok(r.ev.has('cement-set') && r.s.counts[id('concrete')] > 50); r = pair('Fe', 'saltwater', 4000); assert.ok(r.ev.has('rust'));
@@ -151,6 +151,22 @@ test('engine.wasm was built from the engine.cpp that is here', () => {
 });
 test('the engine and the material table agree on solid, liquid and gas', () => {
   for (const sym of ['Ga', 'Hg', 'H', 'He', 'N', 'S', 'Fe', 'Br']) for (const t of [3, 70, 250, 310, 700, 1900, 3500]) { const q = world(); q.set(200, 222, el(sym), t); q.step(); const k = M.kindOf(el(sym), q.A.temp[0]); if (q.live && q.A.mat[0] === el(sym)) assert.equal(q.A.ph[0], k === 4 ? 3 : k === 3 ? 2 : 1, `${sym} at ${t} K`); }
+});
+const tank = (m, t) => { const s = world(3); basin(s, 180, 209, 190); box(s, 180, 202, 209, 221, m, t); return s; }, rowT = (s, y, m) => mean(where(s, m).filter((p) => p[1] === y).map(([x]) => s.A.temp[s.at(x, y)]));
+test('convection: a liquid heated from below warms up much faster than one heated from above', () => {
+  for (const k of ['water', 'oil']) {
+    const m = id(k), run1 = (hot, far) => { const s = tank(m); for (let i = 0; i < 1500; i++) { for (let x = 180; x < 210; x++) { const j = s.at(x, hot); if (j >= 0) s.A.temp[j] = 360; } s.step(); } return rowT(s, far, m); };
+    const below = run1(221, 207), above = run1(202, 216); assert.ok(below > above + 15, `${k}: from below ${below}, from above ${above}`);
+  }
+});
+test('convection keeps the heat; water near freezing stays on top, as in a lake', () => {
+  const s = tank(id('water')); for (let x = 180; x < 210; x++) for (let y = 212; y < 222; y++) s.A.temp[s.at(x, y)] = 350; const before = s.heat(); run(s, 600); assert.ok(Math.abs(s.heat() / before - 1) < 1e-4); assert.ok(rowT(s, 203, id('water')) > 315, 'the warm water is on top');
+const layers = (k, top, low) => { const c = tank(id(k), low); for (let x = 180; x < 210; x++) for (let y = 202; y < 212; y++) c.A.temp[c.at(x, y)] = top; run(c, 600); return rowT(c, 219, id(k)) - low; };
+  const lake = layers('water', 274, 277.2), pan = layers('water', 300, 340); assert.ok(lake > -0.5, `1 °C water sank: ${lake}`); assert.ok(pan < -5, `cool water did not sink into hot water: ${pan}`);
+});
+test('conductivity: copper, iron, stone, water, wood and oil in the real order; heat storage is real', () => {
+  const c = ['@Cu', '@Fe', 'stone', 'water', 'wood'].map((k) => M.cond[k[0] === '@' ? el(k.slice(1)) : id(k)]); for (let i = 1; i < c.length; i++) assert.ok(c[i - 1] > c[i]); assert.ok(M.cond[id('oil')] < M.cond[id('water')]);
+  for (const [sym, real] of [['Fe', 3.5], ['Cu', 3.45], ['Al', 2.4], ['Au', 2.5], ['Pb', 1.45]]) assert.ok(Math.abs(M.hc[el(sym)] / real - 1) < 0.1, `${sym} ${M.hc[el(sym)]}`);
 });
 test('fill, undo and saves', () => {
   const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 0, 'an open basin is not filled'); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);
