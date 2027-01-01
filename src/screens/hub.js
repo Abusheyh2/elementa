@@ -7,7 +7,6 @@ import { nextFrame, cancelFrame } from '../ui/frames.js';
 
 const COMING = [
   { name: 'Earth science', color: '#c99a5b', topics: ['Rock cycle', 'Plate tectonics', 'Volcanoes', 'Weather and climate'] },
-  { name: 'Mechanics', color: '#ff8a5c', topics: ['Forces and motion', 'Springs and pendulums', 'Simple machines', 'Fluids'] },
 ];
 
 // Guided first quest: each step opens the screen where that discovery happens.

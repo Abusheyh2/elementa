@@ -21,10 +21,11 @@ export const SECTIONS = [
   },
   {
     id: 'physics', name: 'Physics', color: '#7fd0ff',
-    blurb: 'Design bridges and towers and test them in a storm. Build circuits, bend light with lenses, and make waves.',
+    blurb: 'Test bridges in a storm, build circuits, bend light, make waves, and roll balls through loops.',
     screens: [
       { id: 'lab', name: 'Engineering lab', load: () => import('./screens/physics/index.js') },
       { id: 'structures', name: 'Structure lab', load: () => import('./screens/physics/structures/index.js') },
+      { id: 'motion', name: 'Motion lab', load: () => import('./screens/physics/motion/index.js') },
       { id: 'waves', name: 'Wave tank', load: () => import('./screens/physics/waves/index.js') },
     ],
   },
