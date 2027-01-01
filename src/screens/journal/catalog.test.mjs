@@ -6,13 +6,15 @@ import { buildCatalog, FAMILIES, familyFinds, microSources } from './catalog.js'
 import { describeEvent } from '../sandbox/discoveries.js';
 import { DISCOVERIES as OPTICS } from '../physics/bench/discoveries.js';
 import { DISCOVERIES as CIRCUITS } from '../physics/circuits/discoveries.js';
+import { DISCOVERIES as STRUCTURES } from '../physics/structures/content.js';
+import { MISSIONS } from '../physics/structures/model.js';
 import { EXPERIMENTS } from '../physics/bench/experiments.js';
 import manifest, { MICRO } from '../biology/data/manifest.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ctx = { ELEMENTS, bySymbol };
 const cat = buildCatalog(ctx);
-const all = [...cat.chemistry, ...cat.optics, ...cat.circuits];
+const all = [...cat.chemistry, ...cat.optics, ...cat.circuits, ...cat.structures];
 
 for (const c of all) assert.ok(c.id && c.title && c.text && c.how && c.go, `complete entry: ${c.code}`);
 assert.equal(new Set(all.map((c) => c.id)).size, all.length, 'ids are unique');
@@ -39,6 +41,8 @@ for (const f of FAMILIES) {
 
 assert.deepEqual(cat.optics.map((c) => c.code).sort(), Object.keys(OPTICS).sort(), 'all optics discoveries');
 assert.deepEqual(cat.circuits.map((c) => c.code).sort(), Object.keys(CIRCUITS).sort(), 'all circuit discoveries');
+assert.deepEqual(cat.structures.map((c) => c.code).sort(), Object.keys(STRUCTURES).sort(), 'all structure discoveries');
+for (const c of cat.structures) assert.ok(!c.params.mission || MISSIONS.some((m) => m.id === c.params.mission));
 for (const c of cat.optics) assert.ok(EXPERIMENTS.some((e) => e.id === c.params.experiment), `experiment ${c.params.experiment}`);
 
 // every microscope scene can be reached from some organism

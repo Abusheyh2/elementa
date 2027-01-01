@@ -39,7 +39,7 @@ let stop = null;
 
 function mount(root, ctx, params = {}) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const { chemistry, optics, circuits } = buildCatalog(ctx);
+  const { chemistry, optics, circuits, structures } = buildCatalog(ctx);
   const colorOf = Object.fromEntries(ctx.SECTIONS.map((s) => [s.id, s.color]));
   let tab = ['chem', 'physics', 'bio'].includes(params.tab) ? params.tab : 'chem';
   let bio = null;          // { organisms, micro: [{ id, title, scale, caption, source }] } once loaded
@@ -93,7 +93,7 @@ function mount(root, ctx, params = {}) {
       <div class="jr-grid">${[...hit, ...fams.filter((x) => !x.finds.length)].map(famHtml).join('')}</div>`;
   }
 
-  const physicsHtml = (ids) => [['Light', optics], ['Circuits', circuits]]
+  const physicsHtml = (ids) => [['Light', optics], ['Circuits', circuits], ['Structures', structures]]
     .map(([t, list]) => heading(t, list.filter((c) => ids.has(c.id)).length, list.length) + grid(list, ids)).join('');
 
   function bioHtml(ids) {

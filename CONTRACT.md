@@ -157,6 +157,11 @@ New entry files: `src/screens/physics/index.js` and `src/screens/biology/index.j
 Every step is predict, do, compare. Labs report what the player did with `ctx.state.signal(name, data)`; current
 signals are `refined {symbol, auto}`, `bulb-lit {circuit}` and `rainbow {bench}`.
 
+**Structure lab** (`src/screens/physics/structures/`): `engine.js` is a 2D frame solver (corotational beam elements,
+implicit steps), `trial.js` runs one test, `model.js` holds editing, templates and missions, `content.js` the texts.
+The first three are DOM-free and tested against textbook formulas; keep them that way. Signal: `structure-tested
+{kind, passed, mission}`.
+
 ## Updated file ownership (v2)
 | Area | Owner | Files |
 |---|---|---|

@@ -20,9 +20,10 @@ export const SECTIONS = [
   },
   {
     id: 'physics', name: 'Physics', color: '#7fd0ff',
-    blurb: 'An engineering lab: circuits, capacitors, logic chips, lasers, lenses, prisms and light.',
+    blurb: 'Design bridges and towers and test them in a storm. Build circuits, and bend light with lenses and prisms.',
     screens: [
       { id: 'lab', name: 'Engineering lab', load: () => import('./screens/physics/index.js') },
+      { id: 'structures', name: 'Structure lab', load: () => import('./screens/physics/structures/index.js') },
     ],
   },
   {

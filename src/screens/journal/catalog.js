@@ -3,6 +3,7 @@
 import { describeEvent } from '../sandbox/discoveries.js';
 import { DISCOVERIES as OPTICS } from '../physics/bench/discoveries.js';
 import { DISCOVERIES as CIRCUITS } from '../physics/circuits/discoveries.js';
+import { DISCOVERIES as STRUCTURES } from '../physics/structures/content.js';
 
 // ---------------------------------------------------------------- chemistry (sandbox)
 // Single discoveries: [event code, hint, example argument for cards that name an element]
@@ -92,11 +93,20 @@ const CIRCUITS_HOW = {
   short: 'Join both ends of a battery with just a wire.',
   fuse: 'Push too much current through a fuse.',
 };
+const STRUCTURES_HOW = {
+  triangle: ['Make a loose square stand in the wind.', 'square'],
+  bridge: ['Get a truck across the river gap without breaking a bar.', 'bridge'],
+  storm: ['Build something that takes a 40 m/s wind undamaged.', 'tower'],
+  resonance: ['Shake a structure at its own natural sway.', 'quake'],
+  buckled: ['Push on a long, thin bar until it bows sideways and snaps.'],
+  first_collapse: ['Test a design of your own until something breaks.'],
+};
+const structures = () => Object.entries(STRUCTURES_HOW).map(([k, [how, mission]]) => ({ ...STRUCTURES[k], code: k, how, go: 'physics/structures', params: mission ? { mission } : {} }));
 const optics = () => Object.entries(OPTICS_HOW).map(([k, [how, experiment]]) => ({ ...OPTICS[k], code: k, how, go: 'physics/lab', params: { experiment } }));
 const circuits = () => Object.entries(CIRCUITS_HOW).map(([k, how]) => ({ ...CIRCUITS[k], code: k, how, go: 'physics/lab' }));
 
 export function buildCatalog(ctx) {
-  return { chemistry: chemistry(ctx), optics: optics(), circuits: circuits() };
+  return { chemistry: chemistry(ctx), optics: optics(), circuits: circuits(), structures: structures() };
 }
 
 /** The first topic (and its organism) that opens each microscope scene. */
