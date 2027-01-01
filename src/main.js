@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { sfx } from './audio/sfx.js';
 import { showDiscovery, showCard, toast } from './ui/overlay.js';
 import { loadFonts } from './ui/fonts.js';
-import { getQuality, setQuality } from './ui/quality.js';
+import { initSpeedMenu } from './ui/speedMenu.js';
 import { createQuests } from './quests/runner.js';
 
 // ---------------------------------------------------------------- sections + routes
@@ -164,13 +164,7 @@ state.on('discover', updateJournal);
 state.on('unlock', updateJournal);   // a reset is announced as an unlock
 updateJournal();
 
-const qualityBtn = document.getElementById('quality');
-const showQuality = () => { qualityBtn.textContent = `Graphics: ${getQuality()}`; };
-qualityBtn.addEventListener('click', () => {
-  const order = ['auto', 'low', 'high'];
-  setQuality(order[(order.indexOf(getQuality()) + 1) % 3]); sfx.click(); showQuality();
-});
-showQuality();
+initSpeedMenu(document.getElementById('quality'), () => sfx.click());
 
 const muteBtn = document.getElementById('mute');
 muteBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); muteBtn.textContent = sfx.muted ? 'Sound off' : 'Sound on'; });

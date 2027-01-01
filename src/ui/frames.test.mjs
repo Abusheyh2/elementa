@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 let queue = [];
 globalThis.requestAnimationFrame = (fn) => { queue.push(fn); return queue.length; };
-const { nextFrame, cancelFrame } = await import('./frames.js');
+const { nextFrame, cancelFrame, setFrameLimit } = await import('./frames.js');
 let clock = 1000;
 const refresh = (ms) => { clock += ms; const q = queue; queue = []; for (const fn of q) fn(clock); };
 
@@ -25,6 +25,9 @@ for (const hz of [75, 90, 120, 144, 240]) {     // drawing takes long now and th
   while (clock < end) refresh(1000 / hz * (k++ % 5 ? 1 : 2)); on = false; refresh(50);
   assert.ok(n / 10 > 55 && n / 10 < 61, `${hz} Hz with late frames: ${n / 10} fps`);
 }
+for (const [limit, list] of [[24, [[60, 24], [75, 24], [120, 24], [144, 24], [240, 24], [20, 20]]], [Infinity, [[60, 60], [144, 144], [240, 240]]], [60, [[144, 60]]]]) {     // the speed menu
+  setFrameLimit(limit); for (const [hz, want] of list) { const r = monitor(hz, Math.min(1, 200 / hz)); assert.ok(Math.abs(r.fps - want) < 1, `limit ${limit} on ${hz} Hz: ${r.fps} fps`); }
+}
 { // several views share one refresh; cancelling works before and during a frame; one error does not stop the rest
   refresh(500); const seen = [], errors = []; globalThis.reportError = (e) => errors.push(e.message); let c;
   nextFrame(() => { seen.push('a'); cancelFrame(c); }); nextFrame(() => { throw new Error('broken view'); }); nextFrame(() => seen.push('b')); c = nextFrame(() => seen.push('c')); const d = nextFrame(() => seen.push('d')); cancelFrame(d);
@@ -35,4 +38,4 @@ for (const hz of [75, 90, 120, 144, 240]) {     // drawing takes long now and th
   const { readdirSync, readFileSync } = await import('node:fs'), src = new URL('../', import.meta.url);
   for (const f of readdirSync(src, { recursive: true })) if (/\.js$/.test(f) && !/ui.frames\.js$/.test(f)) assert.ok(!/requestAnimationFrame\(|setAnimationLoop\(/.test(readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')), `${f} must use nextFrame from ui/frames.js`);
 }
-console.log('ok - 60 fps on every monitor from 60 to 1000 Hz');
+console.log('ok - 24 fps, 60 fps and no limit, on monitors from 20 to 1000 Hz');

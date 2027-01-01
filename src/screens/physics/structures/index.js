@@ -196,7 +196,6 @@ function mount(root, ctx, params = {}) {
   }
   function frame(now) {
     raf = nextFrame(frame);
-    if (trial && last && getQuality() === 'low' && now - last < 30) return;      // 30 fps is enough
     if (trial) {
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now; acc += dt;
       const h = trial.h;

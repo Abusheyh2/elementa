@@ -28,7 +28,7 @@ something happen, see why, use it to unlock the next thing. Labs connect to each
 | Life explorer | `bio/explorer` | 52 organisms, 21 microscope scenes |
 | Journal | `journal` | every discovery, with hints for the missing ones |
 
-Across screens: quests (`src/quests/`), small achievements (`src/ui/overlay.js`), graphics setting (`src/ui/quality.js`),
+Across screens: quests (`src/quests/`), small achievements (`src/ui/overlay.js`), speed menu (`src/ui/speedMenu.js`, `quality.js`, `frames.js`),
 progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa.structures.v1`, `elementa.quality`).
 
 ## Decisions worth keeping
@@ -38,7 +38,7 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - **Correct science beats convenience.** Engines are tested against textbook formulas. Known simplifications are stated in the UI or below.
 - **Silkscreen (heading font) has capitals only.** Never use it for symbols, formulas or units: Co would read CO, µm would read µM.
 - **Small achievements, top right, never blocking.** Full texts live in the Journal. The owner asked for this explicitly.
-- **Weak computers matter.** Draw only when something changes; WebGL views adapt their resolution; "low" is meant for old PCs.
+- **Weak computers matter.** Draw only when something changes; WebGL views adapt their resolution; Efficiency ("low" in the code) is meant for old PCs.
 - **The sandbox follows two references** the owner chose: Powder Game 2 (free dots, air, pressure) and Sandboxels (temperature, categories, info). No code, art or names were copied. Left out on purpose: stickmen, animals, online sharing.
 - **The old 3D sandbox was removed** in `73e2f82` and only exists in git history.
 
@@ -70,7 +70,7 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 ## Not done yet, in the suggested order
 
 1. Watch classmates play without helping them, then fix what confuses them.
-2. Try a real old laptop on "Graphics: low", and a real phone.
+2. Try a real old laptop on "Efficiency", and a real phone.
 3. Play all sandbox challenges and Structure lab missions 2 to 5 by hand. Tests prove they can be solved, not that they are fun.
 4. A second quest that uses the Structure lab or the new sandbox.
 5. One new science at a time. Mechanics was the suggested first one.
@@ -90,3 +90,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Sandbox stats moved out of the side panel, into the strip left of the world (a bar above it on small screens) |
 | Jan 1, 2027 | Pressure noise fixed: dense air is harder to move (`air.js`), gas dots push smoothly, and the tint adapts its range |
 | Jan 1, 2027 | All views draw at most 60 times a second, from one shared clock (`src/ui/frames.js`), whatever the monitor |
+| Jan 1, 2027 | Speed menu in the top bar: Efficiency 24 Hz, Balanced 60 Hz, Performance as fast as the monitor. Movement follows real time everywhere |

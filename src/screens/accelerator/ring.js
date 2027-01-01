@@ -1,7 +1,6 @@
 // Pixel-art accelerator ring on a low-res 2D canvas, scaled up with image-rendering: pixelated.
 // The owner drives it by calling tick(dt) from its own animation loop.
 
-import { getQuality } from '../../ui/quality.js';
 
 const TAU = Math.PI * 2;
 
@@ -27,7 +26,6 @@ export function createRing(canvas, pix = 2) {
   // Stars and beam pipe are thousands of 1px fills: draw them once and blit.
   const back = document.createElement('canvas');
   let backKey = '';
-  let owed = 0;            // time not yet drawn when capped to 30 fps
   const effects = [];      // { kind, color, t, life }
 
   canvas.style.imageRendering = 'pixelated';
@@ -162,11 +160,6 @@ export function createRing(canvas, pix = 2) {
     for (let i = effects.length - 1; i >= 0; i--) {
       effects[i].t += dt;
       if (effects[i].t >= effects[i].life) effects.splice(i, 1);
-    }
-    if (getQuality() === 'low') {
-      owed += dt;
-      if (owed < 0.03) return;
-      owed = 0;
     }
     const { cx, cy, R } = geometry();
     drawBack(cx, cy, R);

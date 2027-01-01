@@ -1,4 +1,4 @@
-// Shared render quality + adaptive resolution for every WebGL view.
+// Speed modes (the menu in the top bar) + adaptive resolution for every WebGL view.
 //
 //   getQuality()            -> 'auto' | 'low' | 'high'   (persisted as localStorage 'elementa.quality')
 //   setQuality(v)           change it; live views follow immediately (anti-aliasing at next screen mount)
@@ -8,28 +8,32 @@
 //   in the rAF loop, every tick:  if (q.frame(now, somethingChanged)) renderer.render(scene, camera);
 //   q.dispose() with the view.
 //
-// high: full resolution (devicePixelRatio, at most 1.5). All views draw at most 60 times a second, see frames.js.
-// auto: starts at high and lowers the resolution only while frames are slow.
-// low:  starts at 65% resolution and draws at most 30 times a second.
+// high = Performance: full resolution (devicePixelRatio, at most 1.5) and every refresh of the monitor.
+// auto = Balanced:    60 fps; starts at full resolution and lowers it only while frames are slow.
+// low  = Efficiency:  24 fps, starting at 65% resolution.
+// The names stay low, auto, high because they are stored in players' browsers. The frame limit itself is in frames.js.
 // A view that stops moving is redrawn once at full resolution.
 // Only the drawing buffer shrinks: callers must give the canvas a CSS size (setSize does).
+
+import { setFrameLimit, frameStep } from './frames.js';
 
 const KEY = 'elementa.quality';
 const MODES = ['auto', 'low', 'high'];
 const SCALES = [1, 0.8, 0.65, 0.5, 0.4];
 const RANGE = { high: [0, 0], auto: [0, 4], low: [2, 4] };
-const SLOW_MS = 25;       // mean frame time above this: lower the resolution
-const FAST_MS = 18;       // below this there may be room to raise it again
-const LOW_FPS_MS = 1000 / 30;
+const LIMIT = { low: 24, auto: 60, high: Infinity };
+const slowMs = () => frameStep() + 8.5;     // mean frame time above this: lower the resolution
+const fastMs = () => frameStep() + 1.5;     // below this there may be room to raise it again
 
 let quality = 'auto';
 try { const v = localStorage.getItem(KEY); if (MODES.includes(v)) quality = v; } catch (_) { /* storage unavailable */ }
+setFrameLimit(LIMIT[quality]);
 const subs = new Set();
 
 export const getQuality = () => quality;
 export function setQuality(v) {
   if (!MODES.includes(v) || v === quality) return;
-  quality = v;
+  quality = v; setFrameLimit(LIMIT[v]);
   try { localStorage.setItem(KEY, v); } catch (_) { /* storage unavailable */ }
   subs.forEach((fn) => fn(v));
 }
@@ -64,7 +68,7 @@ export function createAdaptive(renderer, { maxRatio = 1.5 } = {}) {
 
   function decide(mean, now) {
     const [min, max] = RANGE[quality];
-    if (mean > SLOW_MS) {
+    if (mean > slowMs()) {
       good = 0;
       // a raise that did not hold: back off, and wait longer before trying again
       if (now - raisedAt < 10000) { raisedAt = -Infinity; needGood *= 3; apply(Math.min(max, level + 1)); return; }
@@ -77,7 +81,7 @@ export function createAdaptive(renderer, { maxRatio = 1.5 } = {}) {
       return;
     }
     trial = null;
-    if (mean < FAST_MS && level > min) {
+    if (mean < fastMs() && level > min) {
       if (++good >= needGood) { good = 0; raisedAt = now; apply(level - 1); }
     } else good = 0;
   }
@@ -99,7 +103,6 @@ export function createAdaptive(renderer, { maxRatio = 1.5 } = {}) {
       // nothing moves any more: one sharp picture costs a single frame
       if (!dirty && level && !still && now - lastDraw > 400) { still = true; resize(0); return true; }
       if (!dirty) return false;
-      if (quality === 'low' && now - lastDraw < LOW_FPS_MS - 4) return false;
     }
     forced = false;
     lastDraw = now;

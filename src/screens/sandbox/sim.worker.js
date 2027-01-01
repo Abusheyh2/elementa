@@ -27,14 +27,14 @@ const DO = {
   load(d) { keep(); challenge = null; let ok = false; try { ok = sim.load(d.json); } catch (_) { /* damaged save */ } self.postMessage({ type: 'loaded', ok }); },
   frame(d) {
     let steps = d.step ? 1 : 0;
-    if (!d.paused) { owed = Math.min(owed + Math.min(0.1, d.dt) * 60 * d.speed, 4); steps = Math.min(Math.floor(owed + 0.1), Math.max(1, Math.floor(26 / cost))); owed -= steps; if (owed > 2) owed = 0; }   // the 0.1 evens out frames that come a hair early; never fall behind for good
+    if (!d.paused) { owed = Math.min(owed + Math.min(0.1, d.dt) * 60 * d.speed, 6); steps = Math.min(Math.floor(owed + 0.1), Math.max(1, Math.floor(26 / cost))); owed -= steps; if (owed > 3) owed = 0; }   // the 0.1 evens out frames that come a hair early; never fall behind for good
     const t0 = performance.now();
     for (let i = 0; i < steps; i++) sim.step();
     if (steps) cost = cost * 0.9 + (performance.now() - t0) / steps * 0.1;
     const events = sim.drainEvents();
     if (challenge && !over) { const r = challenge.check(sim, run, events, M); if (r) { over = r; self.postMessage({ type: 'challenge', id: challenge.id, won: r === 'won', text: r === 'won' ? challenge.why : r }); } }
     const pixels = new Uint32Array(d.pixels), glow = d.glow ? new Uint8ClampedArray(d.glow) : null;
-    const lit = paint(d.view, pixels, glow);
+    const lit = paint(d.view, pixels, glow, Math.min(4, d.dt * 60));
     let probe = null;
     if (d.at) { const [x, y] = d.at, i = sim.at(x, y), a = ((y / AC) | 0) * sim.air.AW + ((x / AC) | 0); probe = { m: i < 0 ? 0 : sim.A.mat[i], t: i < 0 ? sim.air.t[a] : sim.A.temp[i], atm: 1 + sim.air.p[a] / ATM, high: sim.air.block[a] ? 0 : sim.air.p[a] - sim.air.mean, o: sim.air.oxygen(a) }; }
     const all = ++frames % 15 === 1 ? sim.air.totals() : null;

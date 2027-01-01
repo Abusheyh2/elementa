@@ -244,6 +244,7 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
       camera.position.lerpVectors(anim.fromP, anim.toP, e);
       if (k >= 1) anim = null;
     }
+    controls.dampingFactor = 1 - 0.88 ** (dt * 60);
     const moved = controls.update() || tweening;
     if (moved) dirty = true;
     updateHover();

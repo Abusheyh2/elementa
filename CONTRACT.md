@@ -157,7 +157,8 @@ New entry files: `src/screens/physics/index.js` and `src/screens/biology/index.j
 Every step is predict, do, compare. Labs report what the player did with `ctx.state.signal(name, data)`; current
 signals are `refined {symbol, auto}`, `bulb-lit {circuit}` and `rainbow {bench}`.
 
-**Speed**: animate with `nextFrame` / `cancelFrame` from `src/ui/frames.js`, never `requestAnimationFrame` (one clock, 60 fps at most; tested).
+**Speed**: animate with `nextFrame` / `cancelFrame` from `src/ui/frames.js`, never `requestAnimationFrame` (one clock; the speed menu sets 24, 60 or all frames
+the monitor can show; tested). Move things by the time that passed, never by a fixed amount per frame.
 WebGL views use `createAdaptive` from `src/ui/quality.js` (resolution follows the frame rate) and draw only
 when something changed. Measure with `node tools/perf.mjs`; an idle screen should show 0 renders.
 

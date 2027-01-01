@@ -248,7 +248,7 @@ export function createStage(host) {
       camera.lookAt(controls.target);
       if (tw.t >= tw.dur) { stage.tween = null; controls.enabled = true; tw.done?.(); }
       dirty = true;
-    } else if (controls.update()) dirty = true;
+    } else { controls.dampingFactor = 1 - 0.92 ** (dt * 60); if (controls.update()) dirty = true; }
     const v = stage.view;
     if (v) dirty = true;                       // the atom view never stops moving
     else {

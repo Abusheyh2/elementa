@@ -819,7 +819,7 @@ export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange }
       for (let i = 0; i < sim.nNodes; i++) { const v = sim.x[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
       mn = Math.max(mn, -100); mx = Math.min(mx, 100);
       if (mx - mn < 1) mx = mn + 1;
-      vRange[0] += (mn - vRange[0]) * 0.1; vRange[1] += (mx - vRange[1]) * 0.1;
+      const ease = 1 - 0.9 ** (dtReal * 60); vRange[0] += (mn - vRange[0]) * ease; vRange[1] += (mx - vRange[1]) * ease;
       I = computeWireCurrents(sim);
       if (edgePhase.length !== net.edges.length) edgePhase = new Float64Array(net.edges.length);
     }

@@ -241,7 +241,7 @@ function mount(root, ctx, params = {}) {
     if (dead) return; raf = nextFrame(frame);
     showCards(now);
     if (waiting) return;                                   // the worker is still busy: skip a beat instead of piling up work
-    const low = getQuality() === 'low'; if (low && now - last < 30) return;
+    const low = getQuality() === 'low';
     if (stroke && tool !== 'line' && !(now - (stroke.moved || 0) < 40)) send(stroke.x, stroke.y, stroke.x, stroke.y);     // holding still keeps pouring
     const dt = last ? (now - last) / 1000 : 1 / 60; last = now; waiting = true;
     const gl = !low && view === 'normal' ? glow : null;

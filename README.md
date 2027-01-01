@@ -52,7 +52,7 @@ find goes into your journal, with hints for what you have not found yet.
 2. **Structure lab.** Let the loose square fold in the wind, add one diagonal bar, and run it again.
 3. **The quest on the home page,** *From ore to rainbow*. It takes about five minutes.
 
-On an old computer, set **Graphics: low** at the top right.
+On an old computer, pick **Efficiency** at the top right. **Performance** uses everything your monitor can show.
 
 ## Run it yourself
 

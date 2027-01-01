@@ -210,7 +210,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
       raf = nextFrame(loop);
       const dt = Math.min(0.05, (now - clock.last) / 1000);
       clock.last = now; clock.t += dt;
-      controls.update();
+      controls.dampingFactor = 1 - 0.9 ** (dt * 60); controls.update(dt);
       try { handle.update?.(dt, clock.t); } catch (e) { console.warn('[bio] micro update failed', e); handle.update = null; }
       if (!quality.frame(now)) return;
       renderer.render(scene, camera);
