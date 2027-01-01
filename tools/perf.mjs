@@ -48,8 +48,8 @@ export const SCENARIOS = {
   'bio-skeleton': { route: 'bio/explorer', params: { organism: 'human', topic: 'skeleton' } },
   'refinery-idle': { route: 'chem/refinery', params: { symbol: 'Fe' } },
   'refinery-run': { route: 'chem/refinery', params: { symbol: 'Fe' }, setup: click('Auto-refine'), wait: 3000 },
-  'sandbox-idle': { route: 'chem/sandbox', wait: 4000, extra: (p) => p.locator('.pw-probe small').textContent() },
-  volcano: { route: 'chem/sandbox', params: { scene: 'volcano' }, wait: 8000, extra: (p) => p.locator('.pw-probe small').textContent() },
+  'sandbox-idle': { route: 'chem/sandbox', wait: 4000, extra: (p) => p.locator('.pw-stats small').textContent() },
+  volcano: { route: 'chem/sandbox', params: { scene: 'volcano' }, wait: 8000, extra: (p) => p.locator('.pw-stats small').textContent() },
   accelerator: { route: 'chem/accelerator' },
   structures: { route: 'physics/structures', setup: async (p) => { await click('Examples ▾')(p); await click('Lattice tower')(p); await click('Run test')(p); }, wait: 2000 },
 };
