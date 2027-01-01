@@ -173,7 +173,7 @@ runs and draws in `sim.worker.js`. A new material needs a table row, a guide tex
 with certain partners, list them where `sim.js` fills `picky`. Open the page with `?anygpu` to use GPU drawing even where the GPU is only imitated.
 
 **Structure lab** (`src/screens/physics/structures/`): `engine.js` is a 2D frame solver (corotational beam elements,
-implicit steps), `trial.js` runs one test, `model.js` holds editing, templates and missions, `content.js` the texts.
+implicit steps), `trial.js` runs one test, `model.js` holds editing, templates, missions and bridge levels, `content.js` the texts.
 The first three are DOM-free and tested against textbook formulas; keep them that way. Signal: `structure-tested
 {kind, passed, mission}`.
 

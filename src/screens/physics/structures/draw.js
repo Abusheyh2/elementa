@@ -1,7 +1,7 @@
 // Canvas drawing for the structure lab. World: metres, y up. cam = { x, y (world at the centre), z (px per metre) }.
 import { FONT_BODY } from '../../../ui/fonts.js';
 import { BAY, MATERIALS } from './materials.js';
-import { SITES, GAP, GAP_DEPTH, nodeById } from './model.js';
+import { SITES, nodeById } from './model.js';
 import { windAt } from './engine.js';
 
 const INK = '#e8ecff', DIM = '#98a2cc', GOLD = '#ffd166';
@@ -54,9 +54,11 @@ export function createDrawing(g) {
       if (tilt) { g.fillStyle = '#46603d'; quad([sx(xa, d0), sy(top, d0)], [sx(xb, d0), sy(top, d0)], [sx(xb, d1), sy(top, d1)], [sx(xa, d1), sy(top, d1)]); }
       g.fillStyle = col[1]; g.fillRect(sx(xa, d0), sy(top, d0), (sx(xb) - sx(xa)), 4);
     };
-    if (site === 'gap') {
-      g.fillStyle = '#1c4a86'; g.fillRect(sx(0, d0), sy(-GAP_DEPTH + 1.5, d0), sx(GAP) - sx(0), 2.5 * cam.z);
-      block(-far, 0, 0, -far); block(GAP, far, 0, -far); block(0, GAP, -GAP_DEPTH, -far);
+    const { gap, rise, island, closed, bed } = SITES[site];
+    if (gap) {
+      if (closed) { const [a, b] = closed === 'below' ? [-0.3, bed + 1.5] : [20, 0.3]; g.fillStyle = 'rgba(255,92,92,.13)'; g.fillRect(sx(0, d0), sy(a, d0), sx(gap) - sx(0), (a - b) * cam.z); }
+      g.fillStyle = '#1c4a86'; g.fillRect(sx(0, d0), sy(bed + 1.5, d0), sx(gap) - sx(0), 2.5 * cam.z);
+      block(-far, 0, 0, -far); block(gap, far, rise, -far); block(0, gap, bed, -far); if (island) block(...island, -far);
     } else block(-far, far, 0, -far);
   }
 

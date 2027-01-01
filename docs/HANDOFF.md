@@ -24,7 +24,7 @@ something happen, see why, use it to unlock the next thing. Labs connect to each
 | Elements | `chem/elements` | periodic table, real data, 3D atoms |
 | Accelerator | `chem/accelerator` | make superheavy elements |
 | Engineering lab | `physics/lab` | optics bench and circuit simulator; light links the two |
-| Structure lab | `physics/structures` | draw frames like in CAD, test with truck, wind, snow, earthquake; 5 missions |
+| Structure lab | `physics/structures` | draw frames like in CAD, test with truck, wind, snow, earthquake; 5 missions and 10 bridge levels |
 | Life explorer | `bio/explorer` | 52 organisms, 21 microscope scenes |
 | Journal | `journal` | every discovery, with hints for the missing ones |
 
@@ -38,6 +38,8 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - **Correct science beats convenience.** Engines are tested against textbook formulas. Known simplifications are stated in the UI or below.
 - **Silkscreen (heading font) has capitals only.** Never use it for symbols, formulas or units: Co would read CO, µm would read µM.
 - **Small achievements, top right, never blocking.** Full texts live in the Journal. The owner asked for this explicitly.
+- **Made for computers, not phones** (the owner's words). Phones should not break, but get no extra work.
+- **No competition between players** (the owner's wish): no rankings or battles. Levels are the player against the river.
 - **Weak computers matter.** Draw only when something changes; WebGL views adapt their resolution; Efficiency ("low" in the code) is meant for old PCs.
 - **The sandbox follows two references** the owner chose: Powder Game 2 (free dots, air, pressure) and Sandboxels (temperature, categories, info). No code, art or names were copied. Left out on purpose: stickmen, animals, online sharing.
 - **The old 3D sandbox was removed** in `73e2f82` and only exists in git history.
@@ -72,9 +74,9 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 ## Not done yet, in the suggested order
 
 1. Watch classmates play without helping them, then fix what confuses them.
-2. Try a real old laptop on "Efficiency", and a real phone.
-3. Play all sandbox challenges and Structure lab missions 2 to 5 by hand. Tests prove they can be solved, not that they are fun.
-4. A second quest that uses the Structure lab or the new sandbox.
+2. Try a real old laptop on "Efficiency".
+3. Play all sandbox challenges, Structure lab missions 2 to 5 and bridge levels by hand. Tests prove they can be solved, not that they are fun.
+4. A turbine for the sandbox (moving steam makes current), then a second quest that ends in a power plant, then sensors with a graph.
 5. One new science at a time. Mechanics was the suggested first one.
 
 Smaller ideas: shareable links for structures and sandbox worlds, periodic table cells are small on phones (about 19 px).
@@ -99,3 +101,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Sandbox: brush up to 80 dots, Boost (hold Shift, or the button) makes every tool stronger, new Incinerate tool |
 | Jan 1, 2027 | Flames give back exactly the air and oxygen they are made of; before, the air inside a big fire showed up to 27% oxygen |
 | Jan 1, 2027 | Audit fixes: the Sandbox world and the bench survive leaving the screen (not a reload), tabs share progress, errors in the sandbox worker are shown, Undo leaves a challenge, sound setting is remembered, unused code removed |
+| Jan 1, 2027 | Ten bridge levels in the Structure lab (`LEVELS` in `model.js`, rivers in `SITES`). The test proves each one: a bare road fails, a solution fits the budget |

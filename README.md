@@ -27,7 +27,7 @@ Nothing to install, no account, and it is made to run on old computers.
     <td width="50%"><img src="docs/media/sandbox.webp" alt="Sandbox: an electric arc jumps to a copper wire next to a water tank"><br>
       <b>🧪 Sandbox</b><br>A 2D world of powders, liquids and gases with real temperatures, air pressure and electricity. The world is sealed: the air keeps the heat that lava and fires give it, and fires use up its oxygen. 50 materials, all 118 elements, and a panel that tells you what reacts with what.</td>
     <td width="50%"><img src="docs/media/structure.webp" alt="Structure lab: a truck crosses a steel truss bridge"><br>
-      <b>🏗️ Structure lab</b><br>Draw bridges and towers like in CAD, then test them with a truck, wind, snow or an earthquake. Bars bend, buckle and snap.</td>
+      <b>🏗️ Structure lab</b><br>Draw bridges and towers like in CAD, then test them with a truck, wind, snow or an earthquake. Bars bend, buckle and snap. Ten bridge levels to beat.</td>
   </tr>
   <tr>
     <td><img src="docs/media/optics.webp" alt="Engineering lab: light from a circuit board goes through a prism"><br>

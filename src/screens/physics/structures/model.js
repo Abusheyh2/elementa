@@ -4,12 +4,19 @@ import { MATERIALS } from './materials.js';
 
 export const SNAP = 0.5, MAX_BARS = 120, MAX_BAR = 12;
 export const snap = (v) => Math.round(v / SNAP) * SNAP;
-export const GAP = 12, GAP_DEPTH = 8;
+const DEPTH = 8, ISLAND = -3;
 
 export const SITES = {
   flat: { name: 'Flat ground', groundY: () => 0, view: [-4, -1.5, 14, 13] },
-  gap: { name: 'River gap', groundY: (x) => (x > 0.01 && x < GAP - 0.01 ? -GAP_DEPTH : 0), view: [-4, -6, 16, 6] },
+  gap: { name: 'River gap', ...river(12) },
+  // the bridge levels; sites without a name are not offered as an empty board
+  river6: river(6), river12: river(12), boats: river(12, { closed: 'below' }), lines: river(12, { closed: 'above' }), hill: river(12, { rise: 2 }), island: river(24, { island: [11, 13] }), river18: river(18), river30: river(30),
 };
+/** A river of that width. rise: how much higher the far bank is. island: from, to. closed: no bars 'below' or 'above' the road. */
+function river(gap, { rise = 0, island = null, closed = null } = {}) {
+  const groundY = (x) => (x < 0.01 ? 0 : x > gap - 0.01 ? rise : island && x > island[0] - 0.01 && x < island[1] + 0.01 ? ISLAND : -DEPTH);
+  return { gap, rise, island: island && [...island, ISLAND], closed, bed: -DEPTH, groundY, view: [-4, -6, gap + 4, 6 + rise] };
+}
 
 export const emptyDesign = (site = 'flat') => ({ v: 1, site, nextId: 1, nodes: [], bars: [] });
 const newId = (d) => d.nextId++;
@@ -83,11 +90,11 @@ export function cycleJoint(d, id) {
   if (onGround(d, n.x, n.y)) n.support = { pin: 'fixed', fixed: 'roller', roller: 'pin' }[n.support] || 'pin';
   else n.weld = !n.weld;
 }
-/** Copy everything to the other side of the vertical line through the middle of the design (or of the gap). */
+/** Copy everything to the other side of the vertical line through the middle of the design (or of the river). */
 export function mirror(d) {
   const xs = d.nodes.map((n) => n.x);
   if (!xs.length) return 'Draw something first.';
-  const axis = d.site === 'gap' ? GAP : 2 * Math.max(...xs);
+  const axis = SITES[d.site].gap || 2 * Math.max(...xs);
   const src = d.bars.filter((b) => !b.locked).map((b) => ({ ...b, p: { ...nodeById(d, b.a) }, q: { ...nodeById(d, b.b) } }));
   if (d.bars.length + src.length > MAX_BARS) return `The limit is ${MAX_BARS} bars.`;
   for (const b of src) {
@@ -130,6 +137,14 @@ const locked = (site, bars) => () => {
 const touches = (d, n) => d.bars.some((b) => b.locked && (b.a === n.id || b.b === n.id));
 const covers = (d, b, x) => { const p = nodeById(d, b.a), q = nodeById(d, b.b); return Math.min(p.x, q.x) <= x && Math.max(p.x, q.x) >= x; };
 const supported = (d) => (d.bars.some((b) => !b.locked) ? null : 'Build something first. Draw bars from the ground up.');
+/** What is missing before a truck may try to cross. */
+const crossing = (only) => (d) => {
+  const { gap, closed } = SITES[d.site], bad = only && d.bars.find((b) => b.mat !== 'deck' && !only.includes(b.mat));
+  if (bad) return `Only ${only.map((m) => MATERIALS[m].name.toLowerCase()).join(' and ')} here, plus the road deck.`;
+  for (let x = 0.25; x < gap; x += 0.5) if (!d.bars.some((b) => b.mat === 'deck' && covers(d, b, x))) return 'The road deck has to cover the whole gap.';
+  const outside = (n) => n.x > 0.01 && n.x < gap - 0.01 && (closed === 'below' ? n.y < -0.01 : n.y > 0.01);
+  return closed && d.nodes.some(outside) ? (closed === 'below' ? 'Boats need the room. Keep everything at road height or above.' : 'Power lines hang here. Keep everything at road height or below.') : null;
+};
 
 export const MISSIONS = [
   { id: 'square', test: 'wind', settings: { wind: 25 }, budget: 500,
@@ -139,7 +154,7 @@ export const MISSIONS = [
   { id: 'bridge', test: 'truck', settings: { truck: 10 }, budget: 9000, strict: true,
     start: locked('gap', []),
     goals: ['Road deck across the whole 12 m gap', 'A 10 tonne truck reaches the other side', 'Nothing breaks'],
-    need: (d) => { for (let x = 0.25; x < GAP; x += 0.5) if (!d.bars.some((b) => b.mat === 'deck' && covers(d, b, x))) return 'The road deck has to cover the whole gap.'; return null; } },
+    need: crossing() },
   { id: 'tower', test: 'wind', settings: { wind: 45 }, budget: 2400,
     start: locked('flat', [[4, 8, 4, 10, 'panel', 0.12]]),
     goals: ['Hold the sign 10 m up', 'Survive a 45 m/s storm'], need: supported },
@@ -151,4 +166,21 @@ export const MISSIONS = [
   { id: 'quake', test: 'quake', settings: { quake: 0.3, freq: 0 }, budget: 4500,
     start: locked('flat', [[3, 9, 6, 9, 'tank', 0.8]]),
     goals: ['Hold a 12 tonne water tank 9 m up', 'Survive shaking that matches the natural sway'], need: supported },
+];
+
+// ---------------------------------------------------------------- bridge levels
+// One new idea each. Same shape as a mission, but without a prediction first.
+const level = (id, site, truck, budget, goals = [], only) => ({ id, site, test: 'truck', settings: { truck }, budget, strict: true, sag: 0.1, start: locked(site, []), need: crossing(only),
+  goals: [`A ${truck} tonne truck crosses the ${SITES[site].gap} m river`, 'Nothing breaks, and the road sags less than 10 cm', ...goals] });
+export const LEVELS = [
+  level('b1', 'river6', 5, 3000),
+  level('b2', 'river6', 40, 3200),
+  level('b3', 'river12', 10, 5200, ['Only wood, plus the road deck'], ['wood']),
+  level('b4', 'boats', 15, 6500, ['Nothing below the road: boats']),
+  level('b5', 'lines', 15, 6500, ['Nothing above the road: power lines']),
+  level('b6', 'hill', 15, 6800, ['The far bank is 2 m higher']),
+  level('b7', 'island', 20, 13000, ['You may build on the island']),
+  level('b8', 'river18', 30, 9300),
+  level('b9', 'river18', 10, 9500, ['Only cables and concrete, plus the road deck'], ['cable', 'concrete']),
+  level('b10', 'river30', 20, 16000),
 ];

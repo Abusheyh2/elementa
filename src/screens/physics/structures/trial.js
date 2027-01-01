@@ -1,6 +1,6 @@
 // One test run: builds the simulation, applies the loads over time and decides pass or fail. Pure JS, no DOM.
 import { createSim, G } from './engine.js';
-import { SITES, GAP, nodeById } from './model.js';
+import { SITES, nodeById } from './model.js';
 
 export const SETTLE = 1.5;             // seconds in which gravity fades in, so nothing is dropped
 const AXLE = 3, TRUCK_SPEED = 3.5;
@@ -9,8 +9,8 @@ export const DEFAULT_SETTINGS = { wind: 25, truck: 10, snow: 1.5, quake: 0.3, fr
 /** Earthquakes shake at roughly 0.3 to 10 times a second; aim at the natural sway within that. */
 export const quakeFreq = (natural) => Math.round(10 * Math.min(10, Math.max(0.3, natural || 1))) / 10;
 
-/** kind: gravity | truck | wind | snow | quake. strict: any broken bar is a failure. */
-export function createTrial(design, kind, settings = {}, { strict = false, secs = 8 } = {}) {
+/** kind: gravity | truck | wind | snow | quake. strict: any broken bar is a failure. sag: how far a joint may move, in m. */
+export function createTrial(design, kind, settings = {}, { strict = false, sag = Infinity, secs = 8 } = {}) {
   const set = { ...DEFAULT_SETTINGS, ...settings };
   const site = SITES[design.site];
   const sim = createSim(design, { groundY: site.groundY });
@@ -18,8 +18,8 @@ export function createTrial(design, kind, settings = {}, { strict = false, secs 
   const home = new Map(design.nodes.map((n) => [n.id, n]));
   const freq = set.freq || quakeFreq(natural);
   const lockedJoints = [...new Set(design.bars.filter((b) => b.locked).flatMap((b) => [b.a, b.b]))].map((id) => ({ id, y: nodeById(design, id).y }));
-  const x0 = design.site === 'gap' ? -3 : Math.min(0, ...design.nodes.map((n) => n.x)) - 1;
-  const x1 = design.site === 'gap' ? GAP : Math.max(0, ...design.nodes.map((n) => n.x));
+  const x0 = site.gap ? -3 : Math.min(0, ...design.nodes.map((n) => n.x)) - 1;
+  const x1 = site.gap ? site.gap : Math.max(0, ...design.nodes.map((n) => n.x));
   // implicit steps damp fast swaying, so shaking needs finer ones to keep resonance honest
   const trial = { sim, h: kind === 'quake' ? 1 / 480 : 1 / 120, kind, set, natural, freq, status: 'running', reason: '', wind: 0, snow: 0, shakeX: 0, truck: null, sway: 0 };
 
@@ -48,6 +48,7 @@ export function createTrial(design, kind, settings = {}, { strict = false, secs 
     sim.step(dt, loads);
     for (let i = 0; i < sim.nodes.length; i++) if (sim.nodes[i].joint != null) trial.sway = Math.max(trial.sway, t > SETTLE ? Math.hypot(sim.X[i] - home.get(sim.nodes[i].joint).x, sim.Y[i] - home.get(sim.nodes[i].joint).y) : 0);
     if (strict && sim.breaks.length) end('failed', 'A bar broke.');
+    if (trial.sway > sag) end('failed', `The road sags more than ${sag * 100} cm.`);
     if (lockedJoints.some((l) => l.y - sim.jointPos(l.id)[1] > 1)) end('failed', lockedJoints.length > 3 ? 'It folded.' : 'The mission part came down.');
     if (design.bars.length && lockedJoints.length && sim.bars.some((b, i) => b.broken && design.bars[i].locked)) end('failed', 'A mission part broke.');
     if (kind !== 'truck' && on > secs + (kind === 'quake' ? 1 : 0)) end('passed', '');

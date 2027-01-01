@@ -98,7 +98,7 @@ export const MISSIONS_TEXT = {
     ],
     answer: 'middle',
     result: 'A load in the middle of a simple beam makes the largest bending moment at mid-span, right under the load. The moment is M = F·L / 4, so the bars there need the most strength.',
-    hint: 'Put a joint in the deck every few metres and hold each one up with a row of triangles.',
+    hint: 'Put a joint in the deck every few meters and hold each one up with a row of triangles.',
   },
   tower: {
     title: 'Hold the sign',
@@ -139,6 +139,27 @@ export const MISSIONS_TEXT = {
     result: 'When the shaking matches the natural frequency of the tower, each push adds to the last one and the sway builds up. This is resonance, and the sway can grow far larger than the ground movement.',
     hint: 'Make the top lighter, or add bracing to change how fast the tower sways.',
   },
+  // ---- bridge levels: no prediction, result = what to take away
+  b1: { title: 'A small river', brief: 'Lay a road for a small truck. The river is narrow, so keep it simple.',
+    hint: 'Pick the material Road deck and draw from one bank to the other.', result: 'A short beam carries a light load on its own. It bends, but stays far below its limit.' },
+  b2: { title: 'The heavy truck', brief: 'The same river, but now a 40 tonne truck wants to cross. The road alone breaks.',
+    hint: 'Split the road in the middle and hold that joint up with a steel triangle.', result: 'The triangle carries the load to the banks by pushing and pulling along its bars. Bars are much stronger that way than in bending.' },
+  b3: { title: 'Only wood', brief: 'The steel has not arrived. Cross a wider river with wood.',
+    hint: 'Build a row of triangles along the road. Wood is light and cheap, so use thick bars.', result: 'Wood is about ten times weaker than steel, but also about seventeen times lighter. With more material it does the same job, as in old railway bridges.' },
+  b4: { title: 'Let the boats pass', brief: 'Boats need the room under the bridge, so nothing may hang below the road.',
+    hint: 'Put the triangles above the road. The top row gets pushed together, so keep its bars short.', result: 'With the frame above the road, the top bars are squeezed and the road is pulled. Squeezed bars can buckle, and short ones buckle much later.' },
+  b5: { title: 'Under the power lines', brief: 'Power lines hang low over the road, so nothing may stick out above it.',
+    hint: 'Turn the frame of the last level upside down. If the upright bars buckle, make only those thicker.', result: 'Upside down, every force swaps: what was pulled is now squeezed. That is why the thin uprights of the last level are not enough here.' },
+  b6: { title: 'Uphill', brief: 'The far bank is 2 m higher, so the road has to climb.',
+    hint: 'Draw the road in a straight line from bank to bank. Joints sit on a half meter grid, so choose points close to that line.', result: 'Triangles do not mind a slope. What counts is that every joint is held in place.' },
+  b7: { title: 'The island', brief: 'This river is 24 m wide, but there is an island in the middle, 3 m below the road.',
+    hint: 'Stand a strong post on the island and build two shorter bridges.', result: 'Half the length is far more than half the trouble: a beam of half the length bends only an eighth as much under the same load.' },
+  b8: { title: 'Save steel', brief: 'A 30 tonne truck and an 18 m river. This time the same thickness everywhere costs too much.',
+    hint: 'Run the test and look at the colors. Green bars do little work: make them thinner.', result: 'Good engineers put material only where the force is. The colors of the test show you where that is.' },
+  b9: { title: 'Hang it', brief: 'Only cables and concrete. Cables can only pull, and concrete is only good at being pushed.',
+    hint: 'Build a concrete tower on each bank, hang the road from it, and tie each tower back to the ground on the land side.', result: 'The cables pull on the towers, the towers push down into the ground, and the cables behind them keep everything balanced. Long bridges all over the world work like this.' },
+  b10: { title: 'The long one', brief: 'Thirty meters, 20 tonnes, and a tight budget. Use everything you have learned.',
+    hint: 'A taller frame needs less force in its top and bottom bars, so they can be thinner.', result: 'You can build bridges. The same ideas carry trains over valleys.' },
 };
 
 export const DISCOVERIES = {

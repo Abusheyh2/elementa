@@ -93,7 +93,7 @@ function mount(root, ctx, params = {}) {
   }
   function renderBar() {
     const b = (act, label, extra = '') => `<button class="btn small${extra}" data-act="${act}">${label}</button>`, off = trial ? ' disabled' : '';
-    bar.innerHTML = `${b('missions', 'Missions ▾', menuOpen === 'missions' ? ' active' : ' primary')}${b('examples', 'Examples ▾', menuOpen === 'examples' ? ' active' : '')}<span class="grow"></span>
+    bar.innerHTML = `${b('missions', 'Missions ▾', menuOpen === 'missions' ? ' active' : ' primary')}${b('levels', 'Bridge levels ▾', menuOpen === 'levels' ? ' active' : ' primary')}${b('examples', 'Examples ▾', menuOpen === 'examples' ? ' active' : '')}<span class="grow"></span>
       <button class="btn small" data-act="undo"${undo.length && !trial ? '' : ' disabled'}>Undo</button><button class="btn small" data-act="redo"${redo.length && !trial ? '' : ' disabled'}>Redo</button>
       <button class="btn small" data-act="mirror"${off} title="Copy the design to the other side">Mirror</button>${b('3d', '3D view', D.tilt ? ' active' : '')}${b('fit', 'Fit view')}<button class="btn small" data-act="clear"${off}>Clear</button>`;
   }
@@ -110,9 +110,9 @@ function mount(root, ctx, params = {}) {
     const st = designStats(design), out = [];
     if (mission) {
       const t = MISSIONS_TEXT[mission.id], guess = store.guesses[mission.id], won = result?.status === 'passed' && st.cost <= mission.budget;
-      out.push(`<section><h3>Mission${store.done.includes(mission.id) ? ' (done)' : ''}</h3><div class="ti">${esc(t.title)}</div><p>${esc(t.brief)}</p>
+      out.push(`<section><h3>${M.LEVELS.includes(mission) ? `Level ${M.LEVELS.indexOf(mission) + 1} of ${M.LEVELS.length}` : 'Mission'}${store.done.includes(mission.id) ? ' (done)' : ''}</h3><div class="ti">${esc(t.title)}</div><p>${esc(t.brief)}</p>
         <ul>${mission.goals.map((g) => `<li class="${won ? 'ok' : ''}">${esc(g)}</li>`).join('')}<li class="${won ? 'ok' : ''}">Cost at most ${mission.budget.toLocaleString('en-US')}</li></ul></section>`);
-      if (!guess) out.push(`<section><h3>First, a prediction</h3><p>${esc(t.ask)}</p><div class="opts">${t.options.map((o) => `<button class="btn small" data-guess="${o.id}">${esc(o.text)}</button>`).join('')}</div></section>`);
+      if (!guess && t.ask) out.push(`<section><h3>First, a prediction</h3><p>${esc(t.ask)}</p><div class="opts">${t.options.map((o) => `<button class="btn small" data-guess="${o.id}">${esc(o.text)}</button>`).join('')}</div></section>`);
     }
     if (result) out.unshift(resultHtml(st));
     const b = design.bars.find((x) => x.id === ui.selBar), n = design.nodes.find((x) => x.id === ui.selNode);
@@ -145,10 +145,10 @@ function mount(root, ctx, params = {}) {
     if (r.loose && !ok) h += '<p>This frame is loose: its joints can turn without any bar changing length. Add a diagonal to make triangles.</p>';
     else if (f) h += `<p><b>${esc(f.title)}.</b> ${esc(f.text)}</p><p>${esc(f.fix)}</p>`;
     if (mission) {
-      const t = MISSIONS_TEXT[mission.id], g = t.options.find((o) => o.id === store.guesses[mission.id]), a = t.options.find((o) => o.id === t.answer);
+      const t = MISSIONS_TEXT[mission.id], g = t.options?.find((o) => o.id === store.guesses[mission.id]), a = t.options?.find((o) => o.id === t.answer);
       if (ok && !over) {
-        const next = M.MISSIONS.find((m) => !store.done.includes(m.id));
-        h += `<dl><dt>You said</dt><dd>${esc(g?.text)}</dd><dt>It was</dt><dd>${esc(a.text)}</dd></dl><p>${esc(t.result)}</p>${next ? `<div class="row"><button class="btn primary" data-mission="${next.id}">Next: ${esc(MISSIONS_TEXT[next.id].title)}</button></div>` : '<p>All missions done. Design something of your own.</p>'}`;
+        const next = listOf(mission).find((m) => !store.done.includes(m.id));
+        h += `${a ? `<dl><dt>You said</dt><dd>${esc(g?.text)}</dd><dt>It was</dt><dd>${esc(a.text)}</dd></dl>` : ''}<p>${esc(t.result)}</p>${next ? `<div class="row"><button class="btn primary" data-mission="${next.id}">Next: ${esc(MISSIONS_TEXT[next.id].title)}</button></div>` : '<p>That was the last one. Design something of your own.</p>'}`;
       } else if (!over) h += `<p>${esc(t.hint)}</p>`;
     }
     return `${h}</section>`;
@@ -156,23 +156,25 @@ function mount(root, ctx, params = {}) {
   function renderMenu() {
     menu.hidden = !menuOpen;
     if (!menuOpen) return;
-    menu.innerHTML = menuOpen === 'missions'
-      ? `<h3>Missions</h3>${M.MISSIONS.map((m, i) => `<button class="btn" data-mission="${m.id}">${i + 1}. ${esc(MISSIONS_TEXT[m.id].title)}${store.done.includes(m.id) ? ' ✓' : ''}<small>${esc(m.goals.join('. '))}.</small></button>`).join('')}<button class="btn" data-free="1">Free building<small>No rules. Your own design is saved here.</small></button>`
-      : `<h3>Examples</h3>${M.TEMPLATES.map((t) => `<button class="btn" data-template="${t.id}">${esc(t.name)}</button>`).join('')}<h3 style="margin-top:8px">Empty board</h3>${Object.entries(M.SITES).map(([id, s]) => `<button class="btn" data-site="${id}">${s.name}</button>`).join('')}`;
+    const list = menuOpen === 'levels' ? M.LEVELS : M.MISSIONS;
+    menu.innerHTML = menuOpen !== 'examples'
+      ? `<h3>${menuOpen === 'levels' ? 'Bridge levels' : 'Missions'}</h3>${list.map((m, i) => `<button class="btn" data-mission="${m.id}">${i + 1}. ${esc(MISSIONS_TEXT[m.id].title)}${store.done.includes(m.id) ? ' ✓' : ''}<small>${esc(m.goals.join('. '))}.</small></button>`).join('')}<button class="btn" data-free="1">Free building<small>No rules. Your own design is saved here.</small></button>`
+      : `<h3>Examples</h3>${M.TEMPLATES.map((t) => `<button class="btn" data-template="${t.id}">${esc(t.name)}</button>`).join('')}<h3 style="margin-top:8px">Empty board</h3>${Object.entries(M.SITES).filter(([, s]) => s.name).map(([id, s]) => `<button class="btn" data-site="${id}">${s.name}</button>`).join('')}`;
     menu.querySelector('button')?.focus({ preventScroll: true });
   }
   const renderAll = () => { renderLeft(); renderBar(); renderTest(); renderSide(); renderMenu(); dirty = true; };
-  const startMission = (id) => { const m = M.MISSIONS.find((x) => x.id === id); if (m) open(store.missions[id] || m.start(), m, { fresh: !store.missions[id] }); };
+  const listOf = (m) => (M.LEVELS.includes(m) ? M.LEVELS : M.MISSIONS);
+  const startMission = (id) => { const m = [...M.MISSIONS, ...M.LEVELS].find((x) => x.id === id); if (m) open(store.missions[id] || m.start(), m, { fresh: !store.missions[id] }); };
 
   // ---------------------------------------------------------------- testing
   function runTrial() {
     if (!design.bars.length) { say('Draw something first.', 'bad'); return; }
     if (mission) {
-      if (!store.guesses[mission.id]) { say('Make a prediction first. It is in the panel with the mission.', 'bad'); side.querySelector('[data-guess]')?.focus(); return; }
+      if (MISSIONS_TEXT[mission.id].ask && !store.guesses[mission.id]) { say('Make a prediction first. It is in the panel with the mission.', 'bad'); side.querySelector('[data-guess]')?.focus(); return; }
       const need = mission.need(design); if (need) { say(need, 'bad'); ctx.sfx.miss(); return; }
     }
     if (kind === 'truck' && !design.bars.some((b) => b.mat === 'deck')) { say('The truck needs a road. Draw some road deck first.', 'bad'); return; }
-    trial = createTrial(design, kind, set, { strict: mission?.strict });
+    trial = createTrial(design, kind, set, { strict: mission?.strict, sag: mission?.sag });
     Object.assign(trial, { X0: trial.sim.X.slice(), Y0: trial.sim.Y.slice(), design, site: design.site, peak: 0, heard: 0, over: 0 });
     result = null; acc = 0; last = 0; ui.preview = ui.hover = null;
     say(`${TEST_INFO[kind].title} test running`); ctx.sfx.click(); renderBar(); renderTest(); renderSide(); dirty = true;
@@ -189,7 +191,7 @@ function mount(root, ctx, params = {}) {
     if (edited) {                              // ready-made designs award nothing
       const whole = ok && !s.breaks.length;
       if (win && mission?.id === 'square') discover('triangle');
-      if (whole && kind === 'truck' && design.site === 'gap') discover('bridge');
+      if (whole && kind === 'truck' && M.SITES[design.site].gap >= 12) discover('bridge');
       if (whole && kind === 'wind' && set.wind >= 40) discover('storm');
       if (kind === 'quake' && trial.natural && Math.abs(trial.freq / trial.natural - 1) < 0.15) discover('resonance');
     }
@@ -281,6 +283,7 @@ function mount(root, ctx, params = {}) {
   // ---------------------------------------------------------------- buttons and keys
   const ACT = {
     missions: () => { menuOpen = menuOpen === 'missions' ? null : 'missions'; renderMenu(); renderBar(); },
+    levels: () => { menuOpen = menuOpen === 'levels' ? null : 'levels'; renderMenu(); renderBar(); },
     examples: () => { menuOpen = menuOpen === 'examples' ? null : 'examples'; renderMenu(); renderBar(); },
     undo: () => history(undo, redo), redo: () => history(redo, undo),
     mirror: () => { if (change(() => M.mirror(design))) ctx.sfx.place(); },
