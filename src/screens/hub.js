@@ -15,7 +15,7 @@ const START = [
   { title: 'Erupt a volcano', hint: 'Sandbox: press "Volcano demo", then "Heat" view', go: 'chem/sandbox' },
   { title: 'Look inside an iron atom', hint: 'Elements: switch to "Electron cloud"', go: 'chem/elements', params: { symbol: 'Fe' } },
   { title: 'Create element 118', hint: 'Accelerator: fire calcium at californium', go: 'chem/accelerator', params: { symbol: 'Og' } },
-  { title: 'Split light into a rainbow', hint: 'Physics lab: white light through a prism', go: 'physics/lab' },
+  { title: 'Split light into a rainbow', hint: 'Physics lab: turn the prism and watch the colors', go: 'physics/lab' },
   { title: 'Zoom into a human cell', hint: 'Biology: Digestion, then down to microvilli', go: 'bio/explorer', params: { organism: 'human', topic: 'villi' } },
 ];
 

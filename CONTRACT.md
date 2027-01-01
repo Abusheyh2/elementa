@@ -142,6 +142,10 @@ v.setElement(element, { locked }); v.destroy();
 
 # v2: Elementa is now a game for ALL sciences
 
+**Journal** (`src/screens/journal/`, route `journal`) lists every discovery. `catalog.js` holds the "how to find it"
+hint for each one; `catalog.test.mjs` fails if a lab can award a discovery the journal does not know, so add a hint
+whenever you add a discovery. Discoveries must be earned: never award one for something a screen shows by default.
+
 The app is a hub (`src/screens/hub.js`) with sections. Routes are `section/screen`:
 `chem/sandbox`, `chem/refinery`, `chem/elements`, `chem/accelerator`, `physics/lab`, `bio/explorer`, `hub`.
 `ctx.go()` accepts full routes or the old single words (`'elements'` → `chem/elements`). `ctx.SECTIONS` lists sections.

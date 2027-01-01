@@ -95,6 +95,7 @@ export function createExplorer(root, ctx, params = {}) {
       blip(520);
       S.mode = 'organism';
       S.partNote = info;
+      meet(S.org);
       renderTopic();
       applyHighlight();
     }
@@ -124,6 +125,7 @@ export function createExplorer(root, ctx, params = {}) {
     if (org && topic && !org.topics[topic]) topic = null;
     S.group = org ? org.group : 'mammals';
     selectOrganism(org, topic, { quiet: true });
+    if (params.organism && org?.id === params.organism) meet(org);
   }
 
   function allOrganisms() { return S.usingSample ? [S.sample] : S.organisms; }
@@ -151,6 +153,11 @@ export function createExplorer(root, ctx, params = {}) {
     applyHighlight();
     if (!org) el.msg.textContent = 'No living things to show yet.';
     if (!quiet) blip(660);
+    if (!quiet) meet(org);
+  }
+
+  /** Record an organism the player chose or started exploring (not one shown by default). */
+  function meet(org) {
     if (org && !org.sample && ctx.state?.discover?.(`bio-organism-${org.id}`)) {
       ctx.showDiscovery?.({ tag: 'New living thing', title: org.name, subtitle: org.latin, text: org.blurb, color: org.icon });
     }
@@ -158,6 +165,7 @@ export function createExplorer(root, ctx, params = {}) {
 
   function openPath(path) {
     closeMicro();
+    meet(S.org);
     S.mode = 'organism';
     S.path = path.slice();
     S.partNote = null;

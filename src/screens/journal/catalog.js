@@ -1,0 +1,109 @@
+// What the journal knows about every discovery: where it lives, how to find it, and how to rebuild
+// its card from the saved id. Card texts stay with the labs that award them. No DOM here (node-tested).
+import { describeEvent } from '../sandbox/discoveries.js';
+import { DISCOVERIES as OPTICS } from '../physics/bench/discoveries.js';
+import { DISCOVERIES as CIRCUITS } from '../physics/circuits/discoveries.js';
+
+// ---------------------------------------------------------------- chemistry (sandbox)
+// Single discoveries: [event code, hint, example argument for cards that name an element]
+const SINGLE = [
+  ['lava-water', 'Pour water onto lava.'],
+  ['lava-cool', 'Let lava lose its heat, or use the Cool tool on it.'],
+  ['rock-melt', 'Hold the Heat tool on stone until it glows.'],
+  ['water-freeze', 'Use the Cool tool on water.'],
+  ['ice-melt', 'Put ice somewhere warm.'],
+  ['water-boil', 'Use the Heat tool on water.'],
+  ['steam-condense', 'Make steam, then let it cool.'],
+  ['fire-wood', 'Put fire next to wood.'],
+  ['oil-fire', 'Put fire next to oil.'],
+  ['oil-float', 'Pour oil onto water.'],
+  ['extinguish', 'Pour water onto fire.'],
+  ['rust', 'Leave iron in water. Salt water is faster.'],
+  ['h2-burn', 'Bring fire to hydrogen gas.'],
+  ['h2-o2', 'Mix hydrogen and oxygen, then heat them.'],
+  ['mg-burn', 'Extract magnesium in the Refinery, then heat it.'],
+  ['sand-glass', 'Hold the Heat tool on sand for a while.'],
+  ['salt-dissolve', 'Drop salt into water.'],
+  ['brine-evaporate', 'Boil salt water until something is left behind.'],
+  ['acid-metal', 'Pour acid onto a reactive metal such as iron.', 'Fe', 'Reactive metal + hydrochloric acid'],
+  ['noble', 'Extract helium, neon or argon in the Refinery, then place it.', 'Ne', 'Full electron shells'],
+  ['radio-heat', 'Unlock a radioactive element such as uranium and place it.', 'U', 'Elements that warm themselves'],
+  ['decay-alpha', 'Make francium or astatine in the Accelerator, place it and wait.', 'U|Th', 'Two places back in the table'],
+];
+
+// 'decay-beta' is left out on purpose: no element lighter than polonium decays fast enough to be seen in
+// the sandbox, so it would be an impossible goal. The test fails if that ever changes.
+
+// Families: one kind of discovery that can be made with many elements. Ids look like "<prefix>Fe".
+export const FAMILIES = [
+  { code: 'alkali-water', prefix: 'sbx-alkali-water-', title: 'Alkali metals + water', how: 'Drop sodium into water. Then try the metals below it in group 1.' },
+  { code: 'alkaline-water', prefix: 'sbx-alkaline-water-', title: 'Alkaline earth metals + water', how: 'Drop calcium into water.' },
+  { code: 'alkali-halogen', prefix: 'sbx-salt-', title: 'Making salts', how: 'Let an alkali metal touch a halogen. Start with sodium and chlorine.' },
+  { code: 'flame', prefix: 'sbx-flame-', title: 'Flame tests', how: 'Hold fire against copper, calcium or sodium and watch the color.' },
+  { code: 'el-burn', prefix: 'sbx-burn-', title: 'Burning elements', how: 'Set fire to carbon, sulfur or phosphorus.' },
+  { code: 'el-melt', prefix: 'sbx-melt-', title: 'Melting elements', how: 'Heat a solid element past its melting point.' },
+  { code: 'el-boil', prefix: 'sbx-boil-', title: 'Boiling elements', how: 'Keep heating a liquid element.' },
+  { code: 'el-sublime', prefix: 'sbx-sublime-', title: 'Straight from solid to gas', how: 'Heat carbon or arsenic. They skip the liquid phase.' },
+  { code: 'el-condense', prefix: 'sbx-condense-', title: 'Liquefied gases', how: 'Use the Cool tool on a gas such as chlorine.' },
+  { code: 'el-freeze', prefix: 'sbx-freeze-', title: 'Frozen solid', how: 'Cool a liquid element until it sets.' },
+];
+
+const SANDBOX = 'chem/sandbox';
+
+function chemistry(ctx) {
+  const singles = SINGLE.map(([code, how, arg, subtitle]) => {
+    const card = describeEvent(code, arg, ctx);
+    return { ...card, subtitle: subtitle || card.subtitle, code, how, go: SANDBOX };
+  });
+  return singles;
+}
+
+/** Saved ids that belong to a family, as [{ id, card }], in periodic-table order of their element. */
+export function familyFinds(fam, ids, ctx) {
+  const out = [];
+  for (const id of ids) {
+    if (!id.startsWith(fam.prefix)) continue;
+    const m = /^([A-Z][a-z]?)([A-Z][a-z]?)?$/.exec(id.slice(fam.prefix.length));
+    if (!m || !ctx.bySymbol(m[1])) continue;
+    const card = describeEvent(fam.code, m[2] ? `${m[1]}|${m[2]}` : m[1], ctx);
+    if (card) out.push({ id, label: m[2] ? `${m[1]}${m[2]}` : m[1], z: ctx.bySymbol(m[1]).z, card });
+  }
+  return out.sort((a, b) => a.z - b.z);
+}
+
+// ---------------------------------------------------------------- physics
+const OPTICS_HOW = {
+  rainbow: ['Open the prism experiment, then turn the prism yourself.', 'prism'],
+  focus: ['Open the lens experiment and move the lens or the lamp.', 'lens'],
+  tir: ['Aim a laser at the flat side of a glass block, from inside, at a steep angle.', 'tir'],
+  fiber: ['Send a laser down an optical fiber, then change how it bends.', 'fiber'],
+  grating: ['Point a laser at a diffraction grating and change the lines per mm.', 'grating'],
+  solar: ['Aim a strong laser at a solar cell that is wired to a circuit board.', 'solar'],
+  circuitLight: ['Add a circuit board with an LED or laser and switch its light on.', 'alarm'],
+};
+const CIRCUITS_HOW = {
+  lit: 'Double-click a circuit board and light a bulb or an LED.',
+  logic: 'Build with a logic gate and make its output change.',
+  cap: 'Charge a capacitor through a resistor.',
+  motor: 'Connect a motor to a battery.',
+  laser: 'Drive a laser diode with enough current.',
+  chip: 'Add a chip and let its program run.',
+  burn: 'Connect an LED straight to a battery, with no resistor.',
+  short: 'Join both ends of a battery with just a wire.',
+  fuse: 'Push too much current through a fuse.',
+};
+const optics = () => Object.entries(OPTICS_HOW).map(([k, [how, experiment]]) => ({ ...OPTICS[k], code: k, how, go: 'physics/lab', params: { experiment } }));
+const circuits = () => Object.entries(CIRCUITS_HOW).map(([k, how]) => ({ ...CIRCUITS[k], code: k, how, go: 'physics/lab' }));
+
+export function buildCatalog(ctx) {
+  return { chemistry: chemistry(ctx), optics: optics(), circuits: circuits() };
+}
+
+/** The first topic (and its organism) that opens each microscope scene. */
+export function microSources(organisms) {
+  const out = new Map();
+  for (const o of organisms) {
+    for (const [topic, t] of Object.entries(o.topics || {})) if (t?.micro && !out.has(t.micro)) out.set(t.micro, { organism: o, topic, title: t.title });
+  }
+  return out;
+}

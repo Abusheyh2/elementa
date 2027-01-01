@@ -8,28 +8,13 @@ import { CATALOG, GROUPS, facts, fmtPower } from './catalog.js';
 import { EXPERIMENTS } from './experiments.js';
 import * as D from './draw.js';
 import { LAB_CSS } from './style.js';
+import { DISCOVERIES } from './discoveries.js';
 
 const DEG = Math.PI / 180;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const normAng = (a) => { a %= Math.PI * 2; return a < 0 ? a + Math.PI * 2 : a; };
 
-const DISCOVERIES = {
-  rainbow: { id: 'phys-rainbow', title: 'Rainbow from a prism', subtitle: 'Dispersion of white light', color: '#b58cff', equation: 'n(λ) = A + B/λ²',
-    text: 'Glass has a slightly higher refractive index for violet light than for red, so each color bends by a different angle and white light spreads into a spectrum.' },
-  tir: { id: 'phys-tir', title: 'Total internal reflection', subtitle: 'Light trapped inside glass', color: '#7fd0ff', equation: 'sin θc = n₂ / n₁',
-    text: 'Going from glass into air beyond the critical angle, light cannot get out at all and is reflected completely. Optical fibers and binocular prisms rely on this.' },
-  focus: { id: 'phys-focus', title: 'Focusing light', subtitle: 'Parallel rays meet at a focus', color: '#ffd166', equation: '1/f = 1/dₒ + 1/dᵢ',
-    text: 'A converging lens or a concave mirror bends parallel rays so they meet at one point, the focus. Eyes, cameras and telescopes form images this way.' },
-  grating: { id: 'phys-grating', title: 'Diffraction orders', subtitle: 'Light behaves like a wave', color: '#b58cff', equation: 'd·sin θ = m·λ',
-    text: 'Waves from many fine slits interfere and add up only at angles where their paths differ by a whole number of wavelengths.' },
-  fiber: { id: 'phys-fiber', title: 'Light in a pipe', subtitle: 'Optical fiber', color: '#7ee0a8', equation: 'sin θc = n_outside / n_core',
-    text: 'Bouncing off the walls by total internal reflection, light follows a bent strand of glass or plastic. Fiber-optic cables carry most internet traffic this way.' },
-  solar: { id: 'phys-laser-power', title: 'Power by laser', subtitle: 'Light into electricity', color: '#ffd166', equation: 'I = R · P_light',
-    text: 'A solar cell or photodiode turns absorbed photons into electric current, so a beam of light can carry energy through the air into a circuit.' },
-  circuitLight: { id: 'phys-circuit-light', title: 'Circuit meets optics', subtitle: 'Electrons into photons', color: '#ff8a5c', equation: 'E = hc/λ',
-    text: 'A laser diode or LED converts electrical energy into light. Its beam left the circuit board and entered the optics bench.' },
-};
 
 export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
   // ------------------------------------------------------------ setup
@@ -72,6 +57,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
   let showAngles = false;
   let trace = { segs: [], detectors: {}, screens: {}, events: {}, angles: [] };
   let dirty = true, needsRender = true;
+  let touched = false;   // has the player changed this bench? ready-made benches award nothing by themselves
   let expIndex = 0;
   let circuits = null, circuitsState = 'loading';
   const boardRT = new Map();          // board id -> { thumb, res, err }
@@ -155,7 +141,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
     dirty = true; thumbAt = 0;
     renderPanel();
   }
-  function pushUndo(snap) { undoStack.push(snap); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; }
+  function pushUndo(snap) { touched = true; dirty = true; undoStack.push(snap); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; }
   const checkpoint = () => pushUndo(snapshot());
   function undo() {
     if (!undoStack.length) { ctx.toast('Nothing to undo'); return; }
@@ -318,6 +304,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
       if (o.type === 'port-in' && (trace.detectors[o.id]?.laserPower || 0) > 1e-3) ev.solar = true;
       if (o.type === 'port-out' && o.emit && o.emit.on) ev.circuitLight = true;
     }
+    if (!touched) return;
     for (const k in ev) {
       if (seen.has(k) || !DISCOVERIES[k]) continue;
       seen.add(k);
@@ -735,6 +722,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
       if (destroyed) return;
     }
     if (!initial) checkpoint();
+    touched = false;
     objects = []; selId = null; boardRT.clear();
     const api = {
       add: (type, x, y, a, p) => addObj(type, x, y, a * DEG, p),
@@ -846,9 +834,11 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
       for (const l of drag.linked) { l.d.x = drag.o.x + l.dx; l.d.y = drag.o.y + l.dy; }
       dirty = true;
     } else if (drag.mode === 'rotate') {
-      drag.moved = true;
       const step = (e.shiftKey ? 15 : 1) * DEG;
-      drag.o.angle = normAng(Math.round(Math.atan2(wy - drag.o.y, wx - drag.o.x) / step) * step);
+      const angle = normAng(Math.round(Math.atan2(wy - drag.o.y, wx - drag.o.x) / step) * step);
+      if (Math.abs(angle - drag.o.angle) < 1e-9) return;   // a click on the handle is not a turn
+      drag.moved = true;
+      drag.o.angle = angle;
       syncAngleField(drag.o);
       dirty = true;
     }

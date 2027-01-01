@@ -34,6 +34,7 @@ export const SECTIONS = [
 ];
 
 const HUB = { id: 'hub', load: () => import('./screens/hub.js') };
+const JOURNAL = { id: 'journal', load: () => import('./screens/journal/index.js') };
 
 // old single-word ids still work: ctx.go('elements', ...)
 const ALIASES = {
@@ -44,6 +45,7 @@ const ALIASES = {
 function resolve(route) {
   route = ALIASES[route] || route || 'hub';
   if (route === 'hub') return { route, section: null, screen: HUB };
+  if (route === 'journal') return { route, section: null, screen: JOURNAL };
   const [secId, scrId] = route.split('/');
   const section = SECTIONS.find((s) => s.id === secId);
   const screen = section?.screens.find((s) => s.id === scrId) || section?.screens[0];
@@ -137,12 +139,25 @@ function renderNav(r) {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   document.getElementById('nav-sep').hidden = subs.length < 2;
+  const onJournal = r.route === 'journal';
+  journalBtn.classList.toggle('active', onJournal);
+  if (onJournal) journalBtn.setAttribute('aria-current', 'page'); else journalBtn.removeAttribute('aria-current');
   document.getElementById('counter').hidden = r.section?.id !== 'chem';
 }
 
 function updateCounter() {
   document.getElementById('counter').textContent = `${state.unlocked().length}/118`;
 }
+
+const journalBtn = document.getElementById('journal');
+journalBtn.addEventListener('click', () => { sfx.click(); go('journal'); });
+function updateJournal() {
+  const n = state.discoveries().length;
+  journalBtn.textContent = n ? `Journal ${n}` : 'Journal';
+}
+state.on('discover', updateJournal);
+state.on('unlock', updateJournal);   // a reset is announced as an unlock
+updateJournal();
 
 const muteBtn = document.getElementById('mute');
 muteBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); muteBtn.textContent = sfx.muted ? 'Sound off' : 'Sound on'; });
