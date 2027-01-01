@@ -9,6 +9,7 @@ import { CHALLENGES } from './challenges.js';
 import { createPeriodicTable } from '../../ui/periodicTable.js';
 import { getQuality } from '../../ui/quality.js';
 import { CSS } from './style.js';
+import { nextFrame, cancelFrame } from '../../ui/frames.js';
 
 const W = 400, H = 224, KEY = 'elementa.sandbox.v1';
 const TOOLS = [
@@ -237,7 +238,7 @@ function mount(root, ctx, params = {}) {
   const ro = new ResizeObserver(fit); ro.observe(world);
   offs.push(ctx.state.on('unlock', () => { table?.refresh(); sideKey = ''; renderPicker(); renderSide(); }));
   function frame(now) {
-    if (dead) return; raf = requestAnimationFrame(frame);
+    if (dead) return; raf = nextFrame(frame);
     showCards(now);
     if (waiting) return;                                   // the worker is still busy: skip a beat instead of piling up work
     const low = getQuality() === 'low'; if (low && now - last < 30) return;
@@ -249,8 +250,8 @@ function mount(root, ctx, params = {}) {
   }
   renderPicker(); renderSide(); renderBar(); renderProbe(); fit();
   if (params.scene) openScene(params.scene);
-  raf = requestAnimationFrame(frame);
-  stop = () => { dead = true; cancelAnimationFrame(raf); worker.terminate(); ro.disconnect(); offs.forEach((f) => f?.()); table?.destroy(); wrap.remove(); style.remove(); };
+  raf = nextFrame(frame);
+  stop = () => { dead = true; cancelFrame(raf); worker.terminate(); ro.disconnect(); offs.forEach((f) => f?.()); table?.destroy(); wrap.remove(); style.remove(); };
 }
 
 export default { id: 'sandbox', mount(root, ctx, params) { stop?.(); mount(root, ctx, params || {}); }, unmount() { stop?.(); stop = null; } };

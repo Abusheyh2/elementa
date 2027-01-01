@@ -3,6 +3,7 @@ import { TARGETS, BEAMS, HEAVY, recipeForProduct, iso, equationOf } from './reci
 import { analyzeCombo, evaluateShot, suggestionFor, PITY_AFTER } from './physics.js';
 import { createRing } from './ring.js';
 import { CSS } from './styles.js';
+import { nextFrame, cancelFrame } from '../../ui/frames.js';
 
 // Session memory (survives leaving and re-entering the screen).
 const pity = new Map();     // recipe id -> in-window failures since last success
@@ -413,7 +414,7 @@ function mount(root, ctx, params = {}) {
 
   // ---- main loop ----
   function loop(now) {
-    raf = requestAnimationFrame(loop);
+    raf = nextFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (seq) updateSeq(dt);
@@ -424,7 +425,7 @@ function mount(root, ctx, params = {}) {
     if (flight) updateFlight(dt);
     ring.tick(dt);
   }
-  raf = requestAnimationFrame(loop);
+  raf = nextFrame(loop);
 
   // ---- initial selection ----
   const pre = params?.symbol ? recipeForProduct(params.symbol) : null;
@@ -433,7 +434,7 @@ function mount(root, ctx, params = {}) {
   api = {
     unmount() {
       mounted = false;
-      cancelAnimationFrame(raf);
+      cancelFrame(raf);
       timers.forEach(clearTimeout); timers.clear();
       hum?.stop(); hum = null;
       ro.disconnect();

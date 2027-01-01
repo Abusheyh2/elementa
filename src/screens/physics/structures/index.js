@@ -8,6 +8,7 @@ import { createDrawing, stressColor } from './draw.js';
 import { CSS } from './style.js';
 import { getQuality, onQuality } from '../../../ui/quality.js';
 import { MATERIAL_INFO, TEST_INFO, FAILURE_INFO, TIPS, MISSIONS_TEXT, DISCOVERIES } from './content.js';
+import { nextFrame, cancelFrame } from '../../../ui/frames.js';
 
 const KEY = 'elementa.structures.v1';
 const TESTS = {
@@ -194,7 +195,7 @@ function mount(root, ctx, params = {}) {
     renderSide(); side.scrollTop = 0;
   }
   function frame(now) {
-    raf = requestAnimationFrame(frame);
+    raf = nextFrame(frame);
     if (trial && last && getQuality() === 'low' && now - last < 30) return;      // 30 fps is enough
     if (trial) {
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now; acc += dt;
@@ -338,8 +339,8 @@ function mount(root, ctx, params = {}) {
   if (params.mission) startMission(params.mission);
   else if (store.free?.bars?.length) open(store.free, null, { fresh: false });
   else { const next = M.MISSIONS.find((m) => !store.done.includes(m.id)); if (next) startMission(next.id); else open(M.emptyDesign()); }
-  raf = requestAnimationFrame(frame);
-  stop = () => { cancelAnimationFrame(raf); ro.disconnect(); offQuality(); window.removeEventListener('keydown', onKey); style.remove(); };
+  raf = nextFrame(frame);
+  stop = () => { cancelFrame(raf); ro.disconnect(); offQuality(); window.removeEventListener('keydown', onKey); style.remove(); };
 }
 
 export default { id: 'structures', mount, unmount() { stop?.(); stop = null; } };

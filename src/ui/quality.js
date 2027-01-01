@@ -8,7 +8,7 @@
 //   in the rAF loop, every tick:  if (q.frame(now, somethingChanged)) renderer.render(scene, camera);
 //   q.dispose() with the view.
 //
-// high: full resolution (devicePixelRatio, at most 1.5), uncapped.
+// high: full resolution (devicePixelRatio, at most 1.5). All views draw at most 60 times a second, see frames.js.
 // auto: starts at high and lowers the resolution only while frames are slow.
 // low:  starts at 65% resolution and draws at most 30 times a second.
 // A view that stops moving is redrawn once at full resolution.

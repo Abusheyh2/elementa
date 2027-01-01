@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { smooth } from './util.js';
 import { FONT_BODY } from '../../ui/fonts.js';
 import { createAdaptive, wantsAntialias } from '../../ui/quality.js';
+import { nextFrame, cancelFrame } from '../../ui/frames.js';
 
 const BG = '#0d1222';
 
@@ -235,7 +236,7 @@ export function createStage(host) {
 
   let raf = 0; let last = performance.now(); let time = 0;
   function frame(now) {
-    raf = requestAnimationFrame(frame);
+    raf = nextFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
     try { stage.onFrame?.(dt, time); } catch (e) { console.error(e); }
     const tw = stage.tween;
@@ -258,10 +259,10 @@ export function createStage(host) {
     dirty = false;
     renderer.render(v?.scene || scene, v?.camera || camera);
   }
-  raf = requestAnimationFrame(frame);
+  raf = nextFrame(frame);
 
   stage.dispose = () => {
-    cancelAnimationFrame(raf);
+    cancelFrame(raf);
     quality.dispose();
     ro.disconnect();
     controls.dispose();

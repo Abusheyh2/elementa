@@ -157,7 +157,8 @@ New entry files: `src/screens/physics/index.js` and `src/screens/biology/index.j
 Every step is predict, do, compare. Labs report what the player did with `ctx.state.signal(name, data)`; current
 signals are `refined {symbol, auto}`, `bulb-lit {circuit}` and `rainbow {bench}`.
 
-**Speed**: WebGL views use `createAdaptive` from `src/ui/quality.js` (resolution follows the frame rate) and draw only
+**Speed**: animate with `nextFrame` / `cancelFrame` from `src/ui/frames.js`, never `requestAnimationFrame` (one clock, 60 fps at most; tested).
+WebGL views use `createAdaptive` from `src/ui/quality.js` (resolution follows the frame rate) and draw only
 when something changed. Measure with `node tools/perf.mjs`; an idle screen should show 0 renders.
 
 **Sandbox** (`src/screens/sandbox/`): a 2D world of free-moving dots on a coarse air grid (see `docs/superpowers/specs`).

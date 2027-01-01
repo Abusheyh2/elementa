@@ -8,6 +8,7 @@ import { EXAMPLES, compileProgram } from './chip.js';
 import { CSS } from './editor.css.js';
 import { FONT_BODY } from '../../../ui/fonts.js';
 import { DISCOVERIES } from './discoveries.js';
+import { nextFrame, cancelFrame } from '../../../ui/frames.js';
 
 const PREFIX = {
   battery: 'B', dcsource: 'PSU', acsource: 'AC', isource: 'I', solar: 'SC', resistor: 'R', potentiometer: 'RV', varres: 'VR',
@@ -1061,7 +1062,7 @@ export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange }
   // ------------------------------------------------------------------ loop
   function frame(now) {
     if (destroyed) return;
-    raf = requestAnimationFrame(frame);
+    raf = nextFrame(frame);
     const dtReal = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
     lastT = now;
     if (!paused && dtReal > 0) {
@@ -1088,7 +1089,7 @@ export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange }
   function destroy() {
     if (destroyed) return;
     destroyed = true;
-    cancelAnimationFrame(raf);
+    cancelFrame(raf);
     ac.abort();
     ro.disconnect();
     if (changeTimer) flushChange();
@@ -1113,6 +1114,6 @@ export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange }
   updateScopeVisibility();
   renderSide();
   resize();
-  raf = requestAnimationFrame(frame);
+  raf = nextFrame(frame);
   return { close, destroy };
 }

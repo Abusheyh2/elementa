@@ -27,7 +27,7 @@ const DO = {
   load(d) { keep(); challenge = null; let ok = false; try { ok = sim.load(d.json); } catch (_) { /* damaged save */ } self.postMessage({ type: 'loaded', ok }); },
   frame(d) {
     let steps = d.step ? 1 : 0;
-    if (!d.paused) { owed = Math.min(owed + Math.min(0.1, d.dt) * 60 * d.speed, 4); steps = Math.min(owed | 0, Math.max(1, Math.floor(26 / cost))); owed = Math.max(0, owed - steps); if (owed > 2) owed = 0; }   // never fall behind for good
+    if (!d.paused) { owed = Math.min(owed + Math.min(0.1, d.dt) * 60 * d.speed, 4); steps = Math.min(Math.floor(owed + 0.1), Math.max(1, Math.floor(26 / cost))); owed -= steps; if (owed > 2) owed = 0; }   // the 0.1 evens out frames that come a hair early; never fall behind for good
     const t0 = performance.now();
     for (let i = 0; i < steps; i++) sim.step();
     if (steps) cost = cost * 0.9 + (performance.now() - t0) / steps * 0.1;

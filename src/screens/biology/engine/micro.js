@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createAdaptive } from '../../../ui/quality.js';
+import { nextFrame, cancelFrame } from '../../../ui/frames.js';
 
 export const EXAMPLE_MICRO_ID = 'micro-example';
 
@@ -100,7 +101,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
   function close() {
     if (closed) return;
     closed = true;
-    cancelAnimationFrame(raf);
+    cancelFrame(raf);
     clearTimeout(idleTimer);
     ro.disconnect();
     teardownScene();
@@ -142,7 +143,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
   }
 
   function teardownScene() {
-    cancelAnimationFrame(raf);
+    cancelFrame(raf);
     try { handle?.dispose?.(); } catch (e) { console.warn('[bio] micro dispose failed', e); }
     handle = null;
     if (scene) {
@@ -206,7 +207,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
 
     const clock = { last: performance.now(), t: 0 };
     const loop = (now) => {
-      raf = requestAnimationFrame(loop);
+      raf = nextFrame(loop);
       const dt = Math.min(0.05, (now - clock.last) / 1000);
       clock.last = now; clock.t += dt;
       controls.update();
@@ -215,7 +216,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
       renderer.render(scene, camera);
       drawLabels();
     };
-    raf = requestAnimationFrame(loop);
+    raf = nextFrame(loop);
   }
 
   function drawLabels() {

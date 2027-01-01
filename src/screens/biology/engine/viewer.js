@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildModel } from './model.js';
 import { createAdaptive } from '../../../ui/quality.js';
+import { nextFrame, cancelFrame } from '../../../ui/frames.js';
 
 const FADED_OPACITY = 0.13;
 const SKIN_FOCUS_OPACITY = 0.14;
@@ -230,7 +231,7 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
 
   // ------------------------------------------------------------ loop
   function frame(now) {
-    raf = requestAnimationFrame(frame);
+    raf = nextFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (paused || destroyed) return;
@@ -256,7 +257,7 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
     dirty = false;
     renderer.render(scene, camera);
   }
-  raf = requestAnimationFrame(frame);
+  raf = nextFrame(frame);
 
   return {
     setOrganism,
@@ -277,7 +278,7 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
     resize,
     dispose() {
       destroyed = true;
-      cancelAnimationFrame(raf);
+      cancelFrame(raf);
       quality.dispose();
       ro.disconnect();
       canvas.removeEventListener('pointermove', onMove);

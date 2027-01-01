@@ -89,3 +89,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Sandbox sealed with a lid; heat conserved; real air with temperature, pressure and oxygen; pressure zones and air streaks in the normal view; Fresh air button; walls one dot thick now stop air |
 | Jan 1, 2027 | Sandbox stats moved out of the side panel, into the strip left of the world (a bar above it on small screens) |
 | Jan 1, 2027 | Pressure noise fixed: dense air is harder to move (`air.js`), gas dots push smoothly, and the tint adapts its range |
+| Jan 1, 2027 | All views draw at most 60 times a second, from one shared clock (`src/ui/frames.js`), whatever the monitor |

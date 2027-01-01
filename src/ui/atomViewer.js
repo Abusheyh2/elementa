@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { createAdaptive } from './quality.js';
 import { electronConfig, ORBITAL_COLORS, orbitalOcc } from './periodicTable.js';
+import { nextFrame, cancelFrame } from './frames.js';
 
 const MAX_NUCLEONS = 90;     // visible spheres; the cluster keeps growing for heavy atoms
 const MAX_ELECTRONS = 120;
@@ -462,7 +463,7 @@ export function createAtomViewer(parent, element, { locked = false, mode = 'bohr
   }
 
   function frame(now) {
-    raf = requestAnimationFrame(frame);
+    raf = nextFrame(frame);
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
     time += dt;
@@ -474,8 +475,8 @@ export function createAtomViewer(parent, element, { locked = false, mode = 'bohr
   function shouldRun() { return inView && !document.hidden && w > 0 && h > 0; }
   function syncLoop() {
     const want = shouldRun();
-    if (want && !running) { running = true; last = 0; raf = requestAnimationFrame(frame); }
-    else if (!want && running) { running = false; cancelAnimationFrame(raf); raf = 0; }
+    if (want && !running) { running = true; last = 0; raf = nextFrame(frame); }
+    else if (!want && running) { running = false; cancelFrame(raf); raf = 0; }
   }
 
   const ro = new ResizeObserver(() => { resize(); syncLoop(); });
@@ -544,7 +545,7 @@ export function createAtomViewer(parent, element, { locked = false, mode = 'bohr
       if (destroyed) return;
       destroyed = true;
       running = false;
-      cancelAnimationFrame(raf);
+      cancelFrame(raf);
       quality.dispose();
       ro.disconnect();
       io?.disconnect();

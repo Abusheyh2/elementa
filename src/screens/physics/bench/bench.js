@@ -9,6 +9,7 @@ import { EXPERIMENTS, ALL_BENCHES } from './experiments.js';
 import * as D from './draw.js';
 import { LAB_CSS } from './style.js';
 import { DISCOVERIES } from './discoveries.js';
+import { nextFrame, cancelFrame } from '../../../ui/frames.js';
 
 const DEG = Math.PI / 180;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -420,7 +421,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
 
   function frame(t) {
     if (destroyed) return;
-    raf = requestAnimationFrame(frame);
+    raf = nextFrame(frame);
     const dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 1 / 60;
     lastT = t;
     if (!sized) return;
@@ -991,14 +992,14 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
   }
   loadExperiment(startExp, true);
   hint.textContent = 'Drag empty space to pan · wheel zoom · R rotate · Del delete · Ctrl+Z undo';
-  raf = requestAnimationFrame(frame);
+  raf = nextFrame(frame);
 
   return {
     destroy() {
       if (destroyed) return;
       closeEditor(true);
       destroyed = true;
-      cancelAnimationFrame(raf);
+      cancelFrame(raf);
       ro.disconnect();
       for (const d of disposers) { try { d(); } catch (_) { /* ignore */ } }
       disposers.length = 0;
