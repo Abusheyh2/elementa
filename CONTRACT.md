@@ -161,6 +161,8 @@ signals are `refined {symbol, auto}`, `bulb-lit {circuit}` and `rainbow {bench}`
 when something changed. Measure with `node tools/perf.mjs`; an idle screen should show 0 renders.
 
 **Sandbox** (`src/screens/sandbox/`): a 2D world of free-moving dots on a coarse air grid (see `docs/superpowers/specs`).
+The world is closed and heat is conserved: `sim.heat()` equals the sum of `sim.ledger`, whatever happens (tested). The air (`air.js`) holds an
+amount of gas, heat and oxygen per cell; pressure follows from p ~ m·T. In the normal view green means higher and blue lower pressure than average.
 `materials.js` (data), `sim.js`, `air.js`, `paint.js`, `scenes.js`, `challenges.js` and `guide.js` are DOM-free and tested; the
 world runs in `sim.worker.js`. A new material needs a table row, a guide text and, if it reacts, a rule in `react()`.
 

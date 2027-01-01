@@ -3,11 +3,11 @@
 import { buildMaterials } from './materials.js';
 import { createSim } from './sim.js';
 import { createPainter } from './paint.js';
-import { AC } from './air.js';
+import { AC, ATM } from './air.js';
 import { buildScene } from './scenes.js';
 import { CHALLENGES } from './challenges.js';
 
-let M, sim, paint, owed = 0, cost = 3, challenge = null, run = {}, over = null;
+let M, sim, paint, owed = 0, cost = 3, frames = 0, challenge = null, run = {}, over = null;
 const undo = [], redo = [], pending = [];
 const keep = () => { undo.push(sim.snapshot()); if (undo.length > 12) undo.shift(); redo.length = 0; };
 const swap = (from, to) => { if (!from.length) return; to.push(sim.snapshot()); sim.restore(from.pop()); };
@@ -21,7 +21,7 @@ function stroke({ tool, x0, y0, x1, y1, r, o }) {
 const DO = {
   init(d) { M = buildMaterials(d.elements); sim = createSim(M, { seed: (Math.random() * 2 ** 31) | 1 }); paint = createPainter(M, sim); open(d.scene); },
   begin: keep, stroke, undo: () => swap(undo, redo), redo: () => swap(redo, undo),
-  clear() { keep(); challenge = null; sim.clear(); }, scene(d) { keep(); open(d.name); },
+  clear() { keep(); challenge = null; sim.clear(); }, fresh() { keep(); sim.freshAir(); }, scene(d) { keep(); open(d.name); },
   fill(d) { const n = sim.fill(d.x, d.y, d.mat, d.temp); self.postMessage({ type: 'filled', n }); },
   save(d) { self.postMessage({ type: 'saved', slot: d.slot, json: sim.save(), dots: sim.live }); },
   load(d) { keep(); challenge = null; let ok = false; try { ok = sim.load(d.json); } catch (_) { /* damaged save */ } self.postMessage({ type: 'loaded', ok }); },
@@ -36,8 +36,9 @@ const DO = {
     const pixels = new Uint32Array(d.pixels), glow = d.glow ? new Uint8ClampedArray(d.glow) : null;
     const lit = paint(d.view, pixels, glow);
     let probe = null;
-    if (d.at) { const [x, y] = d.at, i = sim.at(x, y), a = ((y / AC) | 0) * sim.air.AW + ((x / AC) | 0); probe = { m: i < 0 ? 0 : sim.A.mat[i], t: i < 0 ? sim.air.t[a] : sim.A.temp[i], p: sim.air.p[a] }; }
-    self.postMessage({ type: 'frame', pixels: d.pixels, glow: d.glow, lit, events, probe, stats: { dots: sim.live, ms: cost }, can: [undo.length, redo.length] }, d.glow ? [d.pixels, d.glow] : [d.pixels]);
+    if (d.at) { const [x, y] = d.at, i = sim.at(x, y), a = ((y / AC) | 0) * sim.air.AW + ((x / AC) | 0); probe = { m: i < 0 ? 0 : sim.A.mat[i], t: i < 0 ? sim.air.t[a] : sim.A.temp[i], atm: 1 + sim.air.p[a] / ATM, high: sim.air.block[a] ? 0 : sim.air.p[a] - sim.air.mean, o: sim.air.oxygen(a) }; }
+    const all = ++frames % 15 === 1 ? sim.air.totals() : null;
+    self.postMessage({ type: 'frame', pixels: d.pixels, glow: d.glow, lit, events, probe, stats: { dots: sim.live, ms: cost }, all, can: [undo.length, redo.length] }, d.glow ? [d.pixels, d.glow] : [d.pixels]);
   },
 };
 self.onmessage = (e) => DO[e.data.type]?.(e.data);

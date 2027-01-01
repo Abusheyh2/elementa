@@ -25,7 +25,7 @@ Nothing to install, no account, and it is made to run on old computers.
 <table>
   <tr>
     <td width="50%"><img src="docs/media/sandbox.webp" alt="Sandbox: an electric arc jumps to a copper wire next to a water tank"><br>
-      <b>🧪 Sandbox</b><br>A 2D world of powders, liquids and gases with real temperatures, air pressure and electricity. 50 materials, all 118 elements, and a panel that tells you what reacts with what.</td>
+      <b>🧪 Sandbox</b><br>A 2D world of powders, liquids and gases with real temperatures, air pressure and electricity. The world is sealed: the air keeps the heat that lava and fires give it, and fires use up its oxygen. 50 materials, all 118 elements, and a panel that tells you what reacts with what.</td>
     <td width="50%"><img src="docs/media/structure.webp" alt="Structure lab: a truck crosses a steel truss bridge"><br>
       <b>🏗️ Structure lab</b><br>Draw bridges and towers like in CAD, then test them with a truck, wind, snow or an earthquake. Bars bend, buckle and snap.</td>
   </tr>
@@ -80,7 +80,7 @@ The engines are written from scratch and checked against textbook results:
 |---|---|---|
 | Structure lab | bending, buckling and vibration with finite elements | beam sag, Euler buckling, wind force, resonance |
 | Engineering lab | circuits, and light rays through real glass types | Ohm's law, Snell's law, focal lengths |
-| Sandbox | moving dots, heat, air pressure, reactions | melting and boiling points, density, reactivity |
+| Sandbox | moving dots, heat, air pressure, reactions | melting and boiling points, density, reactivity, conservation of heat |
 | Accelerator | nuclear reactions and energies | published experiments |
 
 Games need shortcuts, and we say where they are. Time runs faster than in nature, steel in the Structure lab snaps

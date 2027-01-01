@@ -51,7 +51,7 @@ function mount(root, ctx, params = {}) {
   // ---------------------------------------------------------------- worker
   const worker = new Worker(new URL('./sim.worker.js', import.meta.url), { type: 'module' });
   const tell = (type, o = {}) => worker.postMessage({ type, ...o });
-  let pixels = new ArrayBuffer(W * H * 4), glow = new ArrayBuffer(W / AC * H / AC * 4), glowOn = false, probe = null, stats = null, can = [0, 0];
+  let pixels = new ArrayBuffer(W * H * 4), glow = new ArrayBuffer(W / AC * H / AC * 4), glowOn = false, probe = null, stats = null, whole = null, can = [0, 0];
   worker.onerror = (e) => { console.error('Sandbox worker:', e.message || e); note.innerHTML = '<div class="pw-goal lost">The sandbox could not start. Reload the page to try again.</div>'; };
   worker.onmessage = ({ data: d }) => {
     if (dead) return;
@@ -59,7 +59,7 @@ function mount(root, ctx, params = {}) {
       waiting = false; pixels = d.pixels; if (d.glow) glow = d.glow;
       g.putImageData(new ImageData(new Uint8ClampedArray(pixels), W, H), 0, 0);
       if (d.glow && (d.lit || glowOn)) gg.putImageData(new ImageData(new Uint8ClampedArray(glow), W / AC, H / AC), 0, 0); else if (!d.glow && glowOn) gg.clearRect(0, 0, W, H);
-      glowOn = !!(d.glow && d.lit); probe = d.probe; stats = d.stats; if (can[0] !== d.can[0] || can[1] !== d.can[1]) { can = d.can; renderBar(); }
+      glowOn = !!(d.glow && d.lit); probe = d.probe; stats = d.stats; whole = d.all || whole; if (can[0] !== d.can[0] || can[1] !== d.can[1]) { can = d.can; renderBar(); }
       if (d.events.length) events(d.events); renderProbe();
     } else if (d.type === 'filled') { if (d.n) { ctx.sfx.place(); } else ctx.toast('Fill needs a closed empty space'); }
     else if (d.type === 'saved') { store.slots[d.slot] = { json: d.json, dots: d.dots, when: new Date().toLocaleDateString() }; if (persist()) ctx.toast('World saved'); else { store.slots[d.slot] = null; ctx.toast('No room left in this browser to save'); } renderPop(); }
@@ -134,7 +134,7 @@ function mount(root, ctx, params = {}) {
   }
   function renderProbe() {
     const el = side.querySelector('.pw-probe'); if (!el) return;
-    const s = `${probe && pointer ? `<span>${esc(M.nameAt(probe.m, probe.t))}</span><b>${C(probe.t)}</b>${Math.abs(probe.p) > 0.3 ? `<span>${probe.p > 0 ? 'High' : 'Low'} pressure</span>` : ''}` : '<span class="muted">Point at the world to measure it</span>'}<small>${stats ? `${stats.dots.toLocaleString('en-US')} dots, ${stats.ms.toFixed(1)} ms per step` : ''}</small>`;
+    const s = `${probe && pointer ? `<span>${esc(M.nameAt(probe.m, probe.t))}</span><b>${C(probe.t)}</b>${probe.m ? '' : `<span>${Math.max(0, probe.atm).toFixed(2)} atm${probe.high > 0.3 ? ', <b class="hi">high</b>' : probe.high < -0.3 ? ', <b class="lo">low</b>' : ''}</span><span>${Math.round(probe.o * 100)}% oxygen</span>`}` : '<span class="muted">Point at the world to measure it</span>'}${whole ? `<div class="pw-air" title="The world is sealed: the air keeps all the heat it gets"><span>All the air</span><b>${C(whole.T)}</b><span>${whole.atm.toFixed(2)} atm</span><span>${(whole.oxygen * 100).toFixed(1)}% oxygen</span></div>` : ''}<small>${stats ? `${stats.dots.toLocaleString('en-US')} dots, ${stats.ms.toFixed(1)} ms per step` : ''}</small>`;
     if (el._s !== s) { el.innerHTML = s; el._s = s; }
   }
 
@@ -145,7 +145,7 @@ function mount(root, ctx, params = {}) {
       <div class="g"><span class="lb">Size</span>${btn('act', 'smaller', '−', false, 'Smaller ([)')}<span class="lb" style="min-width:18px;text-align:center">${SIZES[size] * 2 + 1}</span>${btn('act', 'bigger', '+', false, 'Bigger (])')}</div>
       <div class="g"><span class="lb">View</span>${VIEWS.map(([id, n], i) => btn('view', id, n, view === id, `${n} view (${i + 1})`)).join('')}</div>
       <div class="g">${btn('act', 'pause', paused ? 'Play' : 'Pause', paused, 'Pause (space)')}${paused ? btn('act', 'step', 'Step', false, 'One step (.)') : ''}${SPEEDS.map(([v, n]) => btn('speed', v, n, speed === v)).join('')}</div>
-      <span class="grow"></span><div class="g"><button class="btn small" data-act="undo" title="Undo (Ctrl+Z)"${can[0] ? '' : ' disabled'}>Undo</button><button class="btn small" data-act="redo" title="Redo (Ctrl+Y)"${can[1] ? '' : ' disabled'}>Redo</button>${btn('act', 'clear', 'Clear')}</div>
+      <span class="grow"></span><div class="g"><button class="btn small" data-act="undo" title="Undo (Ctrl+Z)"${can[0] ? '' : ' disabled'}>Undo</button><button class="btn small" data-act="redo" title="Redo (Ctrl+Y)"${can[1] ? '' : ' disabled'}>Redo</button>${btn('act', 'fresh', 'Fresh air', false, 'Replace the air: 25 °C, 1 atm, 21% oxygen')}${btn('act', 'clear', 'Clear')}</div>
 `;
     menu.innerHTML = `<button class="btn small primary" data-pop="challenges" aria-expanded="${pop === 'challenges'}">Challenges ▾</button>${btn('pop', 'scenes', 'Scenes ▾', pop === 'scenes')}${btn('pop', 'saves', 'Saves ▾', pop === 'saves')}<div class="panel pw-pop" hidden></div>`;
     renderPop();
@@ -169,7 +169,7 @@ function mount(root, ctx, params = {}) {
     table: () => toggleTable(), swap: () => { [slots.a, slots.b] = [slots.b, slots.a]; renderPicker(); renderSide(); },
     smaller: () => { size = Math.max(0, size - 1); renderBar(); drawTop(); }, bigger: () => { size = Math.min(SIZES.length - 1, size + 1); renderBar(); drawTop(); },
     pause: () => { paused = !paused; renderBar(); }, step: () => { paused = true; oneStep = true; }, undo: () => tell('undo'), redo: () => tell('redo'),
-    clear: () => { challenge = null; renderNote(); tell('clear'); }, leave: () => { challenge = result = null; renderNote(); }, hint: () => ctx.toast(challenge.hint, 6000),
+    fresh: () => { tell('fresh'); ctx.toast('Fresh air let in'); }, clear: () => { challenge = null; renderNote(); tell('clear'); }, leave: () => { challenge = result = null; renderNote(); }, hint: () => ctx.toast(challenge.hint, 6000),
   };
   on(wrap, 'click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) { if (pop && !e.target.closest('.pw-pop')) { pop = null; renderPop(); } return; }
@@ -223,7 +223,7 @@ function mount(root, ctx, params = {}) {
   });
 
   // ---------------------------------------------------------------- size and loop
-  const fit = () => { const w = world.clientWidth, h = world.clientHeight; if (!w || !h) return; const s = Math.min(w / W, h / H), cw = Math.floor(W * s), ch = Math.floor(H * s); for (const c of world.querySelectorAll('canvas')) Object.assign(c.style, { width: `${cw}px`, height: `${ch}px`, left: `${(w - cw) >> 1}px`, top: `${(h - ch) >> 1}px` }); };
+  const fit = () => { const w = world.clientWidth, h = world.clientHeight; if (!w || !h) return; const s = Math.min((w - 12) / W, (h - 16) / H), cw = Math.floor(W * s), ch = Math.floor(H * s); for (const c of world.querySelectorAll('canvas')) Object.assign(c.style, { width: `${cw}px`, height: `${ch}px`, left: `${(w - cw) >> 1}px`, top: `${((h - ch) >> 1) + 2}px` }); };
   const ro = new ResizeObserver(fit); ro.observe(world);
   offs.push(ctx.state.on('unlock', () => { table?.refresh(); sideKey = ''; renderPicker(); renderSide(); }));
   function frame(now) {

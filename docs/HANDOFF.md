@@ -42,9 +42,13 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - **The sandbox follows two references** the owner chose: Powder Game 2 (free dots, air, pressure) and Sandboxels (temperature, categories, info). No code, art or names were copied. Left out on purpose: stickmen, animals, online sharing.
 - **The old 3D sandbox was removed** in `73e2f82` and only exists in git history.
 
+- **The sandbox is a sealed box and heat is conserved** (the owner's rule). Dots and air only swap heat; every real source (fuel, reactions, vents, current, decay, machines, tools) goes through `book()` in `sim.js`, and `sim.heat()` must equal the sum of `sim.ledger`. Tests check this. Never write to `temp[]` or the air directly: use `warm`, `turn`, `toAir`, `spawnAir` or `air.heat`.
+
 ## Known simplifications
 
 - Sandbox current runs as pulses, not as a closed circuit; real circuits are in the Engineering lab. Time is compressed.
+- Sandbox heat is tracked exactly, but not the energy of movement: friction and falling do not warm anything. Reactions may change the number of dots.
+- Air in the sandbox is one gas with an oxygen share (21% when fresh). The rest stands for nitrogen and argon. Carbon dioxide, steam and other gases are dots.
 - Beta decay cannot happen in the sandbox (no light element decays fast enough), so the journal does not list it.
 - Structure lab bars snap at their strength limit; real steel would bend first. It is a 2D slice 3 m deep.
 
@@ -82,3 +86,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Structure lab, speed work for old PCs, phone layout, contrast |
 | Jan 1, 2027 | 2D powder sandbox replaces the 3D one |
 | Jan 1, 2027 | Buttons no longer shift the page while held; sparks are visible and a material of their own; README with images |
+| Jan 1, 2027 | Sandbox sealed with a lid; heat conserved; real air with temperature, pressure and oxygen; pressure zones and air streaks in the normal view; Fresh air button; walls one dot thick now stop air |

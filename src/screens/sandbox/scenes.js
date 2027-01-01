@@ -30,7 +30,7 @@ export function buildScene(sim, M, name) {
     box(0, H - 8, W - 1, H - 1, 'stone'); const cx = 130, top = 74;
     for (let y = top; y < H - 8; y++) { const f = (y - top) / (H - 8 - top), half = 12 + 92 * f ** 1.35 + 1.5 * Math.sin(y / 8); box(Math.round(cx - half), y, Math.round(cx + half), y, 'stone'); }
     box(cx - 4, top - 2, cx + 4, H - 30, 0); box(cx - 4, H - 29, cx + 4, H - 27, 'vent'); box(cx - 4, top + 14, cx + 4, H - 30, 'lava');
-    tub(264, 176, 372, H - 9); box(261, 186, 263, H - 9, 'stone'); box(264, 186, 372, H - 9, 'water'); box(246, 206, 260, H - 9, 'sand'); tree(388, H - 9, 30);
+    tub(264, 176, 372, H - 9); box(261, 186, 263, H - 9, 'stone'); box(264, 186, 372, H - 9, 'water'); for (let x = 200; x < 264; x++) box(x, 176 + ((x - 200) * 0.15 | 0), x, H - 9, 'stone'); tree(388, H - 9, 30);
   } else if (name === 'circuit') {
     box(0, H - 6, W - 1, H - 1, 'wall'); box(40, 150, 50, 166, 'battery'); box(51, 157, 128, 158, 'wire'); box(127, 110, 128, 157, 'wire'); box(122, 98, 133, 109, 'lamp');
     box(44, 167, 45, 196, 'wire'); box(45, 195, 210, 196, 'wire'); box(209, 130, 210, 196, 'wire'); box(209, 130, 250, 131, 'wire'); box(249, 130, 250, 190, 'wire');

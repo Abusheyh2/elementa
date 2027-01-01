@@ -28,7 +28,35 @@ export function createPainter(M, sim) {
   const tone = (arr, m, f) => pack(...[0, 1, 2].map((q) => Math.min(255, arr[m * 3 + q] * 255 * f)));
   for (let m = 1; m < 256; m++) if (M.defs[m]) { const k = kind[m], s = k === LIQUID ? 0.03 : k === GAS ? 0.05 : 0.1; for (let q = 0; q < 4; q++) shade[m * 4 + q] = tone(rgb, m, 1 - s + q * s * 0.7); }
   const grain = new Uint8Array(W * H).map(() => Math.random() * 4);
-  const LAMP_ON = pack(255, 244, 190), SPARK = pack(255, 255, 150), ARC = pack(214, 232, 255), LEAF = pack(112, 214, 92);
+  const LAMP_ON = pack(255, 244, 190), SPARK = pack(255, 255, 150), ARC = pack(214, 232, 255), LEAF = pack(112, 214, 92), STREAK = pack(190, 214, 235);
+
+  // ---------------------------------------------------------------- the air in the normal view
+  // Pressure zones tint the empty background only, never a dot: green where it is higher than average, blue where it is lower.
+  // Faint streaks drift with the air, so you can see what gases and liquids are following.
+  const calmP = new Float32Array(AW * AH), TINT = new Uint32Array(401), edge = new Float32Array(AW), STREAKS = 420, sx = new Float32Array(STREAKS), sy = new Float32Array(STREAKS), age = new Uint8Array(STREAKS);
+  for (let q = 0; q <= 400; q++) { const d = (q - 200) / 40, a = Math.max(0, Math.abs(d) - 0.06), f = a / (a + 0.8); TINT[q] = d > 0 ? pack(10 + 4 * f, 13 + 66 * f, 24 + 20 * f) : pack(10 + 10 * f, 13 + 26 * f, 24 + 92 * f); }
+  let any = false;
+  function pressure() {
+    let big = 0; for (let a = 0; a < calmP.length; a++) { calmP[a] += ((air.block[a] ? 0 : air.p[a] - air.mean) - calmP[a]) * 0.25; const q = Math.abs(calmP[a]); if (q > big) big = q; }
+    any = big > 0.07;
+  }
+  /** Background of one pixel row, smoothly blended between the air cells. */
+  function backdrop(out, y) {
+    const fy = Math.max(0, Math.min(AH - 1.001, (y + 0.5) / AC - 0.5)), iy = fy | 0, g = fy - iy, a = iy * AW, b = a + AW, row = y * W;
+    for (let x = 0; x < AW; x++) edge[x] = calmP[a + x] * (1 - g) + calmP[b + x] * g;
+    for (let x = 0, c = row; x < W; x++, c++) { if (map[c]) continue; const fx = Math.max(0, Math.min(AW - 1.001, (x + 0.5) / AC - 0.5)), ix = fx | 0, h = fx - ix, p = edge[ix] + (edge[ix + 1] - edge[ix]) * h; out[c] = TINT[p > 4.99 ? 400 : p < -4.99 ? 0 : Math.round(p * 40 + 200)]; }
+  }
+  function streaks(out) {
+    for (let k = 0; k < STREAKS; k++) {
+      if (!age[k]) { sx[k] = Math.random() * W; sy[k] = Math.random() * H; age[k] = 30 + Math.random() * 90; continue; }
+      age[k]--; const x = sx[k] | 0, y = sy[k] | 0, a = ((y / AC) | 0) * AW + ((x / AC) | 0), u = air.u[a], v = air.v[a], sp = Math.hypot(u, v);
+      if (sp < 0.06 || air.block[a]) continue;
+      const f = Math.min(1, 0.35 + sp) * Math.min(1, age[k] / 20) * 0.34, n = Math.min(7, 2 + sp * 3);
+      for (let s = 0; s < n; s++) { const X = Math.round(x - u / sp * s), Y = Math.round(y - v / sp * s); if (X < 0 || Y < 0 || X >= W || Y >= H || map[Y * W + X]) break; out[Y * W + X] = mix(out[Y * W + X], STREAK, f * (1 - s / n)); }
+      sx[k] += Math.max(-2, Math.min(2, u * 1.6)); sy[k] += Math.max(-2, Math.min(2, v * 1.6));
+      if (sx[k] < 0 || sy[k] < 0 || sx[k] >= W || sy[k] >= H || map[(sy[k] | 0) * W + (sx[k] | 0)]) age[k] = 0;
+    }
+  }
 
   /** view: normal | heat | air. out: Uint32Array(W*H); glow: Uint8ClampedArray(AW*AH*4) or null. Returns whether anything glows. */
   return function paint(view, out, glow) {
@@ -41,7 +69,7 @@ export function createPainter(M, sim) {
     }
     if (view === 'air') {
       for (let y = 0, c = 0; y < H; y++) for (let x = 0; x < W; x++, c++) {
-        const a = ((y / AC) | 0) * AW + ((x / AC) | 0), p = air.p[a] * 14, i = map[c] - 1;
+        const a = ((y / AC) | 0) * AW + ((x / AC) | 0), p = (air.p[a] - air.mean) * 24, i = map[c] - 1;
         let r = 10, g = 13 + (p > 0 ? Math.min(190, p) : 0), b = 24 + (p < 0 ? Math.min(210, -p) : 0);
         const u = air.u[a], v = air.v[a], sp = Math.abs(u) + Math.abs(v);
         if (sp > 0.15 && x % 12 === 6 && y % 12 === 6) { const f = Math.min(5, sp * 3), q = Math.hypot(u, v) || 1; for (let s = 0; s <= f; s++) { const X = Math.round(x + u / q * s), Y = Math.round(y + v / q * s); if (X >= 0 && Y >= 0 && X < W && Y < H) arrows.push(Y * W + X); } }
@@ -51,9 +79,10 @@ export function createPainter(M, sim) {
       for (const c of arrows) out[c] = 0xffffffff; arrows.length = 0;
       return false;
     }
+    pressure(); if (any) for (let y = 0; y < H; y++) backdrop(out, y);
     for (let c = 0; c < map.length; c++) {
       const i = map[c] - 1;
-      if (i < 0) { out[c] = BACK; continue; }
+      if (i < 0) { if (!any) out[c] = BACK; continue; }
       const m = mat[i], t = temp[i], k = rc[m];
       let v;
       if (k === RC.SPARK) { const f = life[i]; out[c] = aux[i] === 2 ? ARC : f > 16 ? 0xffd8ffff : f > 8 ? 0xff60dcff : 0xff2890ff; if (glow) { if (aux[i] === 2) shine(c, 150, 190, 255, 0.5); else shine(c, 255, 200, 90, 0.35); } continue; }
@@ -68,6 +97,7 @@ export function createPainter(M, sim) {
       else if (inert[m] && life[i]) { v = pack(glowRgb[m * 3] * 255, glowRgb[m * 3 + 1] * 255, glowRgb[m * 3 + 2] * 255); if (glow) shine(c, glowRgb[m * 3] * 255, glowRgb[m * 3 + 1] * 255, glowRgb[m * 3 + 2] * 255, 0.3); } else if (glows[m] && !M.isElement[m]) { v = mix(v, HOT[Math.min(399, t / 10 | 0)], 0.55); if (glow) shine(c, 255, 90, 20, 0.07); } else if (t > 780 && kind[m] !== GAS) { const f = Math.min(1, (t - 780) / 500); v = mix(v, HOT[Math.min(399, t / 10 | 0)], f); if (glow) shine(c, 255, 110, 40, 0.07 * f); } else if (glows[m] && glow) { v = mix(v, tone(glowRgb, m, 1), 0.4); shine(c, glowRgb[m * 3] * 255, glowRgb[m * 3 + 1] * 255, glowRgb[m * 3 + 2] * 255, 0.06); }
       out[c] = v;
     }
+    if (!air.calm) streaks(out);
     return lit;
   };
   function dim(v) { return (255 << 24 | ((v >> 16 & 255) * 0.35) << 16 | ((v >> 8 & 255) * 0.35) << 8 | ((v & 255) * 0.35)) >>> 0; }

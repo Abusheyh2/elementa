@@ -34,13 +34,13 @@ test('water levels out, oil ends on top, sand sinks', () => {
   assert.ok(mean(o.map((p) => p[1])) < mean(w.map((p) => p[1])) - 8, 'oil above water'); assert.ok(mean(where(s, id('sand')).map((p) => p[1])) > 215, 'sand on the bottom');
 });
 test('hot air rises and wind pushes sand', () => {
-  const s = world(); s.air.t[40 * s.air.AW + 50] = 1500; s.air.calm = false; for (let i = 0; i < 20; i++) { s.air.t[40 * s.air.AW + 50] = 1500; s.step(); } assert.ok(s.air.v[38 * s.air.AW + 50] < -0.05, 'updraft');
+  const s = world(); for (let i = 0; i < 20; i++) { s.air.heat(40 * s.air.AW + 50, 2000); s.step(); } assert.ok(s.air.v[38 * s.air.AW + 50] < -0.05, 'updraft');
   const a = world(), b = world(); for (const q of [a, b]) box(q, 100, 50, 110, 60, id('sand')); for (let i = 0; i < 90; i++) { b.brush('wind', 105, 60 + i, 12, { dx: 8, dy: 0 }); a.step(); b.step(); }
   assert.ok(mean(where(b, id('sand')).map((p) => p[0])) > mean(where(a, id('sand')).map((p) => p[0])) + 20, 'blown to the right');
 });
 test('water freezes and boils at the right temperatures; steam rains back', () => {
-  const s = world(); basin(s, 100, 119, 190); box(s, 100, 215, 119, 221, id('water'), 262); assert.ok(run(s, 60).has('water-freeze')); assert.ok(s.counts[id('ice')] > 100);
-  const h = world(); basin(h, 100, 119, 190); box(h, 100, 215, 119, 221, id('water'), 380); assert.ok(run(h, 30).has('water-boil')); assert.ok(h.counts[id('steam')] > 100);
+  const s = world(); basin(s, 100, 119, 190); box(s, 100, 215, 119, 221, id('water'), 248); assert.ok(run(s, 60).has('water-freeze')); assert.ok(s.counts[id('ice')] > 100);
+  const h = world(); basin(h, 100, 119, 190); box(h, 100, 215, 119, 221, id('water'), 450); assert.ok(run(h, 30).has('water-boil')); assert.ok(h.counts[id('steam')] > 100);
   const e = world(); box(e, 100, 150, 130, 160, id('steam')); assert.ok(run(e, 900).has('steam-condense'));
 });
 test('lava and water make obsidian; lava alone cools to stone; sand melts to glass', () => {
@@ -85,7 +85,7 @@ test('kitchen and school chemistry', () => {
   const pair = (a, b, n = 400, ta, tb) => { const s = world(); basin(s, 100, 119, 180); box(s, 100, 212, 119, 221, M.byKey[b], tb); box(s, 100, 205, 119, 211, M.byKey[a], ta); const ev = run(s, n); sane(s); return { s, ev }; };
   let r = pair('soda', 'vinegar'); assert.ok(r.ev.has('soda-vinegar')); r = pair('chalk', 'acid'); assert.ok(r.ev.has('chalk-acid'));
   r = pair('acid', 'lye'); assert.ok(r.ev.has('neutralize')); assert.ok(r.s.counts[id('saltwater')] > 100);
-  r = pair('salt', 'water'); assert.ok(r.ev.has('salt-dissolve')); r = pair('saltwater', 'sand', 200, 420); assert.ok(r.ev.has('brine-evaporate'));
+  r = pair('salt', 'water'); assert.ok(r.ev.has('salt-dissolve')); r = pair('saltwater', 'sand', 200, 450); assert.ok(r.ev.has('brine-evaporate'));
   r = pair('bluestone', 'water', 900); assert.ok(r.s.counts[id('cuso4')] > 100); r = pair('Fe', 'cuso4', 2500); assert.ok(r.ev.has('displacement') && r.s.counts[el('Cu')] > 10);
   r = pair('Cu', 'cuso4', 600); assert.ok(!r.ev.has('displacement')); r = pair('Fe', 'acid', 600); assert.ok(r.ev.has('acid-metal')); r = pair('Au', 'acid', 600); assert.ok(!r.ev.has('acid-metal'));
   r = pair('cement', 'water', 2500); assert.ok(r.ev.has('cement-set') && r.s.counts[id('concrete')] > 50); r = pair('Fe', 'saltwater', 4000); assert.ok(r.ev.has('rust'));
@@ -111,6 +111,28 @@ test('machines: fan, copier, drain, bubbles', () => {
   const c = world(); c.set(100, 100, id('source')); c.set(100, 99, id('sand')); run(c, 600); assert.ok(c.counts[id('sand')] > 20);
   const d = world(); basin(d, 100, 109, 200); box(d, 100, 221, 109, 221, id('drain')); box(d, 100, 205, 109, 220, id('water')); run(d, 400); assert.ok(d.counts[id('water')] < 10);
   const b = world(); basin(b, 100, 139, 190); box(b, 100, 212, 139, 221, id('soap')); let ev = new Map(); for (let i = 0; i < 200; i++) { b.brush('wind', 120, 205, 10, { dx: 5, dy: 1 }); for (const e of run(b, 1)) ev.set(...e); } assert.ok(ev.has('bubble'));
+});
+/** heat in the world minus everything the real sources put in: must be zero */
+const leak = (s) => Math.abs(s.heat() - Object.values(s.ledger).reduce((a, b) => a + b, 0)) / Math.max(1000, ...Object.values(s.ledger).map(Math.abs));
+test('sealed: gas and heat cannot leave through the top', () => {
+  const s = world(); box(s, 180, 40, 220, 60, el('He')); const n = s.counts[el('He')]; run(s, 900); assert.equal(s.counts[el('He')], n, 'helium stays in'); assert.ok(mean(where(s, el('He')).map((p) => p[1])) < 30, 'and gathers under the ceiling'); sane(s);
+  const a = s.air.totals(); assert.ok(Math.abs(a.amount - 1) < 1e-9 && Math.abs(a.oxygen - 0.2095) < 1e-9);
+});
+test('lava cools, and the air and ground keep every bit of its heat', () => {
+  const s = world(); basin(s, 150, 250, 190); box(s, 150, 218, 250, 221, id('lava')); const before = s.heat(); run(s, 3100); sane(s);
+  assert.ok(Math.abs(s.heat() / before - 1) < 1e-5, `heat ${s.heat() / before}`); const a = s.air.totals(); assert.ok(a.T > 303, `air ${a.T}`); assert.ok(a.atm > 1.015, `pressure ${a.atm}`); assert.ok(s.counts[id('stone')] > 50, `crust ${s.counts[id('stone')]}`);
+  assert.equal(Object.entries(s.ledger).filter(([k, v]) => k !== 'tools' && v).length, 0, 'no other source of heat');
+});
+test('heat is never lost or invented: melting, boiling, explosions, fires, everything at once', () => {
+  const ice = world(); basin(ice, 100, 160, 190); box(ice, 100, 200, 130, 221, id('ice')); box(ice, 131, 200, 160, 221, id('lava')); run(ice, 800); assert.ok(leak(ice) < 1e-4, `ice ${leak(ice)}`);
+  const s = world(5), all = M.defs.filter(Boolean).map((d) => d.id);
+  for (let i = 0; i < 1400; i++) { if (i < 1000 && i % 4 === 0) s.brush('place', 10 + (i * 37) % 380, 20 + (i * 13) % 180, 4, { mat: all[(i / 4 * 7) % all.length | 0] }); if (i % 40 === 0) s.brush(['spark', 'heat', 'cool', 'wind', 'mix'][(i / 40) % 5], (i * 71) % 400, 200, 5, { dx: 3, dy: 1 }); s.step(); }
+  sane(s); assert.ok(leak(s) < 1e-4, `everything ${leak(s)}`); assert.ok([...s.air.m, ...s.air.e].every((x) => x > 0 && Number.isFinite(x)));
+});
+test('fire uses up the oxygen and goes out in a small closed room', () => {
+  const s = world(); box(s, 100, 150, 160, 210, id('wall')); box(s, 104, 154, 156, 206, 0); box(s, 104, 200, 156, 206, id('oil')); for (let i = 0; i < 40; i++) s.brush('heat', 130, 200, 4); const ev = run(s, 1500);
+  assert.ok(ev.has('oil-fire') && ev.has('no-oxygen')); assert.ok(s.counts[id('oil')] > 200, `oil left ${s.counts[id('oil')]}`); let o = 0, m = 0; for (let y = 39; y < 49; y++) for (let x = 27; x < 39; x++) { o += s.air.o[y * 100 + x]; m += s.air.m[y * 100 + x]; } assert.ok(o / m < 0.165, `oxygen inside ${o / m}`); assert.ok(s.air.o[10 * 100 + 10] / s.air.m[10 * 100 + 10] > 0.2, 'fresh air outside');
+  const q = s.air.totals().heat; s.freshAir(); assert.ok(Math.abs(s.air.totals().heat) < 1 && q > 1000); assert.ok(leak(s) < 1e-4);
 });
 test('fill, undo and saves', () => {
   const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 0, 'an open basin is not filled'); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);
