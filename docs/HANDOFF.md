@@ -104,4 +104,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Flames give back exactly the air and oxygen they are made of; before, the air inside a big fire showed up to 27% oxygen |
 | Jan 1, 2027 | Audit fixes: the Sandbox world and the bench survive leaving the screen (not a reload), tabs share progress, errors in the sandbox worker are shown, Undo leaves a challenge, sound setting is remembered, unused code removed |
 | Jan 1, 2027 | Ten bridge levels in the Structure lab (`LEVELS` in `model.js`, rivers in `SITES`). The test proves each one: a bare road fails, a solution fits the budget |
-| Jan 1, 2027 | Sandbox: turbine and Power plant scene; very cold air becomes liquid and solid oxygen, nitrogen and argon; 19 common elements are listed in the material groups too (`ELEMENT_GROUP` in `materials.js`) |
+| Jan 1, 2027 | Sandbox: turbine and Power plant scene; very cold air becomes liquid and solid oxygen, nitrogen and argon; 15 common elements show up in the material groups once unlocked, liquid oxygen and nitrogen once made (`ELEMENT_GROUP`, `SPECIALS`). The owner wants no locked names and no clutter there |

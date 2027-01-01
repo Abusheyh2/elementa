@@ -86,30 +86,28 @@ function mount(root, ctx, params = {}) {
   }
   const touch = matchMedia('(pointer: coarse)').matches;
   let hands = 0;      // strokes made in this world
-  function showCards(now) { if (!cards.length || now - lastCard < 1800) return; const c = cards.shift(); lastCard = now; if (ctx.state.discover(c.id)) { ctx.showDiscovery(c); play(c.sound || 'place'); } }
+  function showCards(now) { if (!cards.length || now - lastCard < 1800) return; const c = cards.shift(); lastCard = now; if (ctx.state.discover(c.id)) { ctx.showDiscovery(c); play(c.sound || 'place'); if (c.id.startsWith('sbx-condense-')) { level(); renderPicker(); } } }      // a new liquid to draw with
 
   // ---------------------------------------------------------------- picker
   const nameOf = (h) => (h.temp ? SPECIALS.find((s) => M.elId(s[1]) === h.id && s[2] === h.temp)?.[0] : null) || M.defs[h.id].name;
   const colorOf = (h) => (h.temp ? SPECIALS.find((s) => M.elId(s[1]) === h.id)?.[4] : null) || M.defs[h.id].color;
   const same = (a, b) => a.id === b.id && (a.temp || 0) === (b.temp || 0);
   const tile = (h) => `<button class="btn pw-tile${same(h, slots.a) ? ' a' : ''}${same(h, slots.b) ? ' b' : ''}" data-mat="${h.id}" data-temp="${h.temp || ''}"><i style="background:${esc(colorOf(h))}"></i>${esc(nameOf(h))}</button>`;
-  /** A locked element: leads to the periodic table, where it can be unlocked. */
-  const lockedTile = (e) => `<button class="btn pw-tile" data-locked="${e.symbol}" title="Locked. Click to unlock it in the periodic table" style="color:var(--c-muted);border-style:dashed">${esc(e.name)}</button>`;
   function renderPicker() {
     tabBox.innerHTML = `${GROUPS.map(([k, n]) => `<button class="btn small${!query && group === k ? ' active' : ''}" data-group="${k}" aria-pressed="${!query && group === k}">${n}</button>`).join('')}
       <button class="btn small${ptBox.hidden ? '' : ' active'}" data-act="table" aria-expanded="${!ptBox.hidden}">Elements ▾</button>${store.recent.length ? `<button class="btn small${!query && group === 'recent' ? ' active' : ''}" data-group="recent">Recent</button>` : ''}`;
-    let list, closed = [];
+    const made = (s) => M.elId(s[1]) && ctx.state.hasDiscovery(`sbx-condense-${s[1]}`); let list;
     if (query) {
       const q = query.toLowerCase(), hit = (n) => n.toLowerCase().includes(q);
       list = M.defs.filter((d) => d && !d.element && d.g && hit(d.name)).map((d) => hand(d.id));
-      list.push(...SPECIALS.filter((s) => hit(s[0]) && M.elId(s[1])).map((s) => hand(M.elId(s[1]), s[2])), ...ctx.ELEMENTS.filter((e) => ctx.state.isUnlocked(e.symbol) && (hit(e.name) || e.symbol.toLowerCase() === q)).map((e) => hand(M.elId(e.symbol))));
+      list.push(...SPECIALS.filter((s) => hit(s[0]) && made(s)).map((s) => hand(M.elId(s[1]), s[2])), ...ctx.ELEMENTS.filter((e) => ctx.state.isUnlocked(e.symbol) && (hit(e.name) || e.symbol.toLowerCase() === q)).map((e) => hand(M.elId(e.symbol))));
       const locked = ctx.ELEMENTS.filter((e) => !ctx.state.isUnlocked(e.symbol) && (hit(e.name) || e.symbol.toLowerCase() === q)).slice(0, 4);
-      tiles.innerHTML = list.slice(0, 40).map(tile).join('') + locked.map(lockedTile).join('') || '<span class="muted">Nothing with that name.</span>';
+      tiles.innerHTML = list.slice(0, 40).map(tile).join('') + locked.map((e) => `<button class="btn pw-tile" data-locked="${e.symbol}" style="color:var(--c-muted)">${esc(e.name)} (locked)</button>`).join('') || '<span class="muted">Nothing with that name.</span>';
       return;
     }
     if (group === 'recent') list = store.recent.map(([k, t]) => hand(byRef(M, k)?.id, t)).filter((h) => h.id);
-    else { const open = (d) => !d.element || ctx.state.isUnlocked(d.sym), all = M.inGroup(group); closed = all.filter((d) => !open(d)).map((d) => d.element); list = [...all.filter(open).map((d) => hand(d.id)), ...SPECIALS.filter((s) => s[3] === group && M.elId(s[1]) && ctx.state.isUnlocked(s[1])).map((s) => hand(M.elId(s[1]), s[2]))]; }
-    tiles.innerHTML = list.map(tile).join('') + closed.map(lockedTile).join('');
+    else list = [...M.inGroup(group).filter((d) => !d.element || ctx.state.isUnlocked(d.sym)).map((d) => hand(d.id)), ...SPECIALS.filter((s) => s[3] === group && made(s)).map((s) => hand(M.elId(s[1]), s[2]))];
+    tiles.innerHTML = list.map(tile).join('');
   }
   /** All groups get the height of the fullest one, so that the world does not move when the group changes. */
   function level() {

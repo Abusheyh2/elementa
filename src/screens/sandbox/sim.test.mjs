@@ -25,7 +25,7 @@ const leak = (s) => Math.abs(s.heat() - Object.values(s.ledger).reduce((a, b) =>
 test('table: ids, groups, links', () => {
   assert.ok(M.defs.filter((d) => d && !d.element).length < EL_BASE);
   for (const [g] of GROUPS) assert.ok(M.inGroup(g).length > 0, g);
-  for (const k of ['O', 'H', 'N', 'Cl']) assert.ok(M.inGroup('gas').some((d) => d.sym === k), `${k} is among the gases`); assert.equal(M.defs.filter((d) => d?.element && d.g).length, 19);
+  for (const k of ['O', 'H', 'N', 'Cl']) assert.ok(M.inGroup('gas').some((d) => d.sym === k), `${k} is among the gases`); assert.equal(M.defs.filter((d) => d?.element && d.g).length, 15);
   for (const d of M.defs) if (d && M.burn[d.id]) for (const [m] of M.burn[d.id].out) assert.ok(m, `${d.name} burns to something known`);
 });
 test('sand falls into a pile, nothing is lost', () => {

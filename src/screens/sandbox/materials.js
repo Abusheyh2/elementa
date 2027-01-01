@@ -105,10 +105,10 @@ const COMPOUNDS = [
   { key: 'bubble', name: 'Soap bubble', kind: K.GAS, color: '#bfe8ff', molar: 28, k: 0.026, hc: 0.5, rc: RC.BUBBLE },
 ];
 
-// Handy extra tiles: an element placed at a special temperature. [name, element, kelvin, group, color]
+// Handy extra tiles: an element placed at a special temperature. They show up once the player has made that liquid. [name, element, kelvin, group, color]
 export const SPECIALS = [['Liquid nitrogen', 'N', 70, 'liquid', '#d8e4ff'], ['Liquid oxygen', 'O', 80, 'liquid', '#8fc7ff']];
-// Common elements with a lot to try, shown among the other materials too.
-const ELEMENT_GROUP = Object.fromEntries(Object.entries({ gas: 'H He N O Ne Ar Cl', liquid: 'Hg Br', powder: 'C S P', solid: 'Fe Cu Al Zn Mg Ca Na' }).flatMap(([g, list]) => list.split(' ').map((s) => [s, g])));
+// Common elements with a lot to try, shown among the other materials too once they are unlocked. Keep it short: the rest is in the periodic table.
+const ELEMENT_GROUP = Object.fromEntries(Object.entries({ gas: 'H He N O Ne Cl', liquid: 'Hg', powder: 'C S P', solid: 'Fe Cu Mg Ca Na' }).flatMap(([g, list]) => list.split(' ').map((s) => [s, g])));
 const PALE_BLUE = '#8fc7ff';      // liquid and solid oxygen; nitrogen is colorless
 
 const METAL_CATS = new Set(['alkali-metal', 'alkaline-earth', 'transition-metal', 'post-transition', 'lanthanide', 'actinide']);
