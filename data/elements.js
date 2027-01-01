@@ -9,11 +9,3 @@ const Z = new Map(ELEMENTS.map((e) => [e.z, e]));
 export const bySymbol = (s) => SYM.get(s);
 export const byZ = (z) => Z.get(z);
 
-// Phase of an element at temperature K, from its real melting/boiling points.
-export function phaseAt(el, K) {
-  if (!el) return 'solid';
-  if (el.boilK != null && K >= el.boilK) return 'gas';
-  if (el.meltK != null && K >= el.meltK) return 'liquid';
-  if (el.meltK == null && el.boilK == null) return el.phase || 'solid';
-  return 'solid';
-}

@@ -9,6 +9,7 @@ import { CSS } from './style.js';
 import { getQuality, onQuality } from '../../../ui/quality.js';
 import { MATERIAL_INFO, TEST_INFO, FAILURE_INFO, TIPS, MISSIONS_TEXT, DISCOVERIES } from './content.js';
 import { nextFrame, cancelFrame } from '../../../ui/frames.js';
+import { esc } from '../../../ui/overlay.js';
 
 const KEY = 'elementa.structures.v1';
 const TESTS = {
@@ -27,7 +28,6 @@ const TOOL_HELP = {
   delete: 'Click a bar or joint to remove it.',
 };
 const JOINT_NAME = { pin: 'Pin support: holds, but can turn', fixed: 'Fixed support: cannot turn', roller: 'Roller: can slide sideways' };
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const force = (n) => `${(Math.abs(n) / 1000).toFixed(Math.abs(n) < 1e4 ? 1 : 0)} kN`;
 
@@ -56,6 +56,8 @@ function mount(root, ctx, params = {}) {
     if (mission) store.missions[mission.id] = design; else store.free = design;
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (_) { /* storage unavailable */ }
   };
+  const fromTab = (e) => { if (e.key === KEY && e.newValue) { const { missions, done, guesses } = JSON.parse(e.newValue); Object.assign(store, { missions, done, guesses }); } };      // another tab saved
+  window.addEventListener('storage', fromTab);
   const say = (text, cls = '') => { msg.innerHTML = text ? `<span class="${cls}">${esc(text)}</span>` : ''; };
   const discover = (key) => { const d = DISCOVERIES[key]; if (ctx.state.discover(d.id)) { ctx.showDiscovery(d); ctx.sfx.unlock(); } };
 
@@ -339,7 +341,7 @@ function mount(root, ctx, params = {}) {
   else if (store.free?.bars?.length) open(store.free, null, { fresh: false });
   else { const next = M.MISSIONS.find((m) => !store.done.includes(m.id)); if (next) startMission(next.id); else open(M.emptyDesign()); }
   raf = nextFrame(frame);
-  stop = () => { cancelFrame(raf); ro.disconnect(); offQuality(); window.removeEventListener('keydown', onKey); style.remove(); };
+  stop = () => { cancelFrame(raf); ro.disconnect(); offQuality(); window.removeEventListener('keydown', onKey); window.removeEventListener('storage', fromTab); style.remove(); };
 }
 
 export default { id: 'structures', mount, unmount() { stop?.(); stop = null; } };

@@ -8,13 +8,13 @@ import { createViewer } from './viewer.js';
 import { openMicroscope } from './micro.js';
 import sampleRaw from './sample-organism.js';
 import { loadOrganisms } from '../data/index.js';
+import { esc } from '../../../ui/overlay.js';
 
 const LAYER_COLORS = {
   skin: '#e0b48a', muscular: '#d0605a', skeleton: '#efe6c8', organs: '#b58cff', circulatory: '#ff5c5c', respiratory: '#7fd0ff',
   digestive: '#f2c88a', nervous: '#ffe066', urinary: '#ffd166', reproductive: '#ff8ac6', other: '#8d97c4',
 };
 const layerName = (id) => LAYERS.find((l) => l.id === id)?.name || id;
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const groupOrder = (g) => { const i = GROUPS.findIndex((x) => x.id === g); return i < 0 ? 99 : i; };
 
 export function createExplorer(root, ctx, params = {}) {

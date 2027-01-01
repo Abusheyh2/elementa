@@ -237,4 +237,3 @@ export function emitRays(obj) {
   return rays;
 }
 
-export const EMITTERS = new Set(['laser', 'flashlight', 'lamp', 'led', 'sun', 'port-out']);

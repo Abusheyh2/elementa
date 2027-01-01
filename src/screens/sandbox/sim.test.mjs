@@ -177,6 +177,10 @@ test('flames do not change the share of oxygen in the air around them', () => {
   const s = world(3); let most = 0; for (let i = 0; i < 90; i++) { s.brush('incinerate', 200, 120, 20, { strong: true }); s.step(); for (let c = 0; c < s.air.N; c++) most = Math.max(most, s.air.o[c] / s.air.m[c]); } assert.ok(most < 0.2105, `oxygen ${most}`);
   run(s, 400); assert.equal(s.counts[id('fire')], 0); assert.ok(Math.abs(s.air.totals().oxygen - 0.2095) < 2e-4, `after the flames ${s.air.totals().oxygen}`); assert.ok(Math.abs(s.air.totals().amount - 1) < 1e-3, `air ${s.air.totals().amount}`); assert.ok(leak(s) < 1e-4);
 });
+test('filling with smoke and opening a save make no new air', () => {
+  const s = world(3); box(s, 100, 40, 241, 181, id('wall')); box(s, 101, 41, 240, 180, 0); assert.equal(s.fill(150, 100, id('smoke')), 19600); const t = world(3); assert.ok(t.load(s.save()));
+  for (const w of [s, t]) { run(w, 300); const a = w.air.totals(); assert.equal(w.counts[id('smoke')], 0); assert.ok(Math.abs(a.amount - 1) < 2e-3 && Math.abs(a.oxygen - 0.2095) < 1e-3, `air ${a.amount}, oxygen ${a.oxygen}`); assert.ok(leak(w) < 1e-4); }
+});
 test('boost makes tools stronger', () => {
   const heat = (strong) => { const s = world(); box(s, 200, 220, 204, 223, el('Fe')); s.brush('heat', 202, 221, 3, { strong }); return mean(where(s, el('Fe')).map(([x, y]) => s.A.temp[s.at(x, y)])) - 298; }; assert.ok(heat(true) > heat(false) * 4);
   const pour = (strong) => { const s = world(); s.brush('place', 200, 100, 9.5, { mat: id('sand'), strong }); return s.live; }; assert.equal(pour(true), 400); assert.ok(pour(false) < 200);

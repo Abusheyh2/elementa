@@ -10,8 +10,9 @@ import { CHALLENGES } from './challenges.js';
 
 let M, sim, draw, owed = 0, cost = 3, frames = 0, challenge = null, run = {}, over = null;
 const undo = [], redo = [], pending = [];
-const keep = () => { undo.push(sim.snapshot()); if (undo.length > 12) undo.shift(); redo.length = 0; };
-const swap = (from, to) => { if (!from.length) return; to.push(sim.snapshot()); sim.restore(from.pop()); };
+const copy = () => ({ world: sim.snapshot(), challenge });
+const keep = () => { undo.push(copy()); if (undo.length > 12) undo.shift(); redo.length = 0; };
+const swap = (from, to) => { if (!from.length) return; to.push(copy()); const s = from.pop(); sim.restore(s.world); if (challenge && s.challenge !== challenge) { challenge = null; self.postMessage({ type: 'left' }); } };      // undone to before the challenge
 function open(name) { challenge = CHALLENGES.find((c) => c.id === name) || null; run = {}; over = null; if (challenge) challenge.setup(sim, M); else buildScene(sim, M, name); pending.length = 0; }
 
 /** Brush along a line, so fast strokes have no gaps. */
@@ -35,13 +36,14 @@ const DO = {
   async init(d) {
     await loadEngine(); M = buildMaterials(d.elements); sim = createSim(M, { seed: (Math.random() * 2 ** 31) | 1 }); canvas = d.canvas;
     try { draw = canvas && createGpu(canvas, M, sim, { anyway: d.anyGpu }); } catch (e) { console.warn('[sandbox] no GPU drawing:', e.message); }
-    onGpu = !!draw; draw ||= drawSlowly(canvas); open(d.scene); self.postMessage({ type: 'ready', gpu: onGpu });
+    onGpu = !!draw; draw ||= drawSlowly(canvas); open(d.scene); if (d.world) sim.load(d.world); self.postMessage({ type: 'ready', gpu: onGpu });
   },
   size(d) { if (onGpu && (canvas.width !== d.w || canvas.height !== d.h)) { canvas.width = d.w; canvas.height = d.h; } },
   begin: keep, stroke, undo: () => swap(undo, redo), redo: () => swap(redo, undo),
   clear() { keep(); challenge = null; sim.clear(); }, fresh() { keep(); sim.freshAir(); }, scene(d) { keep(); open(d.name); },
   fill(d) { const n = sim.fill(d.x, d.y, d.mat, d.temp); self.postMessage({ type: 'filled', n }); },
   save(d) { self.postMessage({ type: 'saved', slot: d.slot, json: sim.save(), dots: sim.live }); },
+  keep() { self.postMessage({ type: 'kept', json: sim.save() }); },
   load(d) { keep(); challenge = null; let ok = false; try { ok = sim.load(d.json); } catch (_) { /* damaged save */ } self.postMessage({ type: 'loaded', ok }); },
   frame(d) {
     let steps = d.step ? 1 : 0;
@@ -58,11 +60,12 @@ const DO = {
     self.postMessage({ type: 'frame', events, probe, stats: { dots: sim.live, ms: cost }, all, can: [undo.length, redo.length] });
   },
 };
+const obey = (d) => { try { DO[d.type]?.(d); } catch (e) { self.postMessage({ type: 'failed', why: e.stack }); } };      // or the page would wait for an answer forever
 // Loading the engine takes a moment: what the page asks meanwhile waits in line.
 let line = [];
 self.onmessage = async ({ data: d }) => {
-  if (!line) { DO[d.type]?.(d); return; }
+  if (!line) { obey(d); return; }
   if (d.type !== 'init') { line.push(d); return; }
   try { await DO.init(d); } catch (e) { self.postMessage({ type: 'failed', why: e.message }); return; }
-  const late = line; line = null; for (const m of late) DO[m.type]?.(m);
+  const late = line; line = null; late.forEach(obey);
 };

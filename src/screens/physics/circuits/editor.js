@@ -9,6 +9,7 @@ import { CSS } from './editor.css.js';
 import { FONT_BODY } from '../../../ui/fonts.js';
 import { DISCOVERIES } from './discoveries.js';
 import { nextFrame, cancelFrame } from '../../../ui/frames.js';
+import { esc } from '../../../ui/overlay.js';
 
 const PREFIX = {
   battery: 'B', dcsource: 'PSU', acsource: 'AC', isource: 'I', solar: 'SC', resistor: 'R', potentiometer: 'RV', varres: 'VR',
@@ -29,7 +30,6 @@ const SPEEDS = [[1, '1×'], [0.25, '¼×'], [0.05, '1/20×']];
 const LIGHT_IN = new Set(['photodiode', 'ldr', 'solar']);
 
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange } = {}) {

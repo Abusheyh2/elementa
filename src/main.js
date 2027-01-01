@@ -91,7 +91,7 @@ async function doGo(route, params, mode) {
     mod = (await r.screen.load()).default;
   } catch (e) {
     console.error(`Screen "${r.route}" failed to load`, e);
-    root.innerHTML = `<div class="placeholder">This screen is still being built.</div>`;
+    root.innerHTML = `<div class="placeholder">Could not load this screen. Check your connection and try again.</div>`;
   }
   current = { route: r.route, mod, root };
   if (mod) {
@@ -167,7 +167,9 @@ updateJournal();
 initSpeedMenu(document.getElementById('quality'), () => sfx.click());
 
 const muteBtn = document.getElementById('mute');
-muteBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); muteBtn.textContent = sfx.muted ? 'Sound off' : 'Sound on'; });
+const showMute = () => { muteBtn.textContent = sfx.muted ? 'Sound off' : 'Sound on'; };
+muteBtn.addEventListener('click', () => { sfx.setMuted(!sfx.muted); showMute(); });
+showMute();
 
 state.on('unlock', updateCounter);
 updateCounter();

@@ -1,7 +1,7 @@
 // Step runner + pixel HUD (step card, action bar, progress, gauge) over the diorama.
 import { clamp, purityFrom } from './util.js';
+import { esc } from '../../ui/overlay.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SEGMENTS = 20;
 const AUTO_SPEED = 4;
 

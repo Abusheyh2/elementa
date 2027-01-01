@@ -1,5 +1,6 @@
 // Quest UI: a strip under the top bar with the current task, and a dialog for predictions and results.
 import { questById, begin, predict, observe, advance, validProgress } from './quests.js';
+import { esc } from '../ui/overlay.js';
 
 const CSS = `
 #quest { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 16px; background:#241d0e; border-bottom:calc(var(--px) * 2) solid var(--c-gold); position:relative; z-index:4; }
@@ -19,7 +20,6 @@ const CSS = `
 .qd .cmp span { color:var(--c-muted); }
 .qd .row { display:flex; flex-wrap:wrap; gap:10px; }
 `;
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function createQuests({ state, sfx, go }, strip) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);

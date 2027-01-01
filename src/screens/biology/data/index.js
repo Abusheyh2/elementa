@@ -6,9 +6,6 @@
 //     node src/screens/biology/engine/build-manifest.mjs
 //
 // (idempotent; safe to run any time). Helper modules are skipped: `lib/` folders and `_*.js` files.
-// As a safety net, when the dev server serves directory listings
-// (python http.server does), loadOrganisms() also scans those folders at runtime and picks up files
-// that are missing from a stale manifest.
 //
 // Every file default-exports one organism or an array of organisms (see CONTRACT.md "Biology organism
 // spec"). Files that fail to import are skipped with a console warning; organisms are validated and
@@ -23,41 +20,15 @@ function hideMissingMicro(org) {
 }
 import { validateOrganism } from '../engine/spec.js';
 
-const FOLDERS = ['', 'vertebrates/', 'life/'];
 let cache = null;
 
-async function listFolder(folder) {
-  try {
-    const res = await fetch(new URL(`./${folder}`, import.meta.url), { cache: 'no-store' });
-    if (!res.ok || !(res.headers.get('content-type') || '').includes('html')) return [];
-    const html = await res.text();
-    const out = [];
-    for (const m of html.matchAll(/href="([^"?#/]+\.js)"/g)) {
-      const name = decodeURIComponent(m[1]);
-      if (name.startsWith('_') || /\.test\./.test(name)) continue;
-      if (!folder && (name === 'index.js' || name === 'manifest.js')) continue;
-      out.push(folder + name);
-    }
-    return out;
-  } catch (_) {
-    return [];
-  }
-}
-
 /**
- * Loads, validates and returns all organisms. Cached after the first call (pass { reload:true } to refresh).
+ * Loads, validates and returns all organisms. Cached after the first call.
  * -> { organisms: [...normalized], warnings: [], errors: [], files: [] }
  */
-export async function loadOrganisms({ reload = false } = {}) {
-  if (cache && !reload) return cache;
-  const listed = Array.isArray(manifest) ? manifest.filter((f) => typeof f === 'string') : [];
-  let extra = [];
-  if (typeof fetch === 'function' && typeof location !== 'undefined') {
-    const found = (await Promise.all(FOLDERS.map(listFolder))).flat();
-    extra = found.filter((f) => !listed.includes(f));
-    if (extra.length) console.info(`[bio] files not in manifest (rerun build-manifest.mjs): ${extra.join(', ')}`);
-  }
-  const files = [...listed, ...extra];
+export async function loadOrganisms() {
+  if (cache) return cache;
+  const files = manifest;
   const results = await Promise.allSettled(files.map((f) => import(`./${f}`)));
   const organisms = []; const warnings = []; const errors = [];
   const ids = new Set();

@@ -1,6 +1,7 @@
 // Elements screen: periodic table + detail panel with a rotating Bohr atom (owned by elements).
 import { createPeriodicTable, elementList, categoryColor, categoryLabel, electronConfig, ORBITAL_COLORS,
   orbitalDiagram, defaultSubshell } from '../ui/periodicTable.js';
+import { esc } from '../ui/overlay.js';
 
 const METHOD_LABEL = {
   mining: 'Mining (found native or as a simple mineral)',
@@ -100,7 +101,6 @@ function injectStyle() {
   document.head.appendChild(s);
 }
 
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeColor = (c) => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c) ? c : null);
 const cap = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '');
 const swatch = (c) => (safeColor(c) ? `<span class="es-sw" style="background:${safeColor(c)}"></span>` : '');

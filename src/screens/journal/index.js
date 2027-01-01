@@ -1,6 +1,7 @@
 // Journal: every discovery from every science in one place, with a hint for what is left.
 // Route: journal. params: { tab: 'chem' | 'physics' | 'bio' }
 import { buildCatalog, FAMILIES, familyFinds, microSources } from './catalog.js';
+import { esc } from '../../ui/overlay.js';
 
 const CSS = `
 .jr { position:absolute; inset:0; overflow:auto; padding:24px 16px 40px; }
@@ -32,7 +33,6 @@ const CSS = `
 .jr-org.todo { color:var(--c-muted); border-style:dashed; background:transparent; }
 `;
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 let stop = null;

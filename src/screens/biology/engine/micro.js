@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createAdaptive } from '../../../ui/quality.js';
 import { nextFrame, cancelFrame } from '../../../ui/frames.js';
+import { esc } from '../../../ui/overlay.js';
 
 export const EXAMPLE_MICRO_ID = 'micro-example';
 
@@ -16,7 +17,6 @@ export async function loadMicro(id) {
   return def;
 }
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /**
  * openMicroscope(host, microId, { onClose, onLoaded(def), title })

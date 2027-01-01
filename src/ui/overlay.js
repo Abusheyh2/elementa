@@ -1,7 +1,7 @@
 const root = () => document.getElementById('overlay');
 const queue = [];
 
-function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 12x12 pixel icons for achievements, one per science ("#" = accent color, "o" = light, "." = empty)
 const ICONS = {

@@ -29,6 +29,9 @@ function emit(evt, payload) {
   (listeners.get(evt) || []).forEach((fn) => { try { fn(payload); } catch (e) { console.error(e); } });
 }
 
+// another tab saved: take over its progress, or the next save here would erase it
+window.addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); emit('unlock', { symbol: null, source: 'tab' }); emit('quest', {}); } });
+
 export const state = {
   isUnlocked: (sym) => data.unlocked.has(sym),
   unlocked: () => [...data.unlocked],

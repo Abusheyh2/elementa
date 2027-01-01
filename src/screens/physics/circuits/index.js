@@ -1,7 +1,7 @@
 // Public API of the circuit engine + editor (see CONTRACT.md "Physics lab contract").
 import { COMPONENTS as DEFS, COMP_BY_TYPE, CATEGORIES, formatSI, parseSI, wavelengthCSS } from './components.js';
 import { PRESETS } from './presets.js';
-import { getSim, advance, lightPorts, resetSim } from './solver.js';
+import { getSim, advance, lightPorts } from './solver.js';
 import { openCircuitEditor } from './editor.js';
 import { drawCircuitThumbnail } from './draw.js';
 import { EXAMPLES, compileProgram } from './chip.js';
@@ -70,6 +70,3 @@ export function listPorts(circuit) {
   return out;
 }
 
-// Extra helpers (not in the contract, safe to use): reset blown fuses / charges, read sim time.
-export function resetCircuit(circuit) { resetSim(circuit); }
-export function circuitTime(circuit) { return getSim(circuit).t; }

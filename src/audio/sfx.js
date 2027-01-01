@@ -4,7 +4,9 @@
 // rapid calls (painting, many reactions) don't machine-gun.
 let ac = null;
 let master = null;
+const KEY = 'elementa.muted';
 let muted = false;
+try { muted = localStorage.getItem(KEY) === '1'; } catch (_) { /* storage unavailable */ }
 const last = new Map();
 
 function audio() {
@@ -12,7 +14,7 @@ function audio() {
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { return null; }
     const lp = ac.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.3;
-    master = ac.createGain(); master.gain.value = 0.55;
+    master = ac.createGain(); master.gain.value = muted ? 0 : 0.55;
     master.connect(lp).connect(ac.destination);
   }
   if (ac.state === 'suspended') ac.resume();
@@ -59,7 +61,10 @@ const jitter = (f, amt = 0.04) => f * (1 + (Math.random() * 2 - 1) * amt);
 
 export const sfx = {
   get muted() { return muted; },
-  setMuted(m) { muted = m; },
+  setMuted(m) {
+    muted = m; if (master) master.gain.value = m ? 0 : 0.55;
+    try { localStorage.setItem(KEY, m ? '1' : '0'); } catch (_) { /* storage unavailable */ }
+  },
 
   blip(freq = 660) { if (gate('blip', 50)) tone(freq, { dur: 0.07, type: 'square', vol: 0.025 }); },
   click() { if (gate('click', 40)) tone(1100, { dur: 0.035, type: 'sine', vol: 0.04 }); },

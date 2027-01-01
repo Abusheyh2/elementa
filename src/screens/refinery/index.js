@@ -9,6 +9,7 @@ import { buildFurnace } from './scenes/furnace.js';
 import { buildElectrolysis } from './scenes/electrolysis.js';
 import { buildAirSep } from './scenes/airsep.js';
 import { buildMining } from './scenes/mining.js';
+import { esc } from '../../ui/overlay.js';
 
 const BUILDERS = { furnace: buildFurnace, electrolysis: buildElectrolysis, airsep: buildAirSep, mining: buildMining };
 const BEST_KEY = 'elementa.refinery.best.v1';
@@ -24,7 +25,6 @@ function inkFor(hex) {
   const [r, g, b] = [0, 2, 4].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.179 ? ';color:#000;text-shadow:none' : '';
 }
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const closedGroups = new Set(['accelerator']);
 // Mining a gas (helium from natural gas) has no pick-and-pan scene: show its info card.
 const isPlayable = (e) => REFINABLE.has(e.method) && !(e.method === 'mining' && e.phase === 'gas');
@@ -221,6 +221,7 @@ export default {
     function complete(el, result) {
       const newly = ctx.state.unlock(el.symbol, 'refinery');
       ctx.state.signal('refined', { symbol: el.symbol, auto: result.auto });
+      Object.assign(best, loadBest());      // another tab may have saved
       const prev = best[el.symbol] || 0;
       if (!result.auto && result.purity > prev) { best[el.symbol] = result.purity; saveBest(best); }
       if (newly) {

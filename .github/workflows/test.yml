@@ -1,0 +1,10 @@
+name: tests
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git ls-files '*.test.mjs' | xargs -n 1 -P 4 node

@@ -420,6 +420,8 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   // ---------------------------------------------------------------- tools
   /** Every dot of a square brush, n = 2r + 1 dots wide. r may end in .5: an even square reaches one dot further right and down. */
   const square = (x, y, r, fn) => { const lo = -Math.floor(r), hi = Math.ceil(r); for (let b = lo; b <= hi; b++) for (let a = lo; a <= hi; a++) if (inside(x + a, y + b)) fn(x + a, y + b); };
+  /** A dot that the player puts there; flames and smoke are made of the air that is already there. */
+  const create = (x, y, m, t) => (airy[m] ? spawnAir(x, y, m, t, 'tools') : spawn(x, y, m, t));
   /** tool: place | erase | heat | cool | incinerate | wind | drag | mix | spark. o: { mat, temp, dir, dx, dy, strong } */
   function brush(tool, x, y, r, o = {}) {
     x |= 0; y |= 0; const strong = !!o.strong;      // Shift: pour solid, heat and blow harder, ...
@@ -429,7 +431,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
         const j = at(a, b);
         if (j >= 0 && k === SOLID && (kind(j) === GAS || kind(j) === LIQUID || kind(j) === FIRE)) kill(j);
         if (loose && rnd() > (k === FIRE ? (strong ? 0.5 : 0.12) : strong ? 1 : k === GAS ? 0.2 : 0.3)) return;
-        const i = airy[m] ? spawnAir(a, b, m, t, 'tools') : spawn(a, b, m, t); if (i >= 0) { if (o.dir) aux[i] = o.dir; if (m === FIRE_M) life[i] = 30 + rnd() * 30; else if (m === SPARK) { const q = rnd() * 6.283; aux[i] = 1; life[i] = 18 + rnd() * 30; vx[i] = Math.cos(q) * 1.6; vy[i] = Math.sin(q) * 1.6 - 0.6; } }
+        const i = create(a, b, m, t); if (i >= 0) { if (o.dir) aux[i] = o.dir; if (m === FIRE_M) life[i] = 30 + rnd() * 30; else if (m === SPARK) { const q = rnd() * 6.283; aux[i] = 1; life[i] = 18 + rnd() * 30; vx[i] = Math.cos(q) * 1.6; vy[i] = Math.sin(q) * 1.6 - 0.6; } }
       });
       if (inert[m]) emit('noble', defs[m].sym);
     } else if (tool === 'erase') square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) kill(j); });
@@ -469,7 +471,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     if (!inside(x, y) || map[y * W + x]) return 0;
     const seen = new Uint8Array(CAP), list = [y * W + x]; seen[list[0]] = 1;
     for (let q = 0; q < list.length; q++) { const c = list[q], a = c % W, b = (c / W) | 0; for (let d = 0; d < 8; d += 2) { const nx = a + NX[d], ny = b + NY[d]; if (!inside(nx, ny)) continue; const e = ny * W + nx; if (!seen[e] && !map[e]) { seen[e] = 1; list.push(e); } } if (list.length > max) return 0; }
-    for (const c of list) spawn(c % W, (c / W) | 0, m, t);
+    for (const c of list) create(c % W, (c / W) | 0, m, t);
     return list.length;
   }
   function clear() { engine.forget(); counts.fill(0); free.length = 0; I[TOP] = live = 0; charged = []; front = []; broken.length = 0; air.fresh(); for (const k in ledger) ledger[k] = 0; events.clear(); }
@@ -486,7 +488,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   function load(json) {
     const s = JSON.parse(json); if (s.v !== 1 || s.w !== W || s.h !== H) return false;
     clear(); let c = 0;
-    for (const [k, a, t, n] of s.d) { const m = k ? M.byKey[k] || 0 : 0; if (m) for (let q = 0; q < n; q++) { const i = spawn((c + q) % W, ((c + q) / W) | 0, m, t); if (i >= 0) aux[i] = a; } c += n; }
+    for (const [k, a, t, n] of s.d) { const m = k ? M.byKey[k] || 0 : 0; if (m) for (let q = 0; q < n; q++) { const i = create((c + q) % W, ((c + q) / W) | 0, m, t); if (i >= 0) aux[i] = a; } c += n; }
     if (s.air) { air.even(...s.air); book('tools', air.totals().heat); }
     return true;
   }

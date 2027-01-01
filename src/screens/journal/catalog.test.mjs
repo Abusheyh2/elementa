@@ -1,6 +1,6 @@
 // The journal must know every discovery the labs can award. Run: node src/screens/journal/catalog.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ELEMENTS, bySymbol } from '../../../data/elements.js';
 import { buildCatalog, FAMILIES, familyFinds, microSources } from './catalog.js';
 import { describeEvent } from '../sandbox/discoveries.js';
@@ -46,6 +46,8 @@ for (const c of cat.structures) assert.ok(!c.params.mission || MISSIONS.some((m)
 for (const c of cat.optics) assert.ok(EXPERIMENTS.some((e) => e.id === c.params.experiment), `experiment ${c.params.experiment}`);
 
 // every microscope scene can be reached from some organism
+const dir = new URL('../biology/data/', import.meta.url), onDisk = ['', 'vertebrates/', 'life/'].flatMap((d) => readdirSync(new URL(d, dir)).filter((n) => /^(?!_|index|manifest).*\.js$/.test(n)).map((n) => d + n));
+assert.deepEqual([...manifest].sort(), onDisk.sort(), 'run node src/screens/biology/engine/build-manifest.mjs');
 const organisms = (await Promise.all(manifest.map((f) => import(`../biology/data/${f}`)))).flatMap((m) => m.default);
 const src = microSources(organisms);
 assert.deepEqual(MICRO.filter((id) => !src.has(id)), [], 'microscope scenes nobody links to');

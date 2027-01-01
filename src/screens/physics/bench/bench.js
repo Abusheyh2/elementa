@@ -10,12 +10,13 @@ import * as D from './draw.js';
 import { LAB_CSS } from './style.js';
 import { DISCOVERIES } from './discoveries.js';
 import { nextFrame, cancelFrame } from '../../../ui/frames.js';
+import { esc } from '../../../ui/overlay.js';
 
 const DEG = Math.PI / 180;
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const normAng = (a) => { a %= Math.PI * 2; return a < 0 ? a + Math.PI * 2 : a; };
 
+let kept = null;      // the bench the player left, until they come back
 
 export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
   // ------------------------------------------------------------ setup
@@ -990,7 +991,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
     const i = typeof params.experiment === 'number' ? params.experiment : ALL_BENCHES.findIndex((x) => x.id === params.experiment);
     if (i >= 0 && i < ALL_BENCHES.length) startExp = i;
   }
-  loadExperiment(startExp, true);
+  loadExperiment(startExp, true).then(() => { if (kept && params.experiment == null && !destroyed) { restore(kept); touched = true; } });
   hint.textContent = 'Drag empty space to pan · wheel zoom · R rotate · Del delete · Ctrl+Z undo';
   raf = nextFrame(frame);
 
@@ -998,6 +999,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
     destroy() {
       if (destroyed) return;
       closeEditor(true);
+      if (touched) kept = snapshot();
       destroyed = true;
       cancelFrame(raf);
       ro.disconnect();

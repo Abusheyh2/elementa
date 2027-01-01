@@ -71,14 +71,6 @@ export function euler(m) {
   if (Math.abs(m[0][2]) < 0.9999) return rv([Math.atan2(-m[1][2], m[2][2]), y, Math.atan2(-m[0][1], m[0][0])]);
   return rv([Math.atan2(m[2][1], m[1][1]), y, 0]);
 }
-/** Rotation matrix whose local +y axis points along d. */
-export function alignY(d) {
-  const Y = norm(d);
-  const ref = Math.abs(Y[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1];
-  const X = norm(cross(Y, ref));
-  const Z = cross(X, Y);
-  return [[X[0], Y[0], Z[0]], [X[1], Y[1], Z[1]], [X[2], Y[2], Z[2]]];
-}
 /** Rotation matrix whose local +z axis points along d (e.g. a torus ring facing d). */
 export function alignZ(d) {
   const Z = norm(d);

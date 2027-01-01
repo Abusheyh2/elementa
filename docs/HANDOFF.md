@@ -61,7 +61,8 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 ```
 
 - Look at the screen in a real browser too, on desktop (1366x768) and phone (390x844). Most bugs so far were only visible there.
-- The dev server logs a few 404s for biology folders (it looks for directory listings). They are harmless.
+- After changing colors in `paint.js` or `gpu.js`, run `node tools/paint-check.mjs` (needs Playwright): both must draw the same picture.
+- GitHub runs all tests on every push. It reports a failure but does not stop the site from being published.
 - GitHub Pages skips files that start with `_` unless `.nojekyll` exists. Keep that file.
 - After publishing, compare the live files with the repository before saying it works; deployment can lag.
 
@@ -97,3 +98,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Realistic heat in the sandbox: real heat storage and conductivity in the table, convection currents in liquids (stream function in `engine.cpp`); long names fit in the two material buttons |
 | Jan 1, 2027 | Sandbox: brush up to 80 dots, Boost (hold Shift, or the button) makes every tool stronger, new Incinerate tool |
 | Jan 1, 2027 | Flames give back exactly the air and oxygen they are made of; before, the air inside a big fire showed up to 27% oxygen |
+| Jan 1, 2027 | Audit fixes: the Sandbox world and the bench survive leaving the screen (not a reload), tabs share progress, errors in the sandbox worker are shown, Undo leaves a challenge, sound setting is remembered, unused code removed |

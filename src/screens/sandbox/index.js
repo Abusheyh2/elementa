@@ -9,6 +9,7 @@ import { createPeriodicTable } from '../../ui/periodicTable.js';
 import { getQuality, onQuality } from '../../ui/quality.js';
 import { CSS } from './style.js';
 import { nextFrame, cancelFrame } from '../../ui/frames.js';
+import { esc } from '../../ui/overlay.js';
 
 const W = 400, H = 224, KEY = 'elementa.sandbox.v1';
 const TOOLS = [
@@ -18,16 +19,16 @@ const TOOLS = [
 ];
 const MAX_SIZE = 80, SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
 const SFX_GAP = { boom: 300, fizz: 240, blip: 260, place: 110 };
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const C = (k) => `${Math.round(k - 273.15).toLocaleString('en-US')} °C`;
 const STATE = { [KIND.SOLID]: 'Solid', [KIND.CHUNK]: 'Solid', [KIND.POWDER]: 'Powder', [KIND.LIQUID]: 'Liquid', [KIND.GAS]: 'Gas', [KIND.FIRE]: 'Flame' };
 
-let stop = null;
+let stop = null, kept = null;      // kept: the world the player left, until they come back
 
 function mount(root, ctx, params = {}) {
   const M = buildMaterials(ctx.ELEMENTS);
   const offs = [], on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); offs.push(() => el.removeEventListener(ev, fn, o)); };
   const store = { done: [], recent: [], slots: [null, null, null], ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })() };
+  const saveSoon = () => { clearTimeout(saving); saving = setTimeout(persist, 400); }; let saving = 0;      // saved worlds are big: not on every step of the slider
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch (_) { return false; } };
 
   // A "hand" is what a mouse button draws with: a material, sometimes at a special temperature.
@@ -52,7 +53,7 @@ function mount(root, ctx, params = {}) {
   const worker = new Worker(new URL('./sim.worker.js', import.meta.url), { type: 'module' });
   const tell = (type, o = {}) => worker.postMessage({ type, ...o });
   let probe = null, probedAt = 0, stats = null, whole = null, can = [0, 0];
-  const failed = (why) => { console.error('Sandbox worker:', why); note.innerHTML = '<div class="pw-goal lost">The sandbox could not start. Reload the page to try again.</div>'; };
+  const failed = (why) => { console.error('Sandbox worker:', why); note.innerHTML = '<div class="pw-goal lost">The sandbox stopped working. Reload the page to start it again.</div>'; };
   worker.onerror = (e) => failed(e.message || e);
   worker.onmessage = ({ data: d }) => {
     if (dead) return;
@@ -65,10 +66,13 @@ function mount(root, ctx, params = {}) {
     else if (d.type === 'filled') { if (d.n) { ctx.sfx.place(); } else ctx.toast('Fill needs a closed empty space'); }
     else if (d.type === 'saved') { store.slots[d.slot] = { json: d.json, dots: d.dots, when: new Date().toLocaleDateString() }; if (persist()) ctx.toast('World saved'); else { store.slots[d.slot] = null; ctx.toast('No room left in this browser to save'); } renderPop(); }
     else if (d.type === 'loaded') ctx.toast(d.ok ? 'World loaded' : 'This save could not be opened');
+    else if (d.type === 'left') ACT.leave();
     else if (d.type === 'challenge') { result = d; if (d.won) { ctx.sfx.unlock(); if (!store.done.includes(d.id)) { store.done.push(d.id); persist(); } } else ctx.sfx.miss(); renderNote(); }
   };
   const canvas = dots.transferControlToOffscreen?.();      // the worker draws straight into the page
-  worker.postMessage({ type: 'init', elements: ctx.ELEMENTS, scene: 'starter', canvas, anyGpu: new URLSearchParams(location.search).has('anygpu') }, canvas ? [canvas] : []);
+  Promise.resolve(kept).then((world) => worker.postMessage({ type: 'init', elements: ctx.ELEMENTS, scene: 'starter', world, canvas, anyGpu: new URLSearchParams(location.search).has('anygpu') }, canvas ? [canvas] : []));
+
+  on(window, 'storage', (e) => { if (e.key === KEY && e.newValue) { Object.assign(store, JSON.parse(e.newValue)); if (pop) renderPop(); } });      // another tab saved
 
   const heard = {};
   const play = (n) => { const t = performance.now(); if (t - (heard[n] || 0) < (SFX_GAP[n] || 200)) return; heard[n] = t; ctx.sfx[n]?.(); };
@@ -173,7 +177,7 @@ function mount(root, ctx, params = {}) {
   /** One step smaller or bigger; big brushes take big steps. */
   const resize = (d) => { const at = d < 0 ? size - 1 : size, step = at < 20 ? 1 : at < 40 ? 2 : 4; setSize(size + d * step); };
   /** Brush size in dots, 1 to MAX_SIZE. Only the slider and its number change, so the slider can be dragged. */
-  function setSize(n) { size = store.size = Math.max(1, Math.min(MAX_SIZE, n)); persist(); const s = bar.querySelector('.pw-size'); if (s) { s.value = size; s.parentNode.querySelector('output').textContent = size; } drawTop(); }
+  function setSize(n) { size = store.size = Math.max(1, Math.min(MAX_SIZE, n)); saveSoon(); const s = bar.querySelector('.pw-size'); if (s) { s.value = size; s.parentNode.querySelector('output').textContent = size; } drawTop(); }
   function setTool(t) { tool = t; renderBar(); drawTop(); }
 
   const ACT = {
@@ -266,7 +270,9 @@ function mount(root, ctx, params = {}) {
   renderPicker(); renderSide(); renderBar(); renderProbe(); fit();
   if (params.scene) openScene(params.scene);
   raf = nextFrame(frame);
-  stop = () => { dead = true; cancelFrame(raf); worker.terminate(); ro.disconnect(); offs.forEach((f) => f?.()); table?.destroy(); wrap.remove(); style.remove(); };
+  stop = () => { dead = true; cancelFrame(raf); const older = kept;
+    kept = new Promise((done) => { worker.onmessage = ({ data: d }) => { if (d.type === 'kept') done(d.json); }; setTimeout(done, 3000, older); }).finally(() => worker.terminate()); tell('keep');
+    ro.disconnect(); offs.forEach((f) => f?.()); table?.destroy(); wrap.remove(); style.remove(); };
 }
 
 export default { id: 'sandbox', mount(root, ctx, params) { stop?.(); mount(root, ctx, params || {}); }, unmount() { stop?.(); stop = null; } };

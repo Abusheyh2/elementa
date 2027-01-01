@@ -312,5 +312,3 @@ export function drawAngles(g, cam, angles, dpr) {
     drawText(g, t, sx + a.nx * L + 4 * dpr, sy + a.ny * L, dpr, { size: 11, color: a.kind === 'tir' ? '#ff8a5c' : '#ffd166' });
   }
 }
-
-export { C as COLORS };

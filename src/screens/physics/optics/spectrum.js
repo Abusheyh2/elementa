@@ -1,9 +1,6 @@
 // Wavelength <-> color helpers and optical materials (Cauchy dispersion).
 // Pure module: no DOM, testable in node.
 
-export const WL_MIN = 380;
-export const WL_MAX = 750;
-
 // White light is traced as one "white" ray until something wavelength-dependent
 // happens (dispersive refraction, grating, filter); then it splits into this bundle.
 export const WHITE_WLS = [400, 425, 450, 475, 500, 525, 550, 575, 600, 625, 650, 675, 700];

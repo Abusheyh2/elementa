@@ -94,30 +94,3 @@ export function intersect(p, ox, oy, dx, dy, tmin) {
   return null;
 }
 
-// distance from a point to a piece (for hit testing)
-export function distToPiece(p, x, y) {
-  if (p.t === 0) {
-    const ex = p.bx - p.ax, ey = p.by - p.ay;
-    const l2 = ex * ex + ey * ey || 1;
-    const u = Math.max(0, Math.min(1, ((x - p.ax) * ex + (y - p.ay) * ey) / l2));
-    return Math.hypot(x - (p.ax + ex * u), y - (p.ay + ey * u));
-  }
-  const ang = Math.atan2(y - p.cy, x - p.cx);
-  if (angleInArc(p, ang)) return Math.abs(Math.hypot(x - p.cx, y - p.cy) - p.r);
-  const e0 = p.a0, e1 = p.a0 + p.sweep;
-  return Math.min(
-    Math.hypot(x - (p.cx + p.r * Math.cos(e0)), y - (p.cy + p.r * Math.sin(e0))),
-    Math.hypot(x - (p.cx + p.r * Math.cos(e1)), y - (p.cy + p.r * Math.sin(e1))),
-  );
-}
-
-// is the point inside a closed loop (even-odd test on the sampled polygon)
-export function pointInLoop(pieces, x, y) {
-  const pts = loopPoints(pieces, 16);
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, yi] = pts[i], [xj, yj] = pts[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}

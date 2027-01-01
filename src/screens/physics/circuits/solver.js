@@ -779,20 +779,6 @@ function finishSummary(sim, err) {
   sim.summary = s;
 }
 
-// ------------------------------------------------------------------ queries
-export function nodeVoltageAt(sim, x, y) {
-  if (!sim.net) return null;
-  const i = sim.net.pts.get(x + ',' + y);
-  if (i === undefined) return null;
-  const n = sim.net.pointNode[i];
-  return n < 0 ? 0 : sim.x[n];
-}
-
-export function pointVoltage(sim, ptIndex) {
-  const n = sim.net.pointNode[ptIndex];
-  return n < 0 ? 0 : sim.x[n];
-}
-
 // Currents along every wire sub-segment (A, positive = from (x1,y1) to (x2,y2)), conventional direction.
 export function computeWireCurrents(sim) {
   const net = sim.net;
@@ -818,10 +804,6 @@ export function computeWireCurrents(sim) {
     sub[pp] += flow;
   }
   return I;
-}
-
-export function partState(circuit, id) {
-  return getSim(circuit).states.get(id) || null;
 }
 
 export function lightPorts(circuit, sim) {
