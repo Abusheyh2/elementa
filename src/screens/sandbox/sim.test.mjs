@@ -142,8 +142,8 @@ test('after a big blast the pressure settles smoothly, without a checkerboard', 
   const p = s.air.p; let sum = 0, n = 0; for (let y = 1; y < 55; y++) for (let x = 1; x < 99; x++) { const i = y * 100 + x, d = p[i] - (p[i - 1] + p[i + 1] + p[i - 100] + p[i + 100]) / 4; sum += d * d; n++; }
   assert.ok(Math.sqrt(sum / n) < 0.1, `roughness ${Math.sqrt(sum / n)}`); assert.ok(leak(s) < 1e-4);
 });
-test('the brush is a square of exactly the chosen size, from 1 to 20', () => {
-  for (let n = 1; n <= 20; n++) { const s = world(); s.brush('place', 200, 100, (n - 1) / 2, { mat: id('stone') }); const c = where(s, id('stone')), xs = c.map((p) => p[0]), ys = c.map((p) => p[1]); assert.equal(c.length, n * n, `size ${n}`); assert.equal(Math.max(...xs) - Math.min(...xs) + 1, n); assert.equal(Math.min(...xs), 200 - ((n - 1) >> 1)); assert.equal(Math.min(...ys), 100 - ((n - 1) >> 1)); s.brush('erase', 200, 100, (n - 1) / 2); assert.equal(s.live, 0); }
+test('the brush is a square of exactly the chosen size, from 1 to 80', () => {
+  for (const n of [1, 2, 3, 4, 5, 8, 13, 19, 20, 33, 50, 80]) { const s = world(); s.brush('place', 200, 100, (n - 1) / 2, { mat: id('stone') }); const c = where(s, id('stone')), xs = c.map((p) => p[0]), ys = c.map((p) => p[1]); assert.equal(c.length, n * n, `size ${n}`); assert.equal(Math.max(...xs) - Math.min(...xs) + 1, n); assert.equal(Math.min(...xs), 200 - ((n - 1) >> 1)); assert.equal(Math.min(...ys), 100 - ((n - 1) >> 1)); s.brush('erase', 200, 100, (n - 1) / 2); assert.equal(s.live, 0); }
 });
 test('engine.wasm was built from the engine.cpp that is here', () => {
   const at = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), stamp = createHash('sha256').update(at('./engine.cpp')).digest('hex').slice(0, 12);
@@ -167,6 +167,15 @@ const layers = (k, top, low) => { const c = tank(id(k), low); for (let x = 180; 
 test('conductivity: copper, iron, stone, water, wood and oil in the real order; heat storage is real', () => {
   const c = ['@Cu', '@Fe', 'stone', 'water', 'wood'].map((k) => M.cond[k[0] === '@' ? el(k.slice(1)) : id(k)]); for (let i = 1; i < c.length; i++) assert.ok(c[i - 1] > c[i]); assert.ok(M.cond[id('oil')] < M.cond[id('water')]);
   for (const [sym, real] of [['Fe', 3.5], ['Cu', 3.45], ['Al', 2.4], ['Au', 2.5], ['Pb', 1.45]]) assert.ok(Math.abs(M.hc[el(sym)] / real - 1) < 0.1, `${sym} ${M.hc[el(sym)]}`);
+});
+test('incinerate burns, melts and boils; walls stay; the heat is booked', () => {
+  const go = (m, n, strong) => { const s = world(3); box(s, 190, 210, 209, 221, m); for (let i = 0; i < n; i++) { s.brush('incinerate', 200, 215, 9.5, { strong }); s.step(); for (const e of s.drainEvents()) void e; } assert.ok(leak(s) < 1e-4, `leak ${leak(s)}`); sane(s); return s; };
+  const w = go(id('wood'), 60); assert.ok(w.counts[id('wood')] < 60, `wood left ${w.counts[id('wood')]}`); const r = go(id('stone'), 60); assert.ok(r.counts[id('lava')] > 150, `lava ${r.counts[id('lava')]}`);
+  const q = go(id('water'), 40); assert.ok(q.counts[id('water')] < 40, `water left ${q.counts[id('water')]}`); assert.equal(go(id('wall'), 30, true).counts[id('wall')], 240); assert.equal(go(id('tnt'), 20).counts[id('tnt')], 0);
+});
+test('boost makes tools stronger', () => {
+  const heat = (strong) => { const s = world(); box(s, 200, 220, 204, 223, el('Fe')); s.brush('heat', 202, 221, 3, { strong }); return mean(where(s, el('Fe')).map(([x, y]) => s.A.temp[s.at(x, y)])) - 298; }; assert.ok(heat(true) > heat(false) * 4);
+  const pour = (strong) => { const s = world(); s.brush('place', 200, 100, 9.5, { mat: id('sand'), strong }); return s.live; }; assert.equal(pour(true), 400); assert.ok(pour(false) < 200);
 });
 test('fill, undo and saves', () => {
   const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 0, 'an open basin is not filled'); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);

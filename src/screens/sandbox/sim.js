@@ -419,35 +419,47 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   // ---------------------------------------------------------------- tools
   /** Every dot of a square brush, n = 2r + 1 dots wide. r may end in .5: an even square reaches one dot further right and down. */
   const square = (x, y, r, fn) => { const lo = -Math.floor(r), hi = Math.ceil(r); for (let b = lo; b <= hi; b++) for (let a = lo; a <= hi; a++) if (inside(x + a, y + b)) fn(x + a, y + b); };
-  /** tool: place | erase | heat | cool | wind | drag | mix | spark. o: { mat, temp, dir, dx, dy } */
+  /** tool: place | erase | heat | cool | incinerate | wind | drag | mix | spark. o: { mat, temp, dir, dx, dy, strong } */
   function brush(tool, x, y, r, o = {}) {
-    x |= 0; y |= 0;
+    x |= 0; y |= 0; const strong = !!o.strong;      // Shift: pour solid, heat and blow harder, ...
     if (tool === 'place') {
       const m = o.mat, t = o.temp || placeT[m], k = kindOf(m, t), loose = k !== SOLID && r > 0;
       square(x, y, r, (a, b) => {
         const j = at(a, b);
         if (j >= 0 && k === SOLID && (kind(j) === GAS || kind(j) === LIQUID || kind(j) === FIRE)) kill(j);
-        if (loose && rnd() > (k === FIRE ? 0.12 : k === GAS ? 0.2 : 0.3)) return;
+        if (loose && rnd() > (k === FIRE ? (strong ? 0.5 : 0.12) : strong ? 1 : k === GAS ? 0.2 : 0.3)) return;
         const i = airy[m] ? spawnAir(a, b, m, t, 'tools') : spawn(a, b, m, t); if (i >= 0) { if (o.dir) aux[i] = o.dir; if (m === FIRE_M) life[i] = 30 + rnd() * 30; else if (m === SPARK) { const q = rnd() * 6.283; aux[i] = 1; life[i] = 18 + rnd() * 30; vx[i] = Math.cos(q) * 1.6; vy[i] = Math.sin(q) * 1.6 - 0.6; } }
       });
       if (inert[m]) emit('noble', defs[m].sym);
     } else if (tool === 'erase') square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) kill(j); });
     else if (tool === 'heat' || tool === 'cool') {
-      const d = tool === 'heat' ? 1 : -1;
-      square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) warm(j, ((d > 0 ? Math.min(6000, temp[j] * 1.02 + 12) : Math.max(3, temp[j] * 0.97 - 4)) - temp[j]) * hc[mat[j]], 'tools'); mark(a, b); });
+      const d = tool === 'heat' ? 1 : -1, n = strong ? 6 : 1, grow = 1.02 ** n, shrink = 0.97 ** n;
+      square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) warm(j, ((d > 0 ? Math.min(6000, temp[j] * grow + 12 * n) : Math.max(3, temp[j] * shrink - 4 * n)) - temp[j]) * hc[mat[j]], 'tools'); mark(a, b); });
       const cells = new Set(); square(x, y, r, (a, b) => cells.add(cellAt(a, b)));
-      for (const c of cells) if (d > 0 ? air.t[c] < 2500 : air.t[c] > 90) book('tools', air.heat(c, d * 250));
+      for (const c of cells) if (d > 0 ? air.t[c] < 2500 : air.t[c] > 90) book('tools', air.heat(c, d * 250 * n));
+    } else if (tool === 'incinerate') {
+      // towards 3000 °C, or 5700 °C when strong: fuels burn up on the spot, rock melts, water flashes to steam. Walls and machines stay.
+      const goal = strong ? 6000 : 3300, pull = strong ? 0.5 : 0.18, cells = new Set();
+      square(x, y, r, (a, b) => {
+        cells.add(cellAt(a, b)); const j = at(a, b);
+        if (j < 0) { if (rnd() < (strong ? 0.1 : 0.04)) { const f = spawnAir(a, b, FIRE_M, 1800, 'tools'); if (f >= 0) life[f] = 8 + rnd() * 20; } return; }
+        const m = mat[j], f = burn[m]; if (machine[m]) return;
+        if (temp[j] < goal) warm(j, (goal - temp[j]) * pull * hc[m], 'tools'); mark(a, b);
+        if (!f || temp[j] < f.at) return;
+        if (f.boom || f.spread || f.event === 'thermite') ignite(j, a, b); else { ignite(j, a, b); if (rnd() < pull * 0.6) finish(j, f); }
+      });
+      for (const c of cells) if (air.t[c] < (strong ? 3500 : 2000)) book('tools', air.heat(c, strong ? 4000 : 1500));
     } else if (tool === 'wind') {
-      const q = Math.ceil((r + 2) / AC), cx = (x / AC) | 0, cy = (y / AC) | 0; air.calm = false;
-      for (let b = cy - q; b <= cy + q; b++) for (let a = cx - q; a <= cx + q; a++) if (a >= 0 && b >= 0 && a < AW && b < air.AH) { const c = b * AW + a; air.u[c] = Math.max(-7, Math.min(7, air.u[c] + (o.dx || 0) * 0.35)); air.v[c] = Math.max(-7, Math.min(7, air.v[c] + (o.dy || 0) * 0.35)); }
+      const q = Math.ceil((r + 2) / AC), push = strong ? 1.2 : 0.35, cx = (x / AC) | 0, cy = (y / AC) | 0; air.calm = false;
+      for (let b = cy - q; b <= cy + q; b++) for (let a = cx - q; a <= cx + q; a++) if (a >= 0 && b >= 0 && a < AW && b < air.AH) { const c = b * AW + a; air.u[c] = Math.max(-7, Math.min(7, air.u[c] + (o.dx || 0) * push)); air.v[c] = Math.max(-7, Math.min(7, air.v[c] + (o.dy || 0) * push)); }
       square(x, y, r + 8, (a, b) => { if (at(a, b) >= 0) mark(a, b); });
-    } else if (tool === 'drag') square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0 && kind(j) !== SOLID) { vx[j] = vx[j] * 0.5 + (o.dx || 0) * 0.5 + (x - a) * 0.04; vy[j] = vy[j] * 0.5 + (o.dy || 0) * 0.5 - GRAVITY + (y - b) * 0.04; rest[j] = 0; mark(a, b); } });
-    else if (tool === 'mix') square(x, y, r, (a, b) => { const i = at(a, b), j = at(x + Math.round((rnd() - 0.5) * 2 * r), y + Math.round((rnd() - 0.5) * 2 * r)); if (i >= 0 && j >= 0 && i !== j && kind(i) !== SOLID && kind(j) !== SOLID) trade(i, j); });
+    } else if (tool === 'drag') square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0 && kind(j) !== SOLID) { const pull = strong ? 1.1 : 0.5; vx[j] = vx[j] * 0.5 + (o.dx || 0) * pull + (x - a) * 0.04; vy[j] = vy[j] * 0.5 + (o.dy || 0) * pull - GRAVITY + (y - b) * 0.04; rest[j] = 0; mark(a, b); } });
+    else if (tool === 'mix') for (let n = strong ? 5 : 1; n; n--) square(x, y, r, (a, b) => { const i = at(a, b), j = at(x + Math.round((rnd() - 0.5) * 2 * r), y + Math.round((rnd() - 0.5) * 2 * r)); if (i >= 0 && j >= 0 && i !== j && kind(i) !== SOLID && kind(j) !== SOLID) trade(i, j); });
     else if (tool === 'spark') {
       // jump to the nearest thing that conducts or explodes, or just crackle in the air
-      let to = null, best = 26; for (let b = -24; b <= 24; b++) for (let a = -24; a <= 24; a++) { const j = at(x + a, y + b), d = Math.hypot(a, b); if (j >= 0 && d < best && (conducts(j) || burn[mat[j]]?.boom)) { best = d; to = [x + a, y + b, j]; } }
+      const far = strong ? 70 : 24; let to = null, best = far + 2; for (let b = -far; b <= far; b++) for (let a = -far; a <= far; a++) { const j = at(x + a, y + b), d = Math.hypot(a, b); if (j >= 0 && d < best && (conducts(j) || burn[mat[j]]?.boom)) { best = d; to = [x + a, y + b, j]; } }
       if (to && best > 2) { arc(x, y, to[0], to[1]); const j = to[2]; if (conducts(j)) pulse(j); else zap(j, to[0], to[1]); } else if (!to && rnd() < 0.5) { const a = rnd() * 6.283, l = 7 + rnd() * 9; arc(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l); }
-      throwSparks(x, y, 2, 1.6, 'tools');
+      throwSparks(x, y, strong ? 9 : 2, strong ? 3.2 : 1.6, 'tools');
       square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) { if (conducts(j)) pulse(j); else zap(j, a, b); } });
     }
   }
