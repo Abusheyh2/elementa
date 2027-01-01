@@ -6,7 +6,7 @@ import { CHALLENGES, DISCOVERIES, FACTS, earned } from './content.js';
 const TRAIL = 700, LY = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(4));
 const years = (t) => (t === Infinity ? 'never comes back' : t < 2 ? `${Math.round(t * 365.25)} days` : `${t.toFixed(t < 20 ? 1 : 0)} years`);
 const perSecond = (r) => (r * 365.25 < 1.5 ? `${(r * 365.25 * 24).toFixed(0)} hours/s` : r < 0.9 ? `${(r * 365.25).toFixed(0)} days/s` : `${r.toFixed(1)} years/s`);
-let lab = null;
+let lab = null, kept = null, leave = null;      // kept: what the player left behind, until they come back
 
 function mount(root, ctx, params = {}) {
   let w = null, log = {}, sceneId = 'inner', kind = 'planet', circle = false, rate = 0.12, paused = false, areas = false, follow = null, picked = null, view = 2, cam = [0, 0], drag = null, flashes = [], age = 0, hits = 0, pan = null;
@@ -32,7 +32,7 @@ function mount(root, ctx, params = {}) {
     const lock = lab.challenge?.circle === false;
     lab.bar(`<span class="lb">Launch</span>${Object.entries(M.KINDS).map(([k, v]) => lab.button('kind', k, `<i class="c" style="background:rgb(${v.rgb})"></i>${v.name}`, kind === k, FACTS[k])).join('')}
       <button class="btn small${circle && !lock ? ' active' : ''}" data-act="circle" aria-pressed="${circle && !lock}"${lock ? ' disabled title="Off in this challenge: find the right speed yourself"' : ' title="Give every new body the speed of a circle, whatever you drag"'}>Round orbit</button>
-      <span class="grow"></span>${lab.challenge ? '' : `<select class="btn small" aria-label="Scene">${M.SCENES.map((s) => `<option value="${s.id}"${s.id === sceneId ? ' selected' : ''}>${s.name}</option>`).join('')}</select>`}${lab.button('again', '', 'Start again')}`);
+      <span class="grow"></span>${lab.challenge ? '' : `<select class="btn small" aria-label="Scene">${M.SCENES.map((s) => `<option value="${s.id}"${s.id === sceneId ? ' selected' : ''}>${s.name}</option>`).join('')}</select>`}${lab.button('again', '', lab.challenge ? 'Start again' : 'Reset')}`);
   }
   lab.listen(root, 'change', (e) => { if (e.target.matches('select')) { sceneId = e.target.value; start(M.scene(sceneId), M.SCENES.find((s) => s.id === sceneId)); } });
   function renderFoot() {
@@ -127,6 +127,7 @@ function mount(root, ctx, params = {}) {
     if (follow) { if (w.bodies.includes(follow)) cam = [follow.x, follow.y]; else follow = null; }
     draw(now); side();
   });
-  if (params.challenge) lab.openChallenge(params.challenge); else { sceneId = M.SCENES.some((s) => s.id === params.scene) ? params.scene : 'inner'; start(M.scene(sceneId), M.SCENES.find((s) => s.id === sceneId)); }
+  leave = () => { kept = lab.challenge ? kept : { w, sceneId, view, rate }; };
+  if (params.challenge) lab.openChallenge(params.challenge); else if (kept && !params.scene) { sceneId = kept.sceneId; start(kept.w, kept); } else { sceneId = M.SCENES.some((s) => s.id === params.scene) ? params.scene : 'inner'; start(M.scene(sceneId), M.SCENES.find((s) => s.id === sceneId)); }
 }
-export default { id: 'orbits', mount, unmount() { lab?.end(); lab = null; } };
+export default { id: 'orbits', mount, unmount() { leave?.(); lab?.end(); lab = null; } };

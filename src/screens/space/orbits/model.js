@@ -9,7 +9,7 @@ const AU_KM = 149597870.7;
 export const KINDS = {
   asteroid: { name: 'Asteroid', mass: 0, km: 50, rgb: [190, 180, 165], size: 3 },
   planet: { name: 'Planet', mass: EARTH, km: 6371, rgb: [95, 165, 255], size: 5 },
-  giant: { name: 'Giant planet', mass: JUPITER, km: 69911, rgb: [235, 170, 110], size: 8 },
+  giant: { name: 'Giant', mass: JUPITER, km: 69911, rgb: [235, 170, 110], size: 8 },
   star: { name: 'Star', mass: 0.5, km: 350000, rgb: [255, 150, 80], size: 11 },
   hole: { name: 'Black hole', mass: 10, km: 30, rgb: [10, 10, 16], size: 10 },
 };

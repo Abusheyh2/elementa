@@ -6,7 +6,7 @@ import { drawDragon, drawEgg } from './sprite.js';
 
 const EGGS = 6, ROOM = 10, TINT = { A: '#7ee0a8', C: '#7fd0ff', G: '#ffd166', T: '#ff8ab3', U: '#ff8ab3' };
 const starter = () => ({ stable: [M.dragon('f', 'Gg Ww Hh Pp Ff'), M.dragon('m', 'Gg Ww Hh Pp F'), M.dragon('f', 'gg ww HH PP FF'), M.dragon('m', 'GG WW hh pp f')] });
-let lab = null;
+let lab = null, kept = null, leave = null;      // kept: what the player left behind, until they come back
 
 function mount(root, ctx, params = {}) {
   let mode = 'breed', s = null, picked = null, pair = { f: null, m: null }, show = true, trait = 'color', hatch = 0, spots = [], hover = null, t = 0, base = 7, old = null, tally = [0, 0];
@@ -85,6 +85,7 @@ function mount(root, ctx, params = {}) {
   lab.listen(lab.canvas, 'dblclick', (e) => { const d = under(e); if (mode === 'breed' && s.litter.includes(d)) keep(d); });
   lab.listen(window, 'keydown', (e) => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return; if (mode === 'gene') { const b = e.key.toUpperCase(); if ('ACGT'.includes(b)) change(M.edit.set(s.gene, base, b)); else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { base = Math.max(0, Math.min(s.gene.length - 1, base + (e.key === 'ArrowRight' ? 1 : -1))); renderBar(); } } });
   lab.loop((dt) => { t += dt; if (hatch > 0) { hatch -= dt / 1.9; if (hatch <= 0) { hatch = 0; hatched(); } } spots = []; room(lab.g, lab.W, lab.H); (mode === 'breed' ? breeding : editor)(lab.g, lab.W, lab.H); });
-  if (params.challenge) lab.openChallenge(params.challenge); else { if (params.mode) mode = params.mode; start(starter()); }
+  leave = () => { kept = lab.challenge ? kept : { stable: s.stable, litter: hatch > 0 ? [] : s.litter, gene: s.gene, touched: s.touched }; };
+  if (params.challenge) lab.openChallenge(params.challenge); else { if (params.mode) mode = params.mode; start(kept || starter()); }
 }
-export default { id: 'genetics', mount, unmount() { lab?.end(); lab = null; } };
+export default { id: 'genetics', mount, unmount() { leave?.(); lab?.end(); lab = null; } };

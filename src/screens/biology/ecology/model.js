@@ -17,7 +17,7 @@ export function createIsland({ seed = 1, rabbits = 250, foxes = 16, rain = 1, sn
     const a = (x - W / 2) / (W / 2), b = (y - H / 2) / (H / 2), edge = Math.pow(Math.abs(a), 3) + Math.pow(Math.abs(b), 3) + 0.07 * Math.sin(x * 0.21 + 1) + 0.07 * Math.cos(y * 0.33 + x * 0.05), lake = Math.hypot((x - 86) / 11, (y - 27) / 6.5) + 0.12 * Math.sin(x * 0.8) < 1, rock = Math.hypot((x - 33) / 7, (y - 50) / 5) + 0.15 * Math.sin(y * 1.3) < 1;
     const i = y * W + x; land[i] = edge > 0.86 || lake ? LAND.water : rock ? LAND.rock : LAND.meadow; grass[i] = land[i] === LAND.meadow ? 0.5 + 0.4 * rnd() : 0;
   }
-  const k = { t: 0, rnd, land, grass, rabbits: [], foxes: [], rain, snow, log: [], born: 0, eaten: 0, starved: 0, ground: snow ? 0.95 : 0.25 };
+  const k = { t: 0, rnd, land, grass, meadow: land.filter((v) => v === LAND.meadow).length, rabbits: [], foxes: [], rain, snow, log: [], born: 0, eaten: 0, starved: 0, ground: snow ? 0.95 : 0.25 };
   for (let i = 0; i < rabbits; i++) put(k, 'rabbit', null, null, { fur }); for (let i = 0; i < foxes; i++) put(k, 'fox'); return k;
 }
 export const open = (k, x, y) => { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < W && y < H && k.land[y * W + x] !== LAND.water; };

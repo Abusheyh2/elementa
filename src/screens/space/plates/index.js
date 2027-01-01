@@ -6,7 +6,7 @@ import { SCENES, CHALLENGES, DISCOVERIES, earned } from './content.js';
 const SEA = 50, UP = 4.4, KINK = -11, DEEP = 2.9;      // row of the sea level; points per km above KINK; km per point below it
 const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const row = (z) => (z > KINK ? SEA - z * UP : SEA - KINK * UP + (KINK - z) / DEEP), depth = (r) => (r < SEA - KINK * UP ? (SEA - r) / UP : KINK - (r - SEA + KINK * UP) * DEEP);
-let lab = null;
+let lab = null, kept = null, leave = null;      // kept: what the player left behind, until they come back
 
 function mount(root, ctx, params = {}) {
   let k = null, sceneId = 'pangaea', rate = 1.5, paused = false, known = {}, mouse = null, placing = false, age = 0, owed = 0, t = 0, sparks = [];
@@ -78,6 +78,7 @@ function mount(root, ctx, params = {}) {
     t += dt; if (!paused) { const was = k.quakes.length; for (owed = Math.min(0.5, owed + dt * rate); owed >= 0.02; owed -= 0.02) M.step(k, 0.02); if (k.quakes.length > was && t > mute) { const q = k.quakes.at(-1); mute = t + 1.2; if (q.depth < 60) ctx.sfx.pour(); } }
     draw(dt); if (++age % 10) return; side(); if (age % 30) return; for (const d of earned(k, known)) lab.discover(d); if (lab.challenge && !lab.over && lab.challenge.check(k) === 'won') lab.won();
   });
-  if (params.challenge) lab.openChallenge(params.challenge); else { sceneId = SCENES.some((q) => q.id === params.scene) ? params.scene : 'pangaea'; start(SCENES.find((q) => q.id === sceneId).make()); }
+  leave = () => { kept = lab.challenge ? kept : { k, sceneId }; };
+  if (params.challenge) lab.openChallenge(params.challenge); else if (kept && !params.scene) { sceneId = kept.sceneId; start(kept.k); } else { sceneId = SCENES.some((q) => q.id === params.scene) ? params.scene : 'pangaea'; start(SCENES.find((q) => q.id === sceneId).make()); }
 }
-export default { id: 'plates', mount, unmount() { lab?.end(); lab = null; } };
+export default { id: 'plates', mount, unmount() { leave?.(); lab?.end(); lab = null; } };

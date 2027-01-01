@@ -6,7 +6,7 @@ import { CHALLENGES, DISCOVERIES, earned, swings } from './content.js';
 const run = (k, years, act) => { for (let t = 0; t < years * M.YEAR; t++) { act?.(k, t); M.tick(k); } return k; };
 { // same seed, same story; nobody swims, nobody is counted twice
   const a = run(M.createIsland({ seed: 7 }), 1), b = run(M.createIsland({ seed: 7 }), 1); assert.deepEqual([a.rabbits.length, a.foxes.length], [b.rabbits.length, b.foxes.length]);
-  for (const x of [...a.rabbits, ...a.foxes]) assert.ok(M.open(a, x.x, x.y) && !x.dead); assert.ok(a.grass.every((g) => g >= 0 && g <= 1)); assert.equal(M.put(a, 'fox', 0, 0), null, 'not into the sea');
+  for (const x of [...a.rabbits, ...a.foxes]) assert.ok(M.open(a, x.x, x.y) && !x.dead); assert.ok(a.grass.every((g) => g >= 0 && g <= 1)); assert.ok(a.log.every((v) => v[2] <= a.meadow), 'never more than 100% grass'); assert.equal(M.put(a, 'fox', 0, 0), null, 'not into the sea');
 }
 let alive = 0, waves = 0; for (let seed = 1; seed <= 5; seed++) { const k = run(M.createIsland({ seed: seed * 31 }), 7); if (k.rabbits.length && k.foxes.length) alive++; if (swings(k.log) >= 2) waves++; }
 console.log(`  after 7 years both herds live on ${alive} of 5 islands, ${waves} with clear swings`); assert.ok(alive >= 4 && waves >= 3);

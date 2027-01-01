@@ -5,7 +5,7 @@ import { CHALLENGES, DISCOVERIES, earned } from './content.js';
 
 const TOOLS = [['rabbit', 'Rabbit', '#c9a27a', 'Set rabbits free. Hold and drag for more'], ['fox', 'Fox', '#ff7a2e', 'Set foxes free'], ['clear', 'Catch', '#8d97c4', 'Catch all animals under the circle and take them off the island']];
 const Z = 3, CATCH = 5;      // picture points per tile; radius of the net in tiles
-let lab = null;
+let lab = null, kept = null, leave = null;      // kept: what the player left behind, until they come back
 
 function mount(root, ctx, params = {}) {
   let k = M.createIsland({ seed: 1 + Math.floor(Math.random() * 1e6) }), tool = 'rabbit', speed = 1, paused = false, owed = 0, run = {}, known = {}, added = { rabbits: 0 }, mouse = null, held = false, age = 0, next = 0;
@@ -67,10 +67,10 @@ function mount(root, ctx, params = {}) {
     lab.text(`Year ${(k.t / M.YEAR + 1).toFixed(0)}`, 14, H - 18, { align: 'left' });
   }
   function side() {
-    lab.side(`<section><h3>On the island</h3><canvas class="pop" width="140" height="75"></canvas><dl><dt><i class="c" style="background:#e9c9a0"></i>Rabbits</dt><dd>${k.rabbits.length}</dd><dt><i class="c" style="background:#ff7a2e"></i>Foxes</dt><dd>${k.foxes.length}</dd><dt><i class="c" style="background:#6fae52"></i>Grass</dt><dd>${Math.round((k.log.at(-1)?.[2] ?? 4200) / 60)}%</dd><dt>Eaten by foxes</dt><dd>${k.eaten}</dd><dt>Starved</dt><dd>${k.starved}</dd></dl></section>
+    lab.side(`<section><h3>On the island</h3><canvas class="pop" width="140" height="75"></canvas><dl><dt><i class="c" style="background:#e9c9a0"></i>Rabbits</dt><dd>${k.rabbits.length}</dd><dt><i class="c" style="background:#ff7a2e"></i>Foxes</dt><dd>${k.foxes.length}</dd><dt><i class="c" style="background:#6fae52"></i>Grass</dt><dd>${Math.round(100 * (k.log.at(-1)?.[2] ?? k.meadow * 0.7) / k.meadow)}%</dd><dt>Eaten by foxes</dt><dd>${k.eaten}</dd><dt>Starved</dt><dd>${k.starved}</dd></dl></section>
       <section><h3>Fur of the rabbits</h3><canvas class="fur" width="140" height="27"></canvas><p>Average ${M.shade(k).toFixed(2)}, from 0 = dark to 1 = white. The mark shows the color of the ground: a rabbit close to it is hard to see.</p></section>`);
     const c = root.querySelector('.pop'), q = c.getContext('2d'), L = k.log.slice(-420), top = Math.max(100, ...L.map((v) => v[0])), ft = Math.max(20, ...L.map((v) => v[1])) * 1.6; q.fillStyle = '#0a0f1e'; q.fillRect(0, 0, 140, 75); q.fillStyle = '#1d2947'; for (let y = 15; y < 75; y += 15) q.fillRect(0, y, 140, 1);
-    for (const [i, color, m] of [[2, '#3f6b33', 7200], [0, '#e9c9a0', top * 1.05], [1, '#ff7a2e', ft]]) { q.fillStyle = color; let last = null; for (let x = 0; x < 140; x++) { const v = L[Math.floor(L.length - 1 - (139 - x) * 3)]; if (!v) continue; const y = 74 - Math.round(v[i] / m * 72); last ??= y; q.fillRect(x, Math.min(y, last), 1, Math.abs(y - last) + 1); last = y; } }
+    for (const [i, color, m] of [[2, '#3f6b33', k.meadow * 1.15], [0, '#e9c9a0', top * 1.05], [1, '#ff7a2e', ft]]) { q.fillStyle = color; let last = null; for (let x = 0; x < 140; x++) { const v = L[Math.floor(L.length - 1 - (139 - x) * 3)]; if (!v) continue; const y = 74 - Math.round(v[i] / m * 72); last ??= y; q.fillRect(x, Math.min(y, last), 1, Math.abs(y - last) + 1); last = y; } }
     const fc = root.querySelector('.fur').getContext('2d'), bins = new Array(20).fill(0); for (const a of k.rabbits) bins[Math.min(19, (a.fur * 20) | 0)]++; const fm = Math.max(4, ...bins); fc.fillStyle = '#0a0f1e'; fc.fillRect(0, 0, 140, 27);
     bins.forEach((n, i) => { const v = 92 + (i + 0.5) / 20 * 160, h = Math.ceil(n / fm * 21); fc.fillStyle = `rgb(${v | 0},${(v * 0.9) | 0},${(v * 0.8) | 0})`; fc.fillRect(i * 7, 23 - h, 6, h); }); fc.fillStyle = '#ffd166'; fc.fillRect(Math.round(k.ground * 138), 23, 3, 4);
   }
@@ -79,6 +79,7 @@ function mount(root, ctx, params = {}) {
     if (!paused) { for (owed = Math.min(14, owed + dt * 10 * speed); owed >= 1; owed--) { M.tick(k); if (lab.challenge && !lab.over && k.t % 10 === 0) { const r = lab.challenge.check(k, run); if (r === 'won') lab.won(); else if (r) lab.lost(r); } } if (k.foxes.length > 2) known.foxes ||= known.hands != null; }
     draw(now, paused ? 1 : Math.min(1, owed)); if (++age % 15) return; side(); if (age % 60 === 0) for (const d of earned(k, known)) lab.discover(d);
   });
-  if (params.challenge) lab.openChallenge(params.challenge); else start(k);
+  leave = () => { kept = lab.challenge ? kept : k; };
+  if (params.challenge) lab.openChallenge(params.challenge); else start(kept || k);
 }
-export default { id: 'ecology', mount, unmount() { lab?.end(); lab = null; } };
+export default { id: 'ecology', mount, unmount() { leave?.(); lab?.end(); lab = null; } };

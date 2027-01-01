@@ -25,7 +25,13 @@ something happen, see why, use it to unlock the next thing. Labs connect to each
 | Accelerator | `chem/accelerator` | make superheavy elements |
 | Engineering lab | `physics/lab` | optics bench and circuit simulator; light links the two |
 | Structure lab | `physics/structures` | draw frames like in CAD, test with truck, wind, snow, earthquake; 5 missions and 10 bridge levels |
+| Motion lab | `physics/motion` | tracks, balls, springs, pendulums, with a chart of the energy; 6 challenges |
+| Wave tank | `physics/waves` | the wave equation on water, with walls, shallow places and an ear; 6 challenges |
 | Life explorer | `bio/explorer` | 52 organisms, 21 microscope scenes |
+| Ecosystem | `bio/ecology` | an island with grass, rabbits and foxes, and natural selection; 4 challenges |
+| Genetics lab | `bio/genetics` | breeding dragons, and editing one gene in the real genetic code; 7 challenges |
+| Orbit lab | `space/orbits` | gravity between all bodies in real units; 6 challenges |
+| Plate lab | `space/plates` | a cut through the crust with two plates; 5 challenges |
 | Journal | `journal` | every discovery, with hints for the missing ones |
 
 Across screens: quests (`src/quests/`), small achievements (`src/ui/overlay.js`), speed menu (`src/ui/speedMenu.js`, `quality.js`, `frames.js`),
@@ -42,6 +48,7 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - **No competition between players** (the owner's wish): no rankings or battles. Levels are the player against the river.
 - **Weak computers matter.** Draw only when something changes; WebGL views adapt their resolution; Efficiency ("low" in the code) is meant for old PCs.
 - **The sandbox follows two references** the owner chose: Powder Game 2 (free dots, air, pressure) and Sandboxels (temperature, categories, info). No code, art or names were copied. Left out on purpose: stickmen, animals, online sharing.
+- **Newer labs share one frame,** `src/ui/lab.js`: bar, canvas, sliders, panel, challenges, discoveries, saving. Each lab is a folder with `model.js` (pure, tested), `content.js` (challenges and discoveries, with their journal hints), `index.js` (screen) and a test that solves every challenge and proves that waiting does not.
 - **The old 3D sandbox was removed** in `73e2f82` and only exists in git history.
 
 - **The sandbox is a sealed box and heat is conserved** (the owner's rule). Dots and air only swap heat; every real source (fuel, reactions, vents, current, decay, machines, tools) goes through `book()` in `sim.js`, and `sim.heat()` must equal the sum of `sim.ledger`. Tests check this. Never write to `temp[]` or the air directly: use `warm`, `turn`, `toAir`, `spawnAir` or `air.heat`.
@@ -54,6 +61,11 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - Air in the sandbox is one gas with an oxygen share (21% when fresh). The rest stands for nitrogen and argon. Carbon dioxide, steam and other gases are dots.
 - Liquid air in the sandbox: one dot holds 0.2 air cells, so air shrinks about 3 times (really 700), and oxygen and nitrogen condense at the boiling points they have at 1 atm, whatever the pressure. `aux` of such a dot is its amount of air, `lat` the heat it still misses; it turns back into air when it boils. A tenth of the air always stays a gas.
 - The turbine takes its current out of the heat of the gas (`ledger.current`). The energy that a fan puts into the wind is not counted.
+- Ecosystem: the rules were found by trying thousands of combinations (`RULES` in `model.js`), so both herds last for years. Change them only together with the test.
+- Orbit lab: the slingshot challenge uses a planet of ten Jupiters, because with a real Jupiter only 2 of 360 launch angles work. Everything is flat.
+- Plate lab: plates move only toward or away from each other, lava and erosion rates are chosen for a good picture, and heights are drawn 13 times larger than depths.
+- Genetics lab: the enzyme for green skin is made up, but its gene is read with the real genetic code.
+- Motion lab: a ball on a track that crosses itself only feels the part it is rolling on, and smooth bends cost no speed.
 - Beta decay cannot happen in the sandbox (no light element decays fast enough), so the journal does not list it.
 - Structure lab bars snap at their strength limit; real steel would bend first. It is a 2D slice 3 m deep.
 
@@ -78,8 +90,8 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 1. Watch classmates play without helping them, then fix what confuses them.
 2. Try a real old laptop on "Efficiency".
 3. Play all sandbox challenges, Structure lab missions 2 to 5 and bridge levels by hand. Tests prove they can be solved, not that they are fun.
-4. A second quest that ends in a power plant (the turbine and its scene exist), then sensors with a graph.
-5. One new science at a time. Mechanics was the suggested first one.
+4. Play the six new labs and the quest "Build a world" by hand: are the challenges fun, too easy, too hard?
+5. Sensors with a graph for the sandbox, and a quest that ends in the power plant.
 
 Smaller ideas: shareable links for structures and sandbox worlds, periodic table cells are small on phones (about 19 px).
 
@@ -105,3 +117,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Audit fixes: the Sandbox world and the bench survive leaving the screen (not a reload), tabs share progress, errors in the sandbox worker are shown, Undo leaves a challenge, sound setting is remembered, unused code removed |
 | Jan 1, 2027 | Ten bridge levels in the Structure lab (`LEVELS` in `model.js`, rivers in `SITES`). The test proves each one: a bare road fails, a solution fits the budget |
 | Jan 1, 2027 | Sandbox: turbine and Power plant scene; very cold air becomes liquid and solid oxygen, nitrogen and argon; 15 common elements show up in the material groups once unlocked, liquid oxygen and nitrogen once made (`ELEMENT_GROUP`, `SPECIALS`). The owner wants no locked names and no clutter there |
+| Jan 1, 2027 | Everything on the old roadmap: Motion lab, Wave tank, Ecosystem, Genetics lab, and the section Earth and space with Orbit lab and Plate lab. Living main page, second quest "Build a world", README for all of it |

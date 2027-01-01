@@ -10,8 +10,8 @@
 </p>
 
 Elementa is a science game you learn from by making things happen. Smelt copper, wire it into a circuit, and split the
-light it makes into a rainbow. Blow up a tower and watch the pressure wave. Design a bridge and find out if a truck
-makes it across.
+light it makes into a rainbow. Blow up a tower and watch the pressure wave. Launch a planet, split a continent, breed a
+golden dragon, and find out what happens to an island with too many foxes.
 
 Nothing to install, no account, and it is made to run on old computers.
 
@@ -28,6 +28,24 @@ Nothing to install, no account, and it is made to run on old computers.
       <b>🧪 Sandbox</b><br>A 2D world of powders, liquids and gases with real temperatures, air pressure and electricity. The world is sealed: the air keeps the heat that lava and fires give it, and fires use up its oxygen. 50 materials, all 118 elements, and a panel that tells you what reacts with what.</td>
     <td width="50%"><img src="docs/media/structure.webp" alt="Structure lab: a truck crosses a steel truss bridge"><br>
       <b>🏗️ Structure lab</b><br>Draw bridges and towers like in CAD, then test them with a truck, wind, snow or an earthquake. Bars bend, buckle and snap. Ten bridge levels to beat.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/motion.webp" alt="Motion lab: a ball in a loop, next to a chart of its energy"><br>
+      <b>🎢 Motion lab</b><br>Draw tracks by hand, add balls, springs and pendulums, and let go. A chart shows how height turns into motion, spin and heat, and that nothing is ever lost.</td>
+    <td><img src="docs/media/waves.webp" alt="Wave tank: waves pass two gaps and make a striped pattern"><br>
+      <b>🌊 Wave tank</b><br>Make waves, block them, bend them, and listen with the ear. Interference, the Doppler effect, sonic booms and resonance, from one equation.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/ecosystem.webp" alt="Ecosystem: a green island with rabbits and foxes"><br>
+      <b>🦊 Ecosystem</b><br>Hundreds of rabbits and foxes that decide for themselves. Herds rise and fall, and when snow comes, the fur of the whole herd turns white over the generations.</td>
+    <td><img src="docs/media/genetics.webp" alt="Genetics lab: green and golden pixel dragons with their babies"><br>
+      <b>🐉 Genetics lab</b><br>Breed dragons by Mendel's rules, and edit a gene letter by letter in the real genetic code.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/orbits.webp" alt="Orbit lab: a comet on a long ellipse with slices of equal area"><br>
+      <b>🪐 Orbit lab</b><br>Real gravity in real units. Launch planets, make comets, give a planet two suns, or steal speed from a giant.</td>
+    <td><img src="docs/media/plates.webp" alt="Plate lab: a sinking plate, a volcano and a chain of islands over a hot spot"><br>
+      <b>🌋 Plate lab</b><br>Move the plates of Earth and let millions of years run: oceans open, slabs sink, volcanoes line up, and mountains rise and wear away.</td>
   </tr>
   <tr>
     <td><img src="docs/media/optics.webp" alt="Engineering lab: light from a circuit board goes through a prism"><br>
@@ -50,7 +68,7 @@ find goes into your journal, with hints for what you have not found yet.
 
 1. **Sandbox → Scenes → Demolition.** Pick *Spark* and click the red TNT. Do it again in the *Air* view.
 2. **Structure lab.** Let the loose square fold in the wind, add one diagonal bar, and run it again.
-3. **The quest on the home page,** *From ore to rainbow*. It takes about five minutes.
+3. **The quests on the home page.** *From ore to rainbow* takes about five minutes, *Build a world* about fifteen.
 
 On an old computer, pick **Efficiency** at the top right. **Performance** uses everything your monitor can show.
 
@@ -82,9 +100,16 @@ The engines are written from scratch and checked against textbook results:
 | Engineering lab | circuits, and light rays through real glass types | Ohm's law, Snell's law, focal lengths |
 | Sandbox | moving dots, heat, air pressure, reactions | melting and boiling points, density, reactivity, conservation of heat |
 | Accelerator | nuclear reactions and energies | published experiments |
+| Motion lab | rolling, collisions, springs, pendulums | 5/7 g on a slope, momentum, T = 2π√(l/g), conservation of energy |
+| Wave tank | the wave equation on 57 600 points | speed, wavelength, Doppler formula, silent angles behind two gaps |
+| Ecosystem | every animal on its own | swings of hunters and prey, carrying capacity, selection |
+| Genetics lab | inheritance and the standard genetic code | 3 : 1, 9 : 3 : 3 : 1, codon table |
+| Orbit lab | gravity between all bodies | years of the planets, escape speed, Kepler's laws |
+| Plate lab | crust that floats on the mantle | height of continents, depth of the sea floor by age |
 
 Games need shortcuts, and we say where they are. Time runs faster than in nature, steel in the Structure lab snaps
-where real steel would bend first, and current in the Sandbox travels in pulses. Found a mistake? Please open an issue.
+where real steel would bend first, current in the Sandbox travels in pulses, and the Plate lab shows two plates in a
+flat cut. Dragons are not real, but their genes work like yours. Found a mistake? Please open an issue.
 
 ## For contributors
 

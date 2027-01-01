@@ -177,6 +177,12 @@ implicit steps), `trial.js` runs one test, `model.js` holds editing, templates, 
 The first three are DOM-free and tested against textbook formulas; keep them that way. Signal: `structure-tested
 {kind, passed, mission}`.
 
+**Labs on the shared frame** (`src/ui/lab.js`, used by `physics/motion`, `physics/waves`, `bio/ecology`, `bio/genetics`, `space/orbits`, `space/plates`):
+`createLab(root, ctx, options)` builds the bar, the canvas, the controls, the side panel and the challenges; its head comment lists the API. A lab brings
+`CHALLENGES` (`{ id, title, goal, hint, why, make(), check() }`) and `DISCOVERIES` (`{ key: { id, title, subtitle, text, equation, color, how } }`). Add the lab to
+`SECTIONS` in `src/main.js` and its discoveries to `LABS` in `src/screens/journal/catalog.js`; the journal test fails if you forget. A solved challenge sends the
+signal `lab-challenge {lab: save key, id}`, which quests listen to. Open one directly with `ctx.go('space/orbits', { challenge: 'circle' })`.
+
 ## Updated file ownership (v2)
 | Area | Owner | Files |
 |---|---|---|

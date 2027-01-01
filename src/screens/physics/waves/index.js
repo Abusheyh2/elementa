@@ -6,7 +6,7 @@ import { CHALLENGES, DISCOVERIES, earned } from './content.js';
 const TOOLS = [['tap', 'Tap', 'Let a drop fall into the water'], ['wall', 'Wall', 'Draw walls. Waves bounce off'], ['low', 'Shallow water', 'Draw shallow places. Waves are half as fast there'], ['clear', 'Erase', 'Remove walls and shallow water'], ['source', 'Source', 'Put a wave maker into the water. Click one to remove it']];
 const TONE = 110;      // the ear plays 3 waves per second as 330 Hz
 const DEEP_C = [20, 74, 138], LOW_C = [34, 128, 150];
-let lab = null, voice = null;
+let lab = null, voice = null, kept = null, leave = null;      // kept: the tank the player left, until they come back
 
 function mount(root, ctx, params = {}) {
   let k = M.scene('two'), sceneId = 'two', tool = 'tap', paused = false, sound = false, hands = false, owed = 0, gain = 1, drag = null, age = 0, size = 3, run = {}, mouse = null;
@@ -87,6 +87,7 @@ function mount(root, ctx, params = {}) {
     side(); voice?.set(sound && !paused && k.ear?.f ? k.ear.f * TONE : 0, sound && !paused ? Math.min(1, (k.ear?.loud || 0) * 2.5) : 0);
     if (paused) return; for (const d of earned(k, { hands })) lab.discover(d); if (lab.challenge && !lab.over && lab.challenge.check(k, run) === 'won') lab.won();
   });
-  if (params.challenge) lab.openChallenge(params.challenge); else { sceneId = M.SCENES.some((s) => s.id === params.scene) ? params.scene : 'two'; start(M.scene(sceneId)); }
+  leave = () => { kept = lab.challenge ? kept : { k, sceneId }; };
+  if (params.challenge) lab.openChallenge(params.challenge); else if (kept && !params.scene) { sceneId = kept.sceneId; start(kept.k); } else { sceneId = M.SCENES.some((s) => s.id === params.scene) ? params.scene : 'two'; start(M.scene(sceneId)); }
 }
-export default { id: 'waves', mount, unmount() { lab?.end(); lab = null; voice?.stop(); voice = null; } };
+export default { id: 'waves', mount, unmount() { leave?.(); lab?.end(); lab = null; voice?.stop(); voice = null; } };
