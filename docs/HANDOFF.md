@@ -87,3 +87,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | 2D powder sandbox replaces the 3D one |
 | Jan 1, 2027 | Buttons no longer shift the page while held; sparks are visible and a material of their own; README with images |
 | Jan 1, 2027 | Sandbox sealed with a lid; heat conserved; real air with temperature, pressure and oxygen; pressure zones and air streaks in the normal view; Fresh air button; walls one dot thick now stop air |
+| Jan 1, 2027 | Sandbox stats moved out of the side panel, into the strip left of the world (a bar above it on small screens) |

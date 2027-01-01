@@ -40,10 +40,10 @@ function mount(root, ctx, params = {}) {
   const style = document.createElement('style'); style.textContent = CSS; root.appendChild(style);
   const wrap = document.createElement('div'); wrap.className = 'pw';
   wrap.innerHTML = `<div class="panel pw-pick"><div class="pw-tabs"></div><div class="pw-menu"></div><div class="pw-tiles"></div></div>
-    <div class="pw-world"><canvas class="dots" width="${W}" height="${H}"></canvas><canvas class="glow" width="${W / AC}" height="${H / AC}"></canvas><canvas class="top" width="${W}" height="${H}" tabindex="0" aria-label="Powder world"></canvas><div class="pw-note" role="status"></div></div>
+    <div class="pw-world"><canvas class="dots" width="${W}" height="${H}"></canvas><canvas class="glow" width="${W / AC}" height="${H / AC}"></canvas><canvas class="top" width="${W}" height="${H}" tabindex="0" aria-label="Powder world"></canvas><div class="pw-stats"></div><div class="pw-note" role="status"></div></div>
     <div class="panel pw-side"></div><div class="panel pw-tools"></div><div class="panel pw-pt" hidden></div>`;
   root.appendChild(wrap);
-  const $ = (s) => wrap.querySelector(s), tabs = $('.pw-tabs'), tiles = $('.pw-tiles'), world = $('.pw-world'), top = $('.top'), side = $('.pw-side'), bar = $('.pw-tools'), ptBox = $('.pw-pt'), menu = $('.pw-menu'), note = $('.pw-note');
+  const $ = (s) => wrap.querySelector(s), tabs = $('.pw-tabs'), tiles = $('.pw-tiles'), world = $('.pw-world'), top = $('.top'), side = $('.pw-side'), bar = $('.pw-tools'), ptBox = $('.pw-pt'), menu = $('.pw-menu'), note = $('.pw-note'), statBox = $('.pw-stats');
   const g = $('.dots').getContext('2d'), gg = $('.glow').getContext('2d'), tg = top.getContext('2d');
   tabs.innerHTML = `<input type="search" placeholder="Search materials" aria-label="Search materials (/)"><span style="display:contents"></span>`;
   const search = tabs.querySelector('input'), tabBox = tabs.querySelector('span');
@@ -128,14 +128,15 @@ function mount(root, ctx, params = {}) {
       ${mix ? `<div class="pw-mixes">${esc(a.name)} + ${esc(b.name.toLowerCase())}: ${esc(mix)}.</div>` : ''}
       ${d.key === 'fan' ? `<div class="pw-dirs">Blows ${['→', '↓', '←', '↑'].map((s, i) => `<button class="btn small${dir === i ? ' active' : ''}" data-dir="${i}" aria-label="${['right', 'down', 'left', 'up'][i]}">${s}</button>`).join('')}</div>` : ''}
       <h3>${esc(nameOf(h))}</h3><p>${esc(gd.text)}</p><dl>${rows.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl>
-      ${list.length ? `<h3>Try it with</h3><ul>${list.map(([ref, text]) => { const o = byRef(M, ref), open = !o.element || ctx.state.isUnlocked(o.sym); return `<li><button class="btn" ${open ? `data-with="${o.id}"` : `data-locked="${o.sym}"`}${open ? '' : ' style="color:var(--c-muted)"'}>${esc(o.name)}</button><span>${esc(text)}${open ? '' : ' (locked)'}</span></li>`; }).join('')}</ul>` : ''}
-      <div class="pw-probe"></div>`;
-    renderProbe();
+      ${list.length ? `<h3>Try it with</h3><ul>${list.map(([ref, text]) => { const o = byRef(M, ref), open = !o.element || ctx.state.isUnlocked(o.sym); return `<li><button class="btn" ${open ? `data-with="${o.id}"` : `data-locked="${o.sym}"`}${open ? '' : ' style="color:var(--c-muted)"'}>${esc(o.name)}</button><span>${esc(text)}${open ? '' : ' (locked)'}</span></li>`; }).join('')}</ul>` : ''}`;
   }
+  /** Measurements beside the world. Rows are always there (a dash when empty), so nothing jumps around. */
   function renderProbe() {
-    const el = side.querySelector('.pw-probe'); if (!el) return;
-    const s = `${probe && pointer ? `<span>${esc(M.nameAt(probe.m, probe.t))}</span><b>${C(probe.t)}</b>${probe.m ? '' : `<span>${Math.max(0, probe.atm).toFixed(2)} atm${probe.high > 0.3 ? ', <b class="hi">high</b>' : probe.high < -0.3 ? ', <b class="lo">low</b>' : ''}</span><span>${Math.round(probe.o * 100)}% oxygen</span>`}` : '<span class="muted">Point at the world to measure it</span>'}${whole ? `<div class="pw-air" title="The world is sealed: the air keeps all the heat it gets"><span>All the air</span><b>${C(whole.T)}</b><span>${whole.atm.toFixed(2)} atm</span><span>${(whole.oxygen * 100).toFixed(1)}% oxygen</span></div>` : ''}<small>${stats ? `${stats.dots.toLocaleString('en-US')} dots, ${stats.ms.toFixed(1)} ms per step` : ''}</small>`;
-    if (el._s !== s) { el.innerHTML = s; el._s = s; }
+    const on = probe && pointer, air = on && !probe.m, row = (n, v, cls = '') => `<span class="r"><i>${n}</i><b class="${cls}">${v ?? '–'}</b></span>`;
+    const s = `<div class="pw-probe"><h3>${on ? esc(M.nameAt(probe.m, probe.t)) : touch ? 'Touch the world' : 'Point at the world'}</h3>${row('Temp', on ? C(probe.t) : null)}${row('Pressure', air ? `${Math.max(0, probe.atm).toFixed(2)} atm` : null, air ? (probe.high > 0.3 ? 'hi' : probe.high < -0.3 ? 'lo' : '') : '')}${row('Oxygen', air ? `${Math.round(probe.o * 100)}%` : null)}</div>
+      <div class="pw-air" title="The world is sealed: the air keeps all the heat it gets"><h3>All the air</h3>${row('Temp', whole ? C(whole.T) : null)}${row('Pressure', whole ? `${whole.atm.toFixed(2)} atm` : null)}${row('Oxygen', whole ? `${(whole.oxygen * 100).toFixed(1)}%` : null)}</div>
+      <small>${stats ? `${stats.dots.toLocaleString('en-US')} dots<br>${stats.ms.toFixed(1)} ms per step` : ''}</small>`;
+    if (statBox._s !== s) { statBox.innerHTML = s; statBox._s = s; }
   }
 
   // ---------------------------------------------------------------- tool bar, scenes, notes
@@ -223,7 +224,16 @@ function mount(root, ctx, params = {}) {
   });
 
   // ---------------------------------------------------------------- size and loop
-  const fit = () => { const w = world.clientWidth, h = world.clientHeight; if (!w || !h) return; const s = Math.min((w - 12) / W, (h - 16) / H), cw = Math.floor(W * s), ch = Math.floor(H * s); for (const c of world.querySelectorAll('canvas')) Object.assign(c.style, { width: `${cw}px`, height: `${ch}px`, left: `${(w - cw) >> 1}px`, top: `${((h - ch) >> 1) + 2}px` }); };
+  // The stats use the empty strip left of the world. Where there is none (phones, small windows) they become a bar above it.
+  const STATS_W = 150;
+  const fit = () => {
+    const w = world.clientWidth, h = world.clientHeight; if (!w || !h) return;
+    const bar = w < 600 ? 44 : 26, beside = Math.min((w - 12 - STATS_W) / W, (h - 16) / H), above = Math.min((w - 12) / W, (h - 16 - bar) / H), col = beside >= above, s = Math.max(0.1, beside, above);
+    const cw = Math.floor(W * s), ch = Math.floor(H * s), x0 = col ? STATS_W : 0, y0 = col ? 0 : bar, left = x0 + ((w - x0 - cw) >> 1), y = y0 + ((h - y0 - ch) >> 1) + 2;
+    for (const c of world.querySelectorAll('canvas')) Object.assign(c.style, { width: `${cw}px`, height: `${ch}px`, left: `${left}px`, top: `${y}px` });
+    statBox.className = `pw-stats ${col ? 'col' : 'bar'}`; Object.assign(statBox.style, { width: `${col ? left - 8 : w}px`, top: `${col ? 0 : Math.max(0, y - bar - 6)}px` });
+    Object.assign(note.style, { left: `${left + 8}px`, right: `${w - left - cw + 8}px`, top: `${y + 8}px` });
+  };
   const ro = new ResizeObserver(fit); ro.observe(world);
   offs.push(ctx.state.on('unlock', () => { table?.refresh(); sideKey = ''; renderPicker(); renderSide(); }));
   function frame(now) {
@@ -237,7 +247,7 @@ function mount(root, ctx, params = {}) {
     worker.postMessage({ type: 'frame', dt, speed, paused, step: oneStep, view, pixels, glow: gl, at: pointer ? pointer.map(Math.floor) : null }, gl ? [pixels, gl] : [pixels]);
     oneStep = false;
   }
-  renderPicker(); renderSide(); renderBar(); fit();
+  renderPicker(); renderSide(); renderBar(); renderProbe(); fit();
   if (params.scene) openScene(params.scene);
   raf = requestAnimationFrame(frame);
   stop = () => { dead = true; cancelAnimationFrame(raf); worker.terminate(); ro.disconnect(); offs.forEach((f) => f?.()); table?.destroy(); wrap.remove(); style.remove(); };
