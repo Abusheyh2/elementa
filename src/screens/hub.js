@@ -10,7 +10,6 @@ const COMING = [
   { name: 'Genetics', color: '#ff8ab3', topics: ['DNA and RNA', 'Inheritance', 'Mutations', 'Gene editing'] },
   { name: 'Ecology', color: '#9bd36a', topics: ['Food webs', 'Ecosystems', 'Carbon cycle', 'Biodiversity'] },
   { name: 'Mechanics', color: '#ff8a5c', topics: ['Forces and motion', 'Springs and pendulums', 'Simple machines', 'Fluids'] },
-  { name: 'Waves and sound', color: '#5cc8ff', topics: ['Wave interference', 'Sound and hearing', 'Doppler effect', 'Resonance'] },
 ];
 
 // Guided first quest: each step opens the screen where that discovery happens.

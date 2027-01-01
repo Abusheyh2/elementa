@@ -92,6 +92,12 @@ export const sfx = {
     tone(1319, { dur: 0.5, vol: 0.04, when: 0.38 });
     tone(659, { dur: 0.5, vol: 0.035, when: 0.38 });
   },
+  /** A steady tone that follows set(pitch in Hz, 0..1). Used to listen to waves. */
+  voice() {
+    const a = audio(); if (!a) return { set() {}, stop() {} };
+    const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; g.gain.value = 0; o.connect(g).connect(master); o.start();
+    return { set(f, l) { const t = a.currentTime; if (f) o.frequency.setTargetAtTime(f, t, 0.05); g.gain.setTargetAtTime(Math.min(1, l) * 0.09, t, 0.05); }, stop() { g.gain.setTargetAtTime(0, a.currentTime, 0.04); o.stop(a.currentTime + 0.3); } };
+  },
   hum() {
     const none = { setLevel() {}, stop() {} };
     if (muted) return none;
