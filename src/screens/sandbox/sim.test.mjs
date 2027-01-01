@@ -139,6 +139,9 @@ test('after a big blast the pressure settles smoothly, without a checkerboard', 
   const p = s.air.p; let sum = 0, n = 0; for (let y = 1; y < 55; y++) for (let x = 1; x < 99; x++) { const i = y * 100 + x, d = p[i] - (p[i - 1] + p[i + 1] + p[i - 100] + p[i + 100]) / 4; sum += d * d; n++; }
   assert.ok(Math.sqrt(sum / n) < 0.1, `roughness ${Math.sqrt(sum / n)}`); assert.ok(leak(s) < 1e-4);
 });
+test('the brush is a square of exactly the chosen size, from 1 to 20', () => {
+  for (let n = 1; n <= 20; n++) { const s = world(); s.brush('place', 200, 100, (n - 1) / 2, { mat: id('stone') }); const c = where(s, id('stone')), xs = c.map((p) => p[0]), ys = c.map((p) => p[1]); assert.equal(c.length, n * n, `size ${n}`); assert.equal(Math.max(...xs) - Math.min(...xs) + 1, n); assert.equal(Math.min(...xs), 200 - ((n - 1) >> 1)); assert.equal(Math.min(...ys), 100 - ((n - 1) >> 1)); s.brush('erase', 200, 100, (n - 1) / 2); assert.equal(s.live, 0); }
+});
 test('fill, undo and saves', () => {
   const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 0, 'an open basin is not filled'); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);
   const snap = s.snapshot(); s.brush('erase', 110, 210, 30); assert.equal(s.counts[id('water')], 0); s.restore(snap); assert.equal(s.counts[id('water')], 440); sane(s); run(s, 50); sane(s);

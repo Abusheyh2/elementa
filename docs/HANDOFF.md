@@ -91,3 +91,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Pressure noise fixed: dense air is harder to move (`air.js`), gas dots push smoothly, and the tint adapts its range |
 | Jan 1, 2027 | All views draw at most 60 times a second, from one shared clock (`src/ui/frames.js`), whatever the monitor |
 | Jan 1, 2027 | Speed menu in the top bar: Efficiency 24 Hz, Balanced 60 Hz, Performance as fast as the monitor. Movement follows real time everywhere |
+| Jan 1, 2027 | Sandbox brush is a square of 1 to 20 dots, picked with a slider |

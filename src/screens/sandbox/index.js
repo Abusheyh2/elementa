@@ -17,7 +17,7 @@ const TOOLS = [
   ['erase', 'Erase', 'E', 'Remove dots'], ['wind', 'Wind', 'W', 'Drag to blow the air along'], ['drag', 'Grab', 'D', 'Drag loose dots around'], ['mix', 'Mix', 'M', 'Stir dots together'],
   ['heat', 'Heat', 'H', 'Warm things up'], ['cool', 'Cool', 'C', 'Cool things down'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
 ];
-const SIZES = [0, 1, 2, 4, 7, 12], SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
+const MAX_SIZE = 20, SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
 const SFX_GAP = { boom: 300, fizz: 240, blip: 260, place: 110 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const C = (k) => `${Math.round(k - 273.15).toLocaleString('en-US')} °C`;
@@ -34,7 +34,7 @@ function mount(root, ctx, params = {}) {
   // A "hand" is what a mouse button draws with: a material, sometimes at a special temperature.
   const hand = (id, temp) => ({ id, temp });
   const slots = { a: hand(M.id('sand')), b: hand(M.id('water')) };
-  let active = 'a', tool = 'place', size = 2, view = 'normal', speed = 1, paused = false, dir = 0, group = 'powder', query = '', shown = null, pop = null, challenge = null, result = null;
+  let active = 'a', tool = 'place', size = Math.max(1, Math.min(MAX_SIZE, store.size | 0 || 5)), view = 'normal', speed = 1, paused = false, dir = 0, group = 'powder', query = '', shown = null, pop = null, challenge = null, result = null;
   let stroke = null, pointer = null, dead = false, waiting = false, oneStep = false, last = 0, raf = 0, sideKey = '';
   if (params.symbol && M.elId(params.symbol) && ctx.state.isUnlocked(params.symbol)) slots.a = hand(M.elId(params.symbol));
 
@@ -144,7 +144,7 @@ function mount(root, ctx, params = {}) {
   function renderBar() {
     const btn = (attr, v, label, on, title) => `<button class="btn small${on ? ' active' : ''}" data-${attr}="${v}" aria-pressed="${!!on}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
     bar.innerHTML = `<div class="g">${TOOLS.map(([id, n, k, t]) => btn('tool', id, n, tool === id, `${t} (${k})`)).join('')}</div>
-      <div class="g"><span class="lb">Size</span>${btn('act', 'smaller', '−', false, 'Smaller ([)')}<span class="lb" style="min-width:18px;text-align:center">${SIZES[size] * 2 + 1}</span>${btn('act', 'bigger', '+', false, 'Bigger (])')}</div>
+      <div class="g"><span class="lb">Size</span>${btn('act', 'smaller', '−', false, 'Smaller ([ or mouse wheel)')}<input type="range" class="pw-size" min="1" max="${MAX_SIZE}" value="${size}" aria-label="Brush size">${btn('act', 'bigger', '+', false, 'Bigger (] or mouse wheel)')}<output>${size}</output></div>
       <div class="g"><span class="lb">View</span>${VIEWS.map(([id, n], i) => btn('view', id, n, view === id, `${n} view (${i + 1})`)).join('')}</div>
       <div class="g">${btn('act', 'pause', paused ? 'Play' : 'Pause', paused, 'Pause (space)')}${paused ? btn('act', 'step', 'Step', false, 'One step (.)') : ''}${SPEEDS.map(([v, n]) => btn('speed', v, n, speed === v)).join('')}</div>
       <span class="grow"></span><div class="g"><button class="btn small" data-act="undo" title="Undo (Ctrl+Z)"${can[0] ? '' : ' disabled'}>Undo</button><button class="btn small" data-act="redo" title="Redo (Ctrl+Y)"${can[1] ? '' : ' disabled'}>Redo</button>${btn('act', 'fresh', 'Fresh air', false, 'Replace the air: 25 °C, 1 atm, 21% oxygen')}${btn('act', 'clear', 'Clear')}</div>
@@ -165,11 +165,13 @@ function mount(root, ctx, params = {}) {
       ${r?.won ? (next ? `<button class="btn small primary" data-scene="${next.id}">Next: ${esc(next.title)}</button>` : '') : `<button class="btn small" data-scene="${challenge.id}">Start again</button>${r ? '' : '<button class="btn small" data-act="hint">Hint</button>'}`}<button class="btn small" data-act="leave">${r?.won ? 'Keep playing' : 'Leave'}</button></div></div>`;
   }
   function openScene(id) { challenge = CHALLENGES.find((c) => c.id === id) || null; result = null; pop = null; hands = 0; cards.length = 0; paused = false; tell('scene', { name: id }); renderBar(); renderNote(); }
+  /** Brush size in dots, 1 to 20. Only the slider and its number change, so the slider can be dragged. */
+  function setSize(n) { size = store.size = Math.max(1, Math.min(MAX_SIZE, n)); persist(); const s = bar.querySelector('.pw-size'); if (s) { s.value = size; s.parentNode.querySelector('output').textContent = size; } drawTop(); }
   function setTool(t) { tool = t; renderBar(); drawTop(); }
 
   const ACT = {
     table: () => toggleTable(), swap: () => { [slots.a, slots.b] = [slots.b, slots.a]; renderPicker(); renderSide(); },
-    smaller: () => { size = Math.max(0, size - 1); renderBar(); drawTop(); }, bigger: () => { size = Math.min(SIZES.length - 1, size + 1); renderBar(); drawTop(); },
+    smaller: () => setSize(size - 1), bigger: () => setSize(size + 1),
     pause: () => { paused = !paused; renderBar(); }, step: () => { paused = true; oneStep = true; }, undo: () => tell('undo'), redo: () => tell('redo'),
     fresh: () => { tell('fresh'); ctx.toast('Fresh air let in'); }, clear: () => { challenge = null; renderNote(); tell('clear'); }, leave: () => { challenge = result = null; renderNote(); }, hint: () => ctx.toast(challenge.hint, 6000),
   };
@@ -191,14 +193,13 @@ function mount(root, ctx, params = {}) {
 
   // ---------------------------------------------------------------- drawing in the world
   const at = (e) => { const r = top.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
-  const radius = () => SIZES[size];
+  const radius = () => (size - 1) / 2;
   function drawTop() {
     tg.clearRect(0, 0, W, H); if (!pointer) return;
-    const [x, y] = pointer.map(Math.floor), r = tool === 'fill' ? 0 : radius() + (tool === 'wind' ? 6 : tool === 'drag' ? 2 : 0), s = stroke?.slot || active;
-    if (tool === 'line' && stroke) { tg.strokeStyle = colorOf(slots[s]); tg.lineWidth = r * 2 + 1; tg.globalAlpha = 0.6; tg.beginPath(); tg.moveTo(stroke.x0 + 0.5, stroke.y0 + 0.5); tg.lineTo(x + 0.5, y + 0.5); tg.stroke(); tg.globalAlpha = 1; }
+    const [x, y] = pointer.map(Math.floor), n = tool === 'fill' ? 1 : size, lo = (n - 1) >> 1, s = stroke?.slot || active;      // the square that the brush covers, see square() in sim.js
+    if (tool === 'line' && stroke) { const dx = x - stroke.x0, dy = y - stroke.y0, k = Math.max(1, Math.abs(dx), Math.abs(dy)); tg.fillStyle = colorOf(slots[s]); tg.globalAlpha = 0.6; for (let q = 0; q <= k; q++) { const a = Math.round(stroke.x0 + dx * q / k) - lo, b = Math.round(stroke.y0 + dy * q / k) - lo; tg.clearRect(a, b, n, n); tg.fillRect(a, b, n, n); } tg.globalAlpha = 1; }
     tg.fillStyle = tool === 'erase' ? '#ff5c5c' : tool === 'heat' ? '#ff8a5c' : tool === 'cool' || tool === 'wind' ? '#7fd0ff' : tool === 'spark' ? '#fff2a0' : '#ffffff';
-    if (r < 1) { tg.fillRect(x - 2, y, 1, 1); tg.fillRect(x + 2, y, 1, 1); tg.fillRect(x, y - 2, 1, 1); tg.fillRect(x, y + 2, 1, 1); return; }
-    for (let a = 0; a < 360; a += Math.max(3, 40 / r)) tg.fillRect(Math.round(x + Math.cos(a * Math.PI / 180) * (r + 0.5)), Math.round(y + Math.sin(a * Math.PI / 180) * (r + 0.5)), 1, 1);
+    const a = x - lo - 1, b = y - lo - 1; tg.fillRect(a, b, n + 2, 1); tg.fillRect(a, b + n + 1, n + 2, 1); tg.fillRect(a, b, 1, n + 2); tg.fillRect(a + n + 1, b, 1, n + 2);      // a frame just outside it
   }
   const opts = (slot, dx = 0, dy = 0) => { const h = slots[slot]; return { mat: h.id, temp: h.temp, dir: M.defs[h.id].key === 'fan' ? dir : 0, dx, dy }; };
   function send(x0, y0, x1, y1) { tell('stroke', { tool: tool === 'line' ? 'place' : tool, x0, y0, x1, y1, r: radius(), o: opts(stroke.slot, x1 - x0, y1 - y0) }); if (tool === 'place') play('place'); else if (tool === 'spark') play('blip'); }
@@ -214,7 +215,10 @@ function mount(root, ctx, params = {}) {
   const end = (e) => { if (!stroke || e.pointerId !== stroke.id) return; if (tool === 'line' && e.type === 'pointerup') { send(stroke.x0, stroke.y0, pointer[0], pointer[1]); ctx.sfx.place(); } stroke = null; if (e.pointerType !== 'mouse') pointer = null; drawTop(); };
   on(top, 'pointerup', end); on(top, 'pointercancel', end); on(top, 'pointerleave', () => { if (!stroke) { pointer = null; drawTop(); renderProbe(); } });
   on(top, 'contextmenu', (e) => e.preventDefault());
-  on(top, 'wheel', (e) => { e.preventDefault(); ACT[e.deltaY > 0 ? 'smaller' : 'bigger'](); }, { passive: false });
+  let rolled = 0;
+  on(top, 'wheel', (e) => { e.preventDefault(); rolled += e.deltaMode ? e.deltaY * 40 : e.deltaY; if (Math.abs(rolled) < 50) return; setSize(size - Math.sign(rolled)); rolled = 0; }, { passive: false });
+  on(bar, 'input', (e) => { if (e.target.matches('.pw-size')) setSize(+e.target.value); });
+  on(bar, 'pointerup', (e) => { if (e.target.matches('.pw-size')) e.target.blur(); });       // give the keys back to the world
   on(window, 'keydown', (e) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey) return;
     const k = e.key.toLowerCase();
