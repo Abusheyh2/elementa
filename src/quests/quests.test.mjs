@@ -11,6 +11,14 @@ for (const q of QUESTS) for (const s of q.steps) {
   if (s.go[1].experiment) assert.ok(ALL_BENCHES.some((b) => b.id === s.go[1].experiment), `${s.title}: bench exists`);
 }
 
+// the second quest listens for solved challenges that really exist, and runs to its end
+{
+  const LAB = { 'space/orbits': '../screens/space/orbits/content.js', 'space/plates': '../screens/space/plates/content.js', 'bio/ecology': '../screens/biology/ecology/content.js' };
+  let q = begin('build-a-world'); const steps = QUESTS.find((x) => x.id === 'build-a-world').steps;
+  for (const s of steps) { const { CHALLENGES } = await import(LAB[s.go[0]]); assert.ok(CHALLENGES.some((c) => c.id === s.go[1].challenge), s.title); q = predict(q, s.answer); const lab = `elementa.${s.go[0].split('/')[1]}.v1`; assert.equal(observe(q, 'lab-challenge', { lab, id: 'other' }), q); q = observe(q, 'lab-challenge', { lab, id: s.go[1].challenge }); assert.equal(q.phase, 'review', s.title); q = advance(q); }
+  assert.equal(q, null, 'the second quest ends');
+}
+
 // a full run, including things that must not count
 let p = begin('ore-to-rainbow');
 assert.equal(observe(p, 'refined', { symbol: 'Cu' }), p, 'nothing counts before the prediction');

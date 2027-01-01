@@ -2,21 +2,27 @@ import { QUESTS } from '../quests/quests.js';
 import { landscape, PICTURES } from './hubArt.js';
 import { nextFrame, cancelFrame } from '../ui/frames.js';
 
-// Home hub: every science as a card. Live sections open their tools;
-// future sections are one short roadmap line.
+// Home hub: the quests, a few things to try at once, and every science as a card.
 
-const COMING = [
-  { name: 'Earth science', color: '#c99a5b', topics: ['Rock cycle', 'Plate tectonics', 'Volcanoes', 'Weather and climate'] },
-];
-
-// Guided first quest: each step opens the screen where that discovery happens.
-const START = [
+// Things to try: five at a time, a new choice with every visit. Each one opens the screen where it happens.
+const IDEAS = [
   { title: 'Erupt a volcano', hint: 'Sandbox: watch the lava, then press "Heat"', go: 'chem/sandbox', params: { scene: 'volcano' } },
+  { title: 'Run a power plant', hint: 'Sandbox: set fire to the coal under the boiler', go: 'chem/sandbox', params: { scene: 'power' } },
   { title: 'Look inside an iron atom', hint: 'Elements: switch to "Electron cloud"', go: 'chem/elements', params: { symbol: 'Fe' } },
   { title: 'Create element 118', hint: 'Accelerator: fire calcium at californium', go: 'chem/accelerator', params: { symbol: 'Og' } },
-  { title: 'Split light into a rainbow', hint: 'Physics lab: turn the prism and watch the colors', go: 'physics/lab' },
-  { title: 'Zoom into a human cell', hint: 'Biology: Digestion, then down to microvilli', go: 'bio/explorer', params: { organism: 'human', topic: 'villi' } },
+  { title: 'Split light into a rainbow', hint: 'Engineering lab: turn the prism and watch the colors', go: 'physics/lab' },
+  { title: 'Cross a river', hint: 'Structure lab: ten bridge levels wait for you', go: 'physics/structures' },
+  { title: 'Ride a looping', hint: 'Motion lab: how high must the ball start?', go: 'physics/motion', params: { challenge: 'loop' } },
+  { title: 'Make waves disappear', hint: 'Wave tank: find the place where two waves cancel', go: 'physics/waves', params: { challenge: 'quiet' } },
+  { title: 'Zoom into a human cell', hint: 'Life explorer: Digestion, then down to microvilli', go: 'bio/explorer', params: { organism: 'human', topic: 'villi' } },
+  { title: 'Save an island', hint: 'Ecosystem: 20 rabbits and 45 hungry foxes', go: 'bio/ecology', params: { challenge: 'rescue' } },
+  { title: 'Breed a golden dragon', hint: 'Genetics lab: both parents are green', go: 'bio/genetics', params: { challenge: 'gold' } },
+  { title: 'Repair a broken gene', hint: 'Genetics lab: one wrong letter is enough', go: 'bio/genetics', params: { challenge: 'repair' } },
+  { title: 'Launch a planet', hint: 'Orbit lab: miss the star forever', go: 'space/orbits', params: { challenge: 'circle' } },
+  { title: 'Split a continent', hint: 'Plate lab: open a new ocean', go: 'space/plates', params: { challenge: 'open' } },
 ];
+const SHOWN = 5;
+let first = Math.floor(Math.random() * IDEAS.length);
 
 const CSS = `
 .hub { position:absolute; inset:0; overflow:auto; padding:24px 16px 40px; }
@@ -33,15 +39,17 @@ const CSS = `
   .hub-start .step, .hub-card { transition: transform .12s steps(3); } .hub-start .step:hover, .hub-card:hover { transform: translateY(-4px); }
 }
 @keyframes hub-in { from { opacity:0; transform:translateY(14px); } }
-.hub-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.hub-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 18px; }
 .hub-card { position:relative; display:flex; flex-direction:column; gap:10px; }
 .hub-card .bar { height: 6px; margin: -12px -14px 4px; }
 .hub-card .nm { font-family: var(--font-hd); font-size: 18px; }
 .hub-card p { margin:0; color: var(--c-soft); font-size: 14px; line-height: 1.5; }
 .hub-card .tools { display:flex; flex-wrap:wrap; gap:8px; margin-top: auto; padding-top: 6px; }
 .hub-start { margin: 0 0 22px; }
-.hub-quest { margin:0 0 22px; display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; border-color:var(--c-gold); }
-.hub-quest div { flex:1 1 300px; }
+.hub-start .top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; } .hub-start h3 { margin:0; }
+.hub .quests { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap:18px; margin:0 0 22px; }
+.hub-quest {  display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; border-color:var(--c-gold); }
+.hub-quest div { flex:1 1 220px; } .hub-quest p { font-size:15px; }
 .hub-quest h3 { margin:0 0 4px; }
 .hub-quest .q { font-size:20px; font-weight:500; }
 .hub-quest p { margin:4px 0 0; color:var(--c-soft); line-height:1.5; }
@@ -50,11 +58,6 @@ const CSS = `
 .hub-start .step .n { font-family: var(--font-hd); color: var(--c-gold); font-size: 18px; line-height: 1; }
 .hub-start .step .t { font-size: 14px; line-height: 1.35; }
 .hub-start .step .t small { display:block; color: var(--c-muted); font-size: 12px; margin-top: 3px; }
-.hub-road { margin-top: 24px; display:flex; flex-wrap:wrap; align-items:center; gap: 8px 20px; }
-.hub-road h3 { margin: 0; }
-.hub-road ul { display:flex; flex-wrap:wrap; gap: 6px 18px; margin:0; padding:0; list-style:none; font-size:14px; color:var(--c-soft); }
-.hub-road li { display:flex; align-items:center; gap:8px; }
-.hub-road i { width:8px; height:8px; }
 @media (max-width: 760px) { .hub { padding: 14px 12px 28px; } .hub-grid { grid-template-columns: minmax(0, 1fr); } }
 `;
 
@@ -90,36 +93,35 @@ export default {
         <p>${s.blurb}</p>
         <div class="tools">${s.screens.map((sc, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-go="${s.id}/${sc.id}">${sc.name}</button>`).join('')}</div>
       </div>`).join('');
-    const road = COMING.map((c) => `<li title="${c.topics.join(', ')}"><i style="background:${c.color}"></i>${c.name}</li>`).join('');
     root.innerHTML = `
       <div class="hub"><div class="hub-in">
         <div class="panel hub-hero"><canvas aria-hidden="true"></canvas><div class="txt"><h1>Elementa</h1><p class="lead">A visual lab for every science. Pick a field and start experimenting.</p></div><span class="spot" hidden></span></div>
         <div class="quests"></div>
         <div class="panel hub-start">
-          <h3>Or jump straight in</h3>
-          <div class="steps">${START.map((s, i) => `
-            <button class="btn step" data-go="${s.go}" data-params='${JSON.stringify(s.params || {})}'>
-              <span class="n">${i + 1}</span><span class="t">${s.title}<small>${s.hint}</small></span>
-            </button>`).join('')}</div>
+          <div class="top"><h3>Or jump straight in</h3><button class="btn small" data-other>Other ideas</button></div>
+          <div class="steps"></div>
         </div>
         <div class="hub-grid">${live}</div>
-        <div class="panel hub-road"><h3>On the roadmap</h3><ul>${road}</ul></div>
       </div></div>`;
     const drawQuests = () => {
       const p = ctx.quests.progress();
-      root.querySelector('.quests').innerHTML = QUESTS.map((q) => {
+      root.querySelector('.quests').innerHTML = QUESTS.map((q, i) => {
         const on = p?.id === q.id, done = ctx.state.questDone(q.id);
-        return `<div class="panel hub-quest"><div><h3>${on ? `Quest: step ${p.step + 1} of ${q.steps.length}` : done ? 'Quest: completed' : 'Start here: quest'}</h3>
+        return `<div class="panel hub-quest"><div><h3>${on ? `Quest: step ${p.step + 1} of ${q.steps.length}` : done ? 'Quest: completed' : i ? 'Quest' : 'Start here: quest'}</h3>
           <span class="q">${q.title}</span><p>${q.blurb}</p></div>
           <button class="btn primary" data-quest="${q.id}">${on ? 'Continue' : done ? 'Play again' : 'Start the quest'}</button></div>`;
       }).join('');
     };
     drawQuests();
+    const drawIdeas = () => { root.querySelector('.steps').innerHTML = Array.from({ length: SHOWN }, (_, i) => { const s = IDEAS[(first + i * 3) % IDEAS.length]; return `
+            <button class="btn step" data-go="${s.go}" data-params='${JSON.stringify(s.params || {})}'><span class="n">${i + 1}</span><span class="t">${s.title}<small>${s.hint}</small></span></button>`; }).join(''); };      // steps of 3 mix the sciences
+    drawIdeas(); first = (first + 1) % IDEAS.length;
     unsub = ctx.state.on('quest', drawQuests);
     animate(root, ctx);
     root.addEventListener('click', (e) => {
       const quest = e.target.closest('[data-quest]');
       if (quest) { ctx.sfx.click(); ctx.quests.play(quest.dataset.quest); return; }
+      if (e.target.closest('[data-other]')) { ctx.sfx.click(); drawIdeas(); first = (first + 1) % IDEAS.length; return; }
       const b = e.target.closest('[data-go]');
       if (b) {
         let params = {};

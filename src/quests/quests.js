@@ -55,6 +55,70 @@ export const QUESTS = [
     ],
     ending: 'Rock became metal, metal became a circuit, and the circuit made light that you took apart. That is chemistry and physics in one chain.',
   },
+  {
+    id: 'build-a-world',
+    title: 'Build a world',
+    blurb: 'Launch a planet, open its first ocean, bring life to an island, and watch that life change. About 15 minutes.',
+    steps: [
+      {
+        title: 'Give it an orbit',
+        ask: 'You are about to launch a planet sideways, past a star. If it goes round and round, what keeps it from falling into the star?',
+        options: [
+          { id: 'falls', text: 'Nothing. It falls all the time, but it keeps missing' },
+          { id: 'ends', text: 'The pull of the star does not reach that far' },
+          { id: 'push', text: 'Something pushes it outward' },
+        ],
+        answer: 'falls',
+        task: 'Drag to launch a planet into a nearly round orbit, and let it go round once.',
+        go: ['space/orbits', { challenge: 'circle' }],
+        when: (name, d) => name === 'lab-challenge' && d.lab === 'elementa.orbits.v1' && d.id === 'circle',
+        result: 'The star pulled on your planet the whole time, and the planet really fell. But it also moved sideways, so the star was never where it fell to. Stop the sideways motion, and it drops straight in.',
+      },
+      {
+        title: 'Open an ocean',
+        ask: 'Your planet has cooled, and there is one big continent. You pull it apart. What fills the gap between the two halves?',
+        options: [
+          { id: 'rock', text: 'New rock that rises from below' },
+          { id: 'water', text: 'Only water, in a very deep hole' },
+          { id: 'sand', text: 'Sand and mud from the land' },
+        ],
+        answer: 'rock',
+        task: 'Pull the plates apart until the new sea floor is 400 km wide.',
+        go: ['space/plates', { challenge: 'open' }],
+        when: (name, d) => name === 'lab-challenge' && d.lab === 'elementa.plates.v1' && d.id === 'open',
+        result: 'Hot rock rose at the ridge in the middle and became new sea floor, stripe after stripe. The water only fills the low place on top of it. All the sea floor of Earth was made this way, and none of it is older than about 200 million years.',
+      },
+      {
+        title: 'Bring life',
+        ask: 'An island in the new sea is green with grass. You will bring rabbits and foxes. Once they have lived there for years, how many will there be?',
+        options: [
+          { id: 'rabbits', text: 'Many more rabbits than foxes' },
+          { id: 'same', text: 'About the same number of both' },
+          { id: 'foxes', text: 'More foxes, because they are stronger' },
+        ],
+        answer: 'rabbits',
+        task: 'Settle the empty island so that both herds live for 4 years. Who should come first?',
+        go: ['bio/ecology', { challenge: 'settle' }],
+        when: (name, d) => name === 'lab-challenge' && d.lab === 'elementa.ecology.v1' && d.id === 'settle',
+        result: 'There were many rabbits for every fox. A fox needs a whole herd to live from, and the herd needs a whole meadow. At every step of a food chain most of the energy is used up for moving and keeping warm, so little is left for the next one.',
+      },
+      {
+        title: 'Let it change',
+        ask: 'The climate turns cold, and snow covers the ground. Years later most rabbits are light or white. How did that happen?',
+        options: [
+          { id: 'select', text: 'The lighter ones were caught less often and had more young' },
+          { id: 'turn', text: 'Every rabbit slowly turned whiter' },
+          { id: 'need', text: 'They grew white fur because they needed it' },
+        ],
+        answer: 'select',
+        task: 'Get the herd through the long winter, and watch the chart of the fur.',
+        go: ['bio/ecology', { challenge: 'white' }],
+        when: (name, d) => name === 'lab-challenge' && d.lab === 'elementa.ecology.v1' && d.id === 'white',
+        result: 'No rabbit ever changed its color. But the young ones differed a little, and the foxes caught those that stood out. So each generation was a bit lighter than the last. Nobody planned it. Charles Darwin called it natural selection.',
+      },
+    ],
+    ending: 'A falling planet, an ocean of new rock, a meadow with hunters and prey, and a herd that changed its color. It took your world a few minutes. Ours needed 4.5 billion years.',
+  },
 ];
 
 export const questById = (id) => QUESTS.find((q) => q.id === id) || null;
