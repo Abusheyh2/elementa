@@ -1,0 +1,81 @@
+# Elementa: handoff notes
+
+Everything needed to continue this project in a fresh session or with a new contributor.
+Read this first, then `CONTRACT.md` (rules and module APIs). Update both when something here stops being true.
+
+## Where things are
+
+| | |
+|---|---|
+| Live site | https://abusheyh2.github.io/elementa/ (GitHub Pages, deploys from `main` in 1 to 5 minutes) |
+| Working branch | `claude/upbeat-mendel-bm8ifb`; `main` is only updated when the owner says so |
+| Run locally | `python3 serve.py`, then open http://localhost:8080 |
+| Stack | plain ES modules, no build step, no dependencies to install; three.js r160 and fonts are in `vendor/` |
+
+## What it is
+
+A science game for students of about 14 to 18. The idea that holds it together: **learn science by causing it**. Make
+something happen, see why, use it to unlock the next thing. Labs connect to each other (ore, then a circuit, then a rainbow).
+
+| Screen | Route | What it does |
+|---|---|---|
+| Sandbox | `chem/sandbox` | 2D powder world: 50 materials, 118 elements, air pressure, heat, current, 6 scenes, 6 challenges |
+| Refinery | `chem/refinery` | extract elements from real sources, in 3D |
+| Elements | `chem/elements` | periodic table, real data, 3D atoms |
+| Accelerator | `chem/accelerator` | make superheavy elements |
+| Engineering lab | `physics/lab` | optics bench and circuit simulator; light links the two |
+| Structure lab | `physics/structures` | draw frames like in CAD, test with truck, wind, snow, earthquake; 5 missions |
+| Life explorer | `bio/explorer` | 52 organisms, 21 microscope scenes |
+| Journal | `journal` | every discovery, with hints for the missing ones |
+
+Across screens: quests (`src/quests/`), small achievements (`src/ui/overlay.js`), graphics setting (`src/ui/quality.js`),
+progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa.structures.v1`, `elementa.quality`).
+
+## Decisions worth keeping
+
+- **Discoveries are earned.** Nothing is awarded for what a screen shows by default. Ready-made designs and scenes award nothing until the player acts.
+- **Predict, do, compare.** Quests and Structure lab missions ask for a prediction first and explain afterwards.
+- **Correct science beats convenience.** Engines are tested against textbook formulas. Known simplifications are stated in the UI or below.
+- **Silkscreen (heading font) has capitals only.** Never use it for symbols, formulas or units: Co would read CO, µm would read µM.
+- **Small achievements, top right, never blocking.** Full texts live in the Journal. The owner asked for this explicitly.
+- **Weak computers matter.** Draw only when something changes; WebGL views adapt their resolution; "low" is meant for old PCs.
+- **The sandbox follows two references** the owner chose: Powder Game 2 (free dots, air, pressure) and Sandboxels (temperature, categories, info). No code, art or names were copied. Left out on purpose: stickmen, animals, online sharing.
+- **The old 3D sandbox was removed** in `73e2f82` and only exists in git history.
+
+## Known simplifications
+
+- Sandbox current runs as pulses, not as a closed circuit; real circuits are in the Engineering lab. Time is compressed.
+- Beta decay cannot happen in the sandbox (no light element decays fast enough), so the journal does not list it.
+- Structure lab bars snap at their strength limit; real steel would bend first. It is a 2D slice 3 m deep.
+
+## How to check your work
+
+```bash
+for t in $(git ls-files '*.test.mjs'); do node $t > /dev/null && echo "pass $t" || echo "FAIL $t"; done
+node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slows the page, not web workers
+```
+
+- Look at the screen in a real browser too, on desktop (1366x768) and phone (390x844). Most bugs so far were only visible there.
+- The dev server logs a few 404s for biology folders (it looks for directory listings). They are harmless.
+- GitHub Pages skips files that start with `_` unless `.nojekyll` exists. Keep that file.
+- After publishing, compare the live files with the repository before saying it works; deployment can lag.
+
+## Not done yet, in the suggested order
+
+1. Watch classmates play without helping them, then fix what confuses them.
+2. Try a real old laptop on "Graphics: low", and a real phone.
+3. Play all sandbox challenges and Structure lab missions 2 to 5 by hand. Tests prove they can be solved, not that they are fun.
+4. A second quest that uses the Structure lab or the new sandbox.
+5. One new science at a time. Mechanics was the suggested first one.
+
+Smaller ideas: shareable links for structures and sandbox worlds, periodic table cells are small on phones (about 19 px).
+
+## Log
+
+| When | What |
+|---|---|
+| Nov 29, 2026 | First version: chemistry, physics, biology |
+| Jan 1, 2027 | Readable fonts, journal, first quest, small achievements |
+| Jan 1, 2027 | Structure lab, speed work for old PCs, phone layout, contrast |
+| Jan 1, 2027 | 2D powder sandbox replaces the 3D one |
+| Jan 1, 2027 | In progress: interface shifts while a button is held (`.btn:active` changes padding, so the button grows); the Spark tool shows nothing |
