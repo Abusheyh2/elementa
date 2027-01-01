@@ -6,7 +6,7 @@ against the API below; do not edit the other area's files.
 
 ## The game (one paragraph)
 Elementa is an educational 3D sandbox about the periodic table. Four screens:
-- **Sandbox** — 3D voxel world (48×48×48). Drop materials/elements, watch real-ish physics and
+- **Sandbox** — 2D powder world (400×224 dots). Drop materials/elements, watch real-ish physics and
   chemistry (falling sand, flowing liquids, heat transfer, phase changes, reactions). New reactions
   trigger discovery cards.
 - **Refinery** — separate 3D diorama menu where the player extracts an element from its source
@@ -159,6 +159,10 @@ signals are `refined {symbol, auto}`, `bulb-lit {circuit}` and `rainbow {bench}`
 
 **Speed**: WebGL views use `createAdaptive` from `src/ui/quality.js` (resolution follows the frame rate) and draw only
 when something changed. Measure with `node tools/perf.mjs`; an idle screen should show 0 renders.
+
+**Sandbox** (`src/screens/sandbox/`): a 2D world of free-moving dots on a coarse air grid (see `docs/superpowers/specs`).
+`materials.js` (data), `sim.js`, `air.js`, `paint.js`, `scenes.js`, `challenges.js` and `guide.js` are DOM-free and tested; the
+world runs in `sim.worker.js`. A new material needs a table row, a guide text and, if it reacts, a rule in `react()`.
 
 **Structure lab** (`src/screens/physics/structures/`): `engine.js` is a 2D frame solver (corotational beam elements,
 implicit steps), `trial.js` runs one test, `model.js` holds editing, templates and missions, `content.js` the texts.

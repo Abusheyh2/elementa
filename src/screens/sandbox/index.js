@@ -1,375 +1,246 @@
-// Sandbox screen: 3D voxel falling-sand world. UI + glue between the sim worker and the three.js view.
-import { buildMaterials } from './materials.js';
-import { W, H, D, BRUSH_RADII } from './grid.js';
-import { TEMP_STOPS } from './mesher.js';
-import { createView } from './renderer.js';
-import { raycastGrid, rayPlaneCell } from './pick.js';
+// Sandbox screen: a 2D powder world. This file is the interface; the world itself runs in sim.worker.js.
+// Route: chem/sandbox. params: { symbol } puts an element in hand, { scene } opens a scene or challenge.
+import { buildMaterials, GROUPS, SPECIALS, KIND, AMBIENT } from './materials.js';
+import { AC } from './air.js';
 import { describeEvent } from './discoveries.js';
+import { guideFor, partners, between, byRef } from './guide.js';
+import { SCENES } from './scenes.js';
+import { CHALLENGES } from './challenges.js';
+import { createPeriodicTable } from '../../ui/periodicTable.js';
+import { getQuality } from '../../ui/quality.js';
 import { CSS } from './style.js';
 
-const DIMS = [W, H, D];
-const BRUSH_MS = 60;          // repeat rate while the mouse button is held
-const CARD_GAP_MS = 3500;     // min gap between discovery cards
-const SFX_GAP = { boom: 350, fizz: 260, blip: 160, place: 90, pour: 400 };
+const W = 400, H = 224, KEY = 'elementa.sandbox.v1';
 const TOOLS = [
-  { id: 'place', label: 'Place', key: 'Q' },
-  { id: 'erase', label: 'Erase', key: 'E' },
-  { id: 'heat', label: 'Heat', key: 'H' },
-  { id: 'cool', label: 'Cool', key: 'C' },
+  ['place', 'Draw', 'B', 'Draw with the material of the button you press'], ['line', 'Line', 'L', 'Draw a straight line'], ['fill', 'Fill', 'F', 'Fill a closed space'],
+  ['erase', 'Erase', 'E', 'Remove dots'], ['wind', 'Wind', 'W', 'Drag to blow the air along'], ['drag', 'Grab', 'D', 'Drag loose dots around'], ['mix', 'Mix', 'M', 'Stir dots together'],
+  ['heat', 'Heat', 'H', 'Warm things up'], ['cool', 'Cool', 'C', 'Cool things down'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
 ];
-const SPEEDS = [0.25, 0.5, 1, 2];  // multiples of the calm default tick rate
-const CURSOR_COLOR = { place: '#ffd166', erase: '#ff5c5c', heat: '#ff8a5c', cool: '#7fd0ff' };
-
-let active = null;
-
-export default {
-  id: 'sandbox',
-  mount(root, ctx, params) {
-    active?.destroy();
-    active = mountSandbox(root, ctx, params || {});
-  },
-  unmount() {
-    active?.destroy();
-    active = null;
-  },
-};
-
+const SIZES = [0, 1, 2, 4, 7, 12], SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
+const SFX_GAP = { boom: 300, fizz: 240, blip: 160, place: 110 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const C = (k) => `${Math.round(k - 273.15).toLocaleString('en-US')} °C`;
+const STATE = { [KIND.SOLID]: 'Solid', [KIND.CHUNK]: 'Solid', [KIND.POWDER]: 'Powder', [KIND.LIQUID]: 'Liquid', [KIND.GAS]: 'Gas', [KIND.FIRE]: 'Flame' };
 
-function mountSandbox(root, ctx, params) {
+let stop = null;
+
+function mount(root, ctx, params = {}) {
   const M = buildMaterials(ctx.ELEMENTS);
-  const cleanups = [];
-  const on = (el, ev, fn, opts) => { el.addEventListener(ev, fn, opts); cleanups.push(() => el.removeEventListener(ev, fn, opts)); };
+  const offs = [], on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); offs.push(() => el.removeEventListener(ev, fn, o)); };
+  const store = { done: [], recent: [], slots: [null, null, null], ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })() };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch (_) { return false; } };
 
-  // ------------------------------------------------------------ state
-  const ui = {
-    tool: 'place', brush: 1, view: 'normal', paused: false, tab: 'materials', speed: 1,
-    matId: M.id('sand'),
-  };
-  if (params.symbol && M.elId(params.symbol) && ctx.state.isUnlocked(params.symbol)) {
-    ui.matId = M.elId(params.symbol); ui.tab = 'elements';
-  }
-  // occupancy from the worker: 0 air, 1 gas (see-through), 2 solid/liquid. Used for picking.
-  const grid = { occ: new Uint8Array(W * H * D), ready: false, probe: null };
-  let probeIdx = -1;
-  let pointer = null;      // { x, y } last client position over the canvas
-  let stroke = null;       // active left-button stroke
-  let hoverDirty = true;
-  let raf = 0;
-  let destroyed = false;
-  const cardQueue = [];
-  const queued = new Set();
-  let lastCard = 0;
-  const lastSfx = {};
+  // A "hand" is what a mouse button draws with: a material, sometimes at a special temperature.
+  const hand = (id, temp) => ({ id, temp });
+  const slots = { a: hand(M.id('sand')), b: hand(M.id('water')) };
+  let active = 'a', tool = 'place', size = 2, view = 'normal', speed = 1, paused = false, dir = 0, group = 'powder', query = '', shown = null, pop = null, challenge = null, result = null;
+  let stroke = null, pointer = null, dead = false, waiting = false, oneStep = false, last = 0, raf = 0, sideKey = '';
+  if (params.symbol && M.elId(params.symbol) && ctx.state.isUnlocked(params.symbol)) slots.a = hand(M.elId(params.symbol));
 
-  // ------------------------------------------------------------ DOM
-  const style = document.createElement('style');
-  style.textContent = CSS;
-  root.appendChild(style);
-  const wrap = document.createElement('div');
-  wrap.className = 'sbx';
-  wrap.innerHTML = `
-    <div class="sbx-canvas"></div>
-    <div class="panel sbx-tools">
-      <div class="title">Tools</div>
-      <div class="sbx-grid2">${TOOLS.map((t) => `<button class="btn small" data-tool="${t.id}" title="${t.label} (${t.key})">${t.label}</button>`).join('')}</div>
-      <div class="title">Brush</div>
-      <div class="sbx-row">${[1, 2, 3].map((n) => `<button class="btn small" data-brush="${n}" title="Brush radius ${BRUSH_RADII[n - 1]} (${n})">${n}</button>`).join('')}</div>
-      <div class="title">View</div>
-      <div class="sbx-row"><button class="btn small" data-view="normal">Normal</button><button class="btn small" data-view="temp" title="Temperature view (T)">Heat</button></div>
-      <div class="title">Speed</div>
-      <div class="sbx-row sbx-speed">${SPEEDS.map((v) => `<button class="btn small" data-speed="${v}" title="Simulation speed ${v}x">${v === 0.25 ? '¼' : v === 0.5 ? '½' : v}×</button>`).join('')}</div>
-      <div class="title">World</div>
-      <div class="sbx-grid2">
-        <button class="btn small" data-act="pause" title="Pause (P)">Pause</button>
-        <button class="btn small" data-act="clear">Clear</button>
-      </div>
-      <button class="btn small primary" data-act="volcano">Volcano demo</button>
-      <button class="btn small" data-act="reset">Starter scene</button>
-    </div>
-    <div class="panel sbx-info">
-      <div class="sbx-hover"><span class="sbx-sw"></span><span class="sbx-hname">Point at something</span></div>
-      <div class="sbx-htemp"></div>
-      <div class="sbx-stats"></div>
-    </div>
-    <div class="panel sbx-legend" hidden>
-      <div class="title">Temperature</div>
-      <div class="sbx-ramp"></div>
-      <div class="sbx-ramp-lbl"><span>-270 °C</span><span>25</span><span>700</span><span>4000+</span></div>
-    </div>
-    <div class="sbx-help">Left: use tool · Right-drag: rotate · Middle-drag: pan · Wheel: zoom · Q/E/H/C tools · 1-3 brush · T heat view · P pause</div>
-    <div class="panel sbx-hotbar">
-      <div class="sbx-tabs">
-        <button class="btn small" data-tab="materials">Materials</button>
-        <button class="btn small" data-tab="elements">Elements</button>
-        <span class="sbx-sel"></span>
-      </div>
-      <div class="sbx-tiles"></div>
-      <div class="sbx-hint"></div>
-    </div>`;
+  const style = document.createElement('style'); style.textContent = CSS; root.appendChild(style);
+  const wrap = document.createElement('div'); wrap.className = 'pw';
+  wrap.innerHTML = `<div class="panel pw-pick"><div class="pw-tabs"></div><div class="pw-menu"></div><div class="pw-tiles"></div></div>
+    <div class="pw-world"><canvas class="dots" width="${W}" height="${H}"></canvas><canvas class="glow" width="${W / AC}" height="${H / AC}"></canvas><canvas class="top" width="${W}" height="${H}" tabindex="0" aria-label="Powder world"></canvas><div class="pw-note" role="status"></div></div>
+    <div class="panel pw-side"></div><div class="panel pw-tools"></div><div class="panel pw-pt" hidden></div>`;
   root.appendChild(wrap);
-  const $ = (sel) => wrap.querySelector(sel);
-  const canvasHost = $('.sbx-canvas');
-  const tilesEl = $('.sbx-tiles');
-  const hintEl = $('.sbx-hint');
-  const selEl = $('.sbx-sel');
-  const hName = $('.sbx-hname'), hTemp = $('.sbx-htemp'), hSw = $('.sbx-sw'), statsEl = $('.sbx-stats');
-  const legend = $('.sbx-legend');
+  const $ = (s) => wrap.querySelector(s), tabs = $('.pw-tabs'), tiles = $('.pw-tiles'), world = $('.pw-world'), top = $('.top'), side = $('.pw-side'), bar = $('.pw-tools'), ptBox = $('.pw-pt'), menu = $('.pw-menu'), note = $('.pw-note');
+  const g = $('.dots').getContext('2d'), gg = $('.glow').getContext('2d'), tg = top.getContext('2d');
+  tabs.innerHTML = `<input type="search" placeholder="Search materials" aria-label="Search materials (/)"><span style="display:contents"></span>`;
+  const search = tabs.querySelector('input'), tabBox = tabs.querySelector('span');
 
-  // stepped legend gradient matching the heat-view ramp
-  {
-    const n = TEMP_STOPS.length - 1;
-    const parts = TEMP_STOPS.map((s, i) => `${s[1]} ${(i / (n + 1)) * 100}% ${((i + 1) / (n + 1)) * 100}%`);
-    $('.sbx-ramp').style.background = `linear-gradient(90deg, ${parts.join(', ')})`;
-  }
-
-  // ------------------------------------------------------------ 3D view + worker
-  const view = createView(canvasHost);
+  // ---------------------------------------------------------------- worker
   const worker = new Worker(new URL('./sim.worker.js', import.meta.url), { type: 'module' });
-  worker.onerror = (e) => { console.error('Sandbox worker error', e.message || e); };
-  worker.onmessage = (e) => {
-    const d = e.data;
-    if (destroyed) return;
-    if (d.type === 'probe') { setProbe(d.probe); return; }
-    if (d.type !== 'frame') return;
-    const set = d.set;
-    view.applyFrame(set, d.counts);
-    grid.occ.set(set.occ);
-    grid.ready = true;
-    hoverDirty = true;
-    setProbe(d.probe);
-    const st = d.stats;
-    statsEl.textContent = `${st.voxels.toLocaleString('en-US')} voxels · sim ${st.ms.toFixed(1)} ms · mesh ${st.meshMs.toFixed(1)} ms${st.paused ? ' · paused' : ''}`;
-    if (d.events?.length) handleEvents(d.events);
-    // hand the buffers back for reuse
-    worker.postMessage({ type: 'recycle', set }, [set.litP, set.litC, set.glowP, set.glowC, set.transP, set.transC, set.occ].map((a) => a.buffer));
+  const tell = (type, o = {}) => worker.postMessage({ type, ...o });
+  let pixels = new ArrayBuffer(W * H * 4), glow = new ArrayBuffer(W / AC * H / AC * 4), glowOn = false, probe = null, stats = null, can = [0, 0];
+  worker.onerror = (e) => { console.error('Sandbox worker:', e.message || e); note.innerHTML = '<div class="pw-goal lost">The sandbox could not start. Reload the page to try again.</div>'; };
+  worker.onmessage = ({ data: d }) => {
+    if (dead) return;
+    if (d.type === 'frame') {
+      waiting = false; pixels = d.pixels; if (d.glow) glow = d.glow;
+      g.putImageData(new ImageData(new Uint8ClampedArray(pixels), W, H), 0, 0);
+      if (d.glow && (d.lit || glowOn)) gg.putImageData(new ImageData(new Uint8ClampedArray(glow), W / AC, H / AC), 0, 0); else if (!d.glow && glowOn) gg.clearRect(0, 0, W, H);
+      glowOn = !!(d.glow && d.lit); probe = d.probe; stats = d.stats; if (can[0] !== d.can[0] || can[1] !== d.can[1]) { can = d.can; renderBar(); }
+      if (d.events.length) events(d.events); renderProbe();
+    } else if (d.type === 'filled') { if (d.n) { ctx.sfx.place(); } else ctx.toast('Fill needs a closed empty space'); }
+    else if (d.type === 'saved') { store.slots[d.slot] = { json: d.json, dots: d.dots, when: new Date().toLocaleDateString() }; if (persist()) ctx.toast('World saved'); else { store.slots[d.slot] = null; ctx.toast('No room left in this browser to save'); } renderPop(); }
+    else if (d.type === 'loaded') ctx.toast(d.ok ? 'World loaded' : 'This save could not be opened');
+    else if (d.type === 'challenge') { result = d; if (d.won) { ctx.sfx.unlock(); if (!store.done.includes(d.id)) { store.done.push(d.id); persist(); } } else ctx.sfx.miss(); renderNote(); }
   };
-  worker.postMessage({ type: 'init', elements: ctx.ELEMENTS, scene: 'default' });
+  tell('init', { elements: ctx.ELEMENTS, scene: 'starter' });
 
-  const ro = new ResizeObserver(() => view.resize(root.clientWidth, root.clientHeight));
-  ro.observe(root);
-  view.resize(root.clientWidth, root.clientHeight);
-
-  // ------------------------------------------------------------ discoveries + sound
-  function playSfx(name) {
-    const now = performance.now();
-    if (now - (lastSfx[name] || 0) < (SFX_GAP[name] || 200)) return;
-    lastSfx[name] = now;
-    const fn = ctx.sfx[name];
-    if (typeof fn === 'function') fn.call(ctx.sfx);
-  }
-
-  function handleEvents(events) {
-    for (const [code, arg] of events) {
-      if (code === 'sfx') { playSfx(arg); continue; }
-      const card = describeEvent(code, arg, ctx);
-      if (!card || queued.has(card.id) || ctx.state.hasDiscovery(card.id)) continue;
-      if (cardQueue.length >= 6) continue; // it will fire again later
-      queued.add(card.id);
-      cardQueue.push(card);
+  const heard = {};
+  const play = (n) => { const t = performance.now(); if (t - (heard[n] || 0) < (SFX_GAP[n] || 200)) return; heard[n] = t; ctx.sfx[n]?.(); };
+  const cards = []; let lastCard = -9999;
+  function events(list) {
+    for (const [code, arg] of list) {
+      if (code === 'sfx') { play(arg); continue; }
+      const c = describeEvent(code, arg, ctx);
+      if (c && !ctx.state.hasDiscovery(c.id) && cards.length < 6 && !cards.some((x) => x.id === c.id) && hands > 0) cards.push(c);   // earned only after the player did something
     }
   }
+  const touch = matchMedia('(pointer: coarse)').matches;
+  let hands = 0;      // strokes made in this world
+  function showCards(now) { if (!cards.length || now - lastCard < 1800) return; const c = cards.shift(); lastCard = now; if (ctx.state.discover(c.id)) { ctx.showDiscovery(c); play(c.sound || 'place'); } }
 
-  function pumpCards(now) {
-    if (!cardQueue.length || now - lastCard < CARD_GAP_MS) return;
-    const card = cardQueue.shift();
-    queued.delete(card.id);
-    lastCard = now;
-    if (ctx.state.discover(card.id)) {
-      ctx.showDiscovery({ title: card.title, subtitle: card.subtitle, text: card.text, equation: card.equation, color: card.color });
-      playSfx(card.sound || 'place');
-    }
-  }
-
-  // ------------------------------------------------------------ hotbar
-  function tileHtml(d) {
-    const on = d.id === ui.matId ? ' on' : '';
-    if (d.element) {
-      return `<div class="tile sbx-el${on}" data-mat="${d.id}" title="${esc(d.name)}" style="box-shadow: inset 0 4px 0 ${esc(d.color)}"><b>${esc(d.sym)}</b><span>${d.element.z}</span></div>`;
-    }
-    return `<div class="tile sbx-tile${on}" data-mat="${d.id}" title="${esc(d.name)}"><i style="background:${esc(d.color)}"></i><span>${esc(d.name)}</span></div>`;
-  }
-
-  function renderHotbar() {
-    wrap.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
-    if (ui.tab === 'materials') {
-      tilesEl.innerHTML = M.hotbar().map(tileHtml).join('');
-      hintEl.textContent = 'Materials behave by their real properties: density, melting and boiling points, conductivity.';
-    } else {
-      const unlocked = new Set(ctx.state.unlocked());
-      const els = ctx.ELEMENTS.filter((e) => unlocked.has(e.symbol) && M.elId(e.symbol));
-      tilesEl.innerHTML = els.map((e) => tileHtml(M.defs[M.elId(e.symbol)])).join('') ||
-        '<span class="muted">No elements available yet.</span>';
-      const locked = Math.max(0, ctx.ELEMENTS.length - els.length);
-      hintEl.textContent = locked ? `${locked} locked. Unlock more in the Refinery and Accelerator.` : 'All 118 elements unlocked.';
-    }
-    renderSelection();
-  }
-
-  function renderSelection() {
-    const d = M.defs[ui.matId];
-    selEl.innerHTML = d ? `Selected: <span style="color:var(--c-gold)">${esc(d.name)}</span>` : '';
-    tilesEl.querySelectorAll('.tile').forEach((t) => t.classList.toggle('on', +t.dataset.mat === ui.matId));
-  }
-
-  function renderTools() {
-    wrap.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === ui.tool));
-    wrap.querySelectorAll('[data-brush]').forEach((b) => b.classList.toggle('active', +b.dataset.brush === ui.brush));
-    wrap.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === ui.view));
-    wrap.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('active', +b.dataset.speed === ui.speed));
-    const p = $('[data-act="pause"]');
-    p.textContent = ui.paused ? 'Resume' : 'Pause';
-    p.classList.toggle('on', ui.paused);
-    legend.hidden = ui.view !== 'temp';
-    hoverDirty = true;
-  }
-
-  const setTool = (t) => { ui.tool = t; renderTools(); };
-  const setBrush = (n) => { ui.brush = n; renderTools(); };
-  const setView = (v) => { ui.view = v; worker.postMessage({ type: 'view', mode: v }); renderTools(); };
-  const setPaused = (p) => { ui.paused = p; worker.postMessage({ type: 'pause', paused: p }); renderTools(); };
-  // nobody can see a hidden tab: stop the simulation from using the CPU (and from running ahead)
-  on(document, 'visibilitychange', () => worker.postMessage({ type: 'pause', paused: document.hidden || ui.paused }));
-
-  on(wrap, 'click', (e) => {
-    const b = e.target.closest('button, .tile');
-    if (!b || !wrap.contains(b)) return;
-    if (b.dataset.tool) { setTool(b.dataset.tool); ctx.sfx.click(); }
-    else if (b.dataset.brush) { setBrush(+b.dataset.brush); ctx.sfx.click(); }
-    else if (b.dataset.view) { setView(b.dataset.view); ctx.sfx.click(); }
-    else if (b.dataset.speed) { ui.speed = +b.dataset.speed; worker.postMessage({ type: 'speed', speed: ui.speed }); renderTools(); ctx.sfx.click(); }
-    else if (b.dataset.tab) { ui.tab = b.dataset.tab; renderHotbar(); ctx.sfx.click(); }
-    else if (b.dataset.mat) { ui.matId = +b.dataset.mat; setTool('place'); renderSelection(); ctx.sfx.blip(520); }
-    else if (b.dataset.act === 'pause') { setPaused(!ui.paused); ctx.sfx.click(); }
-    else if (b.dataset.act === 'clear') { worker.postMessage({ type: 'clear' }); ctx.sfx.click(); }
-    else if (b.dataset.act === 'volcano') {
-      worker.postMessage({ type: 'scene', name: 'volcano' });
-      if (ui.paused) setPaused(false);
-      ctx.sfx.pour(); ctx.toast('Volcano demo: watch the lava reach the lake');
-    } else if (b.dataset.act === 'reset') { worker.postMessage({ type: 'scene', name: 'default' }); ctx.sfx.click(); }
-  });
-
-  cleanups.push(ctx.state.on('unlock', () => { if (ui.tab === 'elements') renderHotbar(); }));
-
-  // ------------------------------------------------------------ picking
-  const blocks = (i) => grid.occ[i] === 2;
-  const nonEmpty = (i) => grid.occ[i] !== 0;
-  const cellIndex = (c) => c[0] + c[2] * W + c[1] * W * D;
-  const radius = () => BRUSH_RADII[ui.brush - 1] ?? 1;
-
-  /** Target cell for the current tool at a screen point (null if none). */
-  function targetAt(x, y, lock) {
-    if (!grid.ready) return null;
-    const { o, d } = view.rayAt(x, y);
-    if (ui.tool === 'place') {
-      if (lock) return { cell: rayPlaneCell(DIMS, o, d, lock.axis, lock.coord), normal: null };
-      const h = raycastGrid(DIMS, blocks, o, d);
-      return h && h.place ? { cell: h.place, normal: h.normal } : null;
-    }
-    const h = raycastGrid(DIMS, nonEmpty, o, d);
-    if (!h) return null;
-    return { cell: h.hit || h.place, normal: h.normal };
-  }
-
-  function applyBrush() {
-    if (!stroke || !pointer) return;
-    let t = targetAt(pointer.x, pointer.y, stroke.lock);
-    if (!t || !t.cell) return;
-    if (ui.tool === 'place' && !stroke.lock && t.normal) {
-      // lock painting to the layer we started on, so dragging doesn't build a tower toward the camera
-      const axis = t.normal[0] ? 0 : t.normal[1] ? 1 : 2;
-      stroke.lock = { axis, coord: t.cell[axis] };
-    }
-    const [x, y, z] = t.cell;
-    worker.postMessage({ type: 'brush', tool: ui.tool, x, y, z, r: radius(), mat: ui.matId });
-    if (ui.tool === 'place') playSfx('place');
-    stroke.last = performance.now();
-  }
-
-  function updateHover() {
-    hoverDirty = false;
-    if (!pointer || !grid.ready) {
-      view.setCursor(null);
-      if (probeIdx !== -1) { probeIdx = -1; worker.postMessage({ type: 'probe', i: -1 }); }
-      renderProbe();
+  // ---------------------------------------------------------------- picker
+  const nameOf = (h) => (h.temp ? SPECIALS.find((s) => M.elId(s[1]) === h.id && s[2] === h.temp)?.[0] : null) || M.defs[h.id].name;
+  const colorOf = (h) => (h.temp ? SPECIALS.find((s) => M.elId(s[1]) === h.id)?.[4] : null) || M.defs[h.id].color;
+  const same = (a, b) => a.id === b.id && (a.temp || 0) === (b.temp || 0);
+  const tile = (h) => `<button class="btn pw-tile${same(h, slots.a) ? ' a' : ''}${same(h, slots.b) ? ' b' : ''}" data-mat="${h.id}" data-temp="${h.temp || ''}"><i style="background:${esc(colorOf(h))}"></i>${esc(nameOf(h))}</button>`;
+  function renderPicker() {
+    tabBox.innerHTML = `${GROUPS.map(([k, n]) => `<button class="btn small${!query && group === k ? ' active' : ''}" data-group="${k}" aria-pressed="${!query && group === k}">${n}</button>`).join('')}
+      <button class="btn small${ptBox.hidden ? '' : ' active'}" data-act="table" aria-expanded="${!ptBox.hidden}">Elements ▾</button>${store.recent.length ? `<button class="btn small${!query && group === 'recent' ? ' active' : ''}" data-group="recent">Recent</button>` : ''}`;
+    let list;
+    if (query) {
+      const q = query.toLowerCase(), hit = (n) => n.toLowerCase().includes(q);
+      list = M.defs.filter((d) => d && !d.element && d.g && hit(d.name)).map((d) => hand(d.id));
+      list.push(...SPECIALS.filter((s) => hit(s[0]) && M.elId(s[1])).map((s) => hand(M.elId(s[1]), s[2])), ...ctx.ELEMENTS.filter((e) => ctx.state.isUnlocked(e.symbol) && (hit(e.name) || e.symbol.toLowerCase() === q)).map((e) => hand(M.elId(e.symbol))));
+      const locked = ctx.ELEMENTS.filter((e) => !ctx.state.isUnlocked(e.symbol) && (hit(e.name) || e.symbol.toLowerCase() === q)).slice(0, 4);
+      tiles.innerHTML = list.slice(0, 40).map(tile).join('') + locked.map((e) => `<button class="btn pw-tile" data-locked="${e.symbol}" style="color:var(--c-muted)">${esc(e.name)} (locked)</button>`).join('') || '<span class="muted">Nothing with that name.</span>';
       return;
     }
-    const t = stroke && ui.tool === 'place' ? targetAt(pointer.x, pointer.y, stroke.lock) : targetAt(pointer.x, pointer.y, null);
-    view.setCursor(t?.cell || null, radius(), CURSOR_COLOR[ui.tool]);
-    // readout: first non-empty voxel under the cursor (gases included); values come from a worker probe
-    const { o, d } = view.rayAt(pointer.x, pointer.y);
-    const h = raycastGrid(DIMS, nonEmpty, o, d);
-    const i = h ? cellIndex(h.hit || h.place) : -1;
-    if (i !== probeIdx) { probeIdx = i; grid.probe = null; worker.postMessage({ type: 'probe', i }); }
+    if (group === 'recent') list = store.recent.map(([k, t]) => hand(byRef(M, k)?.id, t)).filter((h) => h.id);
+    else list = [...M.inGroup(group).map((d) => hand(d.id)), ...SPECIALS.filter((s) => s[3] === group && M.elId(s[1]) && ctx.state.isUnlocked(s[1])).map((s) => hand(M.elId(s[1]), s[2]))];
+    tiles.innerHTML = list.map(tile).join('');
+  }
+  function take(h, slot = active) {
+    slots[slot] = h; const d = M.defs[h.id], key = d.element ? `@${d.sym}` : d.key;
+    store.recent = [[key, h.temp], ...store.recent.filter(([k, t]) => k !== key || t !== h.temp)].slice(0, 12); persist();
+    if (!['place', 'line', 'fill'].includes(tool)) setTool('place');
+    shown = null; ctx.sfx.blip(520); renderPicker(); renderSide();
+  }
+  let table = null;
+  function toggleTable(openIt = ptBox.hidden) {
+    ptBox.hidden = !openIt;
+    if (openIt && !table) { ptBox.innerHTML = '<p class="muted" style="margin:0 0 8px;font-size:14px">Pick an element. Locked ones open the periodic table, where you can unlock them.</p>'; table = createPeriodicTable(ctx, { compact: true, onSelect: (s) => { if (ctx.state.isUnlocked(s)) { take(hand(M.elId(s))); toggleTable(false); } else ctx.go('chem/elements', { symbol: s }); } }); ptBox.appendChild(table.el); }
+    if (openIt) { const r = wrap.querySelector('[data-act="table"]')?.getBoundingClientRect(), w = wrap.getBoundingClientRect(); if (r) ptBox.style.top = `${r.bottom - w.top + 6}px`; }
+    renderPicker();
+  }
+
+  // ---------------------------------------------------------------- side panel
+  function renderSide() {
+    const a = M.defs[slots.a.id], b = M.defs[slots.b.id], h = shown || slots[active], d = M.defs[h.id], t = h.temp || M.placeT[h.id], k = M.kindOf(h.id, t), gd = guideFor(d), mix = a !== b && between(a, b), list = partners(M, d).slice(0, 9);
+    const key = [slots.a.id, slots.a.temp, slots.b.id, slots.b.temp, active, h.id, h.temp, dir, ctx.state.unlocked().length].join(); if (key === sideKey) return; sideKey = key;
+    const slot = (s, label) => `<button class="btn pw-slot ${s}${active === s ? ' sel' : ''}" data-slot="${s}" aria-pressed="${active === s}"><small>${label}</small><span><i style="background:${esc(colorOf(slots[s]))}"></i>${esc(nameOf(slots[s]))}</span></button>`;
+    const rows = [['State', STATE[k]], ['Density', k === KIND.GAS || k === KIND.FIRE ? null : `${M.densityAt(h.id, t, k).toFixed(2)} g/cm³`], ['Placed at', Math.abs(t - AMBIENT) > 3 ? C(t) : null],
+      ...(d.element ? [['Melts', M.meltK[d.id] ? C(M.meltK[d.id]) : null], ['Boils', M.boilK[d.id] ? C(M.boilK[d.id]) : null]] : [['Catches fire', M.burn[d.id] ? C(M.burn[d.id].at) : null]]), ['Conducts', M.elec[d.id] ? 'Yes' : null]].filter((r) => r[1]);
+    side.innerHTML = `<div class="pw-slots">${slot('a', touch ? 'Material 1' : 'Left button')}<button class="btn small" data-act="swap" title="Swap (X)">⇄</button>${slot('b', touch ? 'Material 2' : 'Right button')}</div>
+      ${mix ? `<div class="pw-mixes">${esc(a.name)} + ${esc(b.name.toLowerCase())}: ${esc(mix)}.</div>` : ''}
+      ${d.key === 'fan' ? `<div class="pw-dirs">Blows ${['→', '↓', '←', '↑'].map((s, i) => `<button class="btn small${dir === i ? ' active' : ''}" data-dir="${i}" aria-label="${['right', 'down', 'left', 'up'][i]}">${s}</button>`).join('')}</div>` : ''}
+      <h3>${esc(nameOf(h))}</h3><p>${esc(gd.text)}</p><dl>${rows.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl>
+      ${list.length ? `<h3>Try it with</h3><ul>${list.map(([ref, text]) => { const o = byRef(M, ref), open = !o.element || ctx.state.isUnlocked(o.sym); return `<li><button class="btn" ${open ? `data-with="${o.id}"` : `data-locked="${o.sym}"`}${open ? '' : ' style="color:var(--c-muted)"'}>${esc(o.name)}</button><span>${esc(text)}${open ? '' : ' (locked)'}</span></li>`; }).join('')}</ul>` : ''}
+      <div class="pw-probe"></div>`;
     renderProbe();
   }
-
-  function setProbe(p) {
-    if (p && p.i === probeIdx) { grid.probe = p; renderProbe(); }
-  }
-
   function renderProbe() {
-    if (probeIdx < 0) { hName.textContent = pointer ? 'Nothing here' : 'Point at something'; hTemp.textContent = ''; hSw.style.background = 'transparent'; return; }
-    const p = grid.probe;
-    if (!p) return;
-    hName.textContent = M.nameAt(p.m, p.t);
-    hSw.style.background = p.m ? (M.defs[p.m]?.color || '#999') : 'transparent';
-    hTemp.textContent = `${(p.t - 273.15).toFixed(0)} °C`;
-    hTemp.style.color = p.t > 373 ? 'var(--c-orange)' : p.t < 273 ? 'var(--c-blue)' : 'var(--c-gold)';
+    const el = side.querySelector('.pw-probe'); if (!el) return;
+    const s = `${probe && pointer ? `<span>${esc(M.nameAt(probe.m, probe.t))}</span><b>${C(probe.t)}</b>${Math.abs(probe.p) > 0.3 ? `<span>${probe.p > 0 ? 'High' : 'Low'} pressure</span>` : ''}` : '<span class="muted">Point at the world to measure it</span>'}<small>${stats ? `${stats.dots.toLocaleString('en-US')} dots, ${stats.ms.toFixed(1)} ms per step` : ''}</small>`;
+    if (el._s !== s) { el.innerHTML = s; el._s = s; }
   }
 
-  // ------------------------------------------------------------ input
-  const canvas = view.canvas;
-  on(canvas, 'pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; hoverDirty = true; });
-  on(canvas, 'pointerleave', () => { if (!stroke) { pointer = null; hoverDirty = true; } });
-  on(canvas, 'pointerdown', (e) => {
-    pointer = { x: e.clientX, y: e.clientY };
-    if (e.button !== 0) return;
-    e.preventDefault();
-    stroke = { lock: null, last: 0, id: e.pointerId };
-    applyBrush();
-  });
-  const endStroke = (e) => { if (stroke && (!e || e.pointerId === stroke.id)) { stroke = null; hoverDirty = true; } };
-  on(window, 'pointerup', endStroke);
-  on(window, 'pointercancel', endStroke);
-  on(window, 'blur', () => endStroke());
-  on(window, 'keydown', (e) => {
-    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toLowerCase();
-    const tool = TOOLS.find((t) => t.key.toLowerCase() === k);
-    if (tool) setTool(tool.id);
-    else if (k === '1' || k === '2' || k === '3') setBrush(+k);
-    else if (k === 't') setView(ui.view === 'temp' ? 'normal' : 'temp');
-    else if (k === 'p') setPaused(!ui.paused);
-  });
-
-  // ------------------------------------------------------------ loop
-  function frame(now) {
-    if (destroyed) return;
-    raf = requestAnimationFrame(frame);
-    if (stroke && now - stroke.last >= BRUSH_MS) applyBrush();
-    if (hoverDirty) updateHover();
-    pumpCards(now);
-    view.frame(now);
+  // ---------------------------------------------------------------- tool bar, scenes, notes
+  function renderBar() {
+    const btn = (attr, v, label, on, title) => `<button class="btn small${on ? ' active' : ''}" data-${attr}="${v}" aria-pressed="${!!on}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
+    bar.innerHTML = `<div class="g">${TOOLS.map(([id, n, k, t]) => btn('tool', id, n, tool === id, `${t} (${k})`)).join('')}</div>
+      <div class="g"><span class="lb">Size</span>${btn('act', 'smaller', '−', false, 'Smaller ([)')}<span class="lb" style="min-width:18px;text-align:center">${SIZES[size] * 2 + 1}</span>${btn('act', 'bigger', '+', false, 'Bigger (])')}</div>
+      <div class="g"><span class="lb">View</span>${VIEWS.map(([id, n], i) => btn('view', id, n, view === id, `${n} view (${i + 1})`)).join('')}</div>
+      <div class="g">${btn('act', 'pause', paused ? 'Play' : 'Pause', paused, 'Pause (space)')}${paused ? btn('act', 'step', 'Step', false, 'One step (.)') : ''}${SPEEDS.map(([v, n]) => btn('speed', v, n, speed === v)).join('')}</div>
+      <span class="grow"></span><div class="g"><button class="btn small" data-act="undo" title="Undo (Ctrl+Z)"${can[0] ? '' : ' disabled'}>Undo</button><button class="btn small" data-act="redo" title="Redo (Ctrl+Y)"${can[1] ? '' : ' disabled'}>Redo</button>${btn('act', 'clear', 'Clear')}</div>
+`;
+    menu.innerHTML = `<button class="btn small primary" data-pop="challenges" aria-expanded="${pop === 'challenges'}">Challenges ▾</button>${btn('pop', 'scenes', 'Scenes ▾', pop === 'scenes')}${btn('pop', 'saves', 'Saves ▾', pop === 'saves')}<div class="panel pw-pop" hidden></div>`;
+    renderPop();
   }
-  raf = requestAnimationFrame(frame);
+  function renderPop() {
+    const el = menu.querySelector('.pw-pop'); el.hidden = !pop; if (!pop) return;
+    el.innerHTML = pop === 'scenes' ? `<h3>Scenes</h3>${SCENES.map(([id, n, t]) => `<button class="btn" data-scene="${id}">${n}<small>${t}</small></button>`).join('')}`
+      : pop === 'challenges' ? `<h3>Challenges</h3>${CHALLENGES.map((c) => `<button class="btn" data-scene="${c.id}">${c.title}${store.done.includes(c.id) ? ' ✓' : ''}<small>${c.goal}</small></button>`).join('')}`
+      : `<h3>Saved worlds</h3>${store.slots.map((s, i) => `<div class="row"><span>${i + 1}. ${s ? `${s.dots.toLocaleString('en-US')} dots, ${esc(s.when)}` : 'empty'}</span><button class="btn small" data-save="${i}">${s ? 'Overwrite' : 'Save here'}</button>${s ? `<button class="btn small" data-load="${i}">Open</button>` : ''}</div>`).join('')}`;
+  }
+  function renderNote() {
+    if (!challenge) { note.innerHTML = ''; return; }
+    const r = result, next = CHALLENGES.find((c) => !store.done.includes(c.id) && c.id !== challenge.id);
+    note.innerHTML = `<div class="pw-goal${r ? (r.won ? ' won' : ' lost') : ''}"><b>${esc(r ? (r.won ? 'Solved' : 'Not this way') : challenge.title)}</b><br>${esc(r ? r.text : challenge.goal)}<div class="row">
+      ${r?.won ? (next ? `<button class="btn small primary" data-scene="${next.id}">Next: ${esc(next.title)}</button>` : '') : `<button class="btn small" data-scene="${challenge.id}">Start again</button>${r ? '' : '<button class="btn small" data-act="hint">Hint</button>'}`}<button class="btn small" data-act="leave">${r?.won ? 'Keep playing' : 'Leave'}</button></div></div>`;
+  }
+  function openScene(id) { challenge = CHALLENGES.find((c) => c.id === id) || null; result = null; pop = null; hands = 0; cards.length = 0; paused = false; tell('scene', { name: id }); renderBar(); renderNote(); }
+  function setTool(t) { tool = t; renderBar(); drawTop(); }
 
-  renderTools();
-  renderHotbar();
-
-  return {
-    destroy() {
-      if (destroyed) return;
-      destroyed = true;
-      cancelAnimationFrame(raf);
-      try { worker.postMessage({ type: 'stop' }); } catch (_) { /* already gone */ }
-      worker.terminate();
-      ro.disconnect();
-      cleanups.forEach((fn) => { try { fn(); } catch (_) { /* ignore */ } });
-      view.dispose();
-      wrap.remove();
-      style.remove();
-    },
+  const ACT = {
+    table: () => toggleTable(), swap: () => { [slots.a, slots.b] = [slots.b, slots.a]; renderPicker(); renderSide(); },
+    smaller: () => { size = Math.max(0, size - 1); renderBar(); drawTop(); }, bigger: () => { size = Math.min(SIZES.length - 1, size + 1); renderBar(); drawTop(); },
+    pause: () => { paused = !paused; renderBar(); }, step: () => { paused = true; oneStep = true; }, undo: () => tell('undo'), redo: () => tell('redo'),
+    clear: () => { challenge = null; renderNote(); tell('clear'); }, leave: () => { challenge = result = null; renderNote(); }, hint: () => ctx.toast(challenge.hint, 6000),
   };
+  on(wrap, 'click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) { if (pop && !e.target.closest('.pw-pop')) { pop = null; renderPop(); } return; }
+    const d = b.dataset, attr = Object.keys(d)[0], val = d[attr];
+    if (d.mat) { take(hand(+d.mat, +d.temp || undefined)); } else ctx.sfx.click();
+    if (d.group) { group = d.group; query = search.value = ''; renderPicker(); } else if (d.tool) setTool(d.tool); else if (d.view) { view = d.view; renderBar(); } else if (d.speed) { speed = +d.speed; renderBar(); }
+    else if (d.slot) { active = d.slot; shown = null; renderSide(); } else if (d.with) take(hand(+d.with), active === 'a' ? 'b' : 'a'); else if (d.locked) ctx.go('chem/elements', { symbol: d.locked });
+    else if (d.dir) { dir = +d.dir; renderSide(); } else if (d.pop) { pop = pop === d.pop ? null : d.pop; renderBar(); } else if (d.scene) openScene(d.scene);
+    else if (d.save) tell('save', { slot: +d.save }); else if (d.load) { challenge = null; pop = null; renderBar(); renderNote(); tell('load', { json: store.slots[+d.load].json }); } else if (d.act) ACT[d.act]();
+    if (attr && !b.isConnected) wrap.querySelector(`[data-${attr}="${val}"]`)?.focus({ preventScroll: true });
+  });
+  on(tiles, 'contextmenu', (e) => { const b = e.target.closest('[data-mat]'); e.preventDefault(); if (b) take(hand(+b.dataset.mat, +b.dataset.temp || undefined), 'b'); });
+  on(tiles, 'pointerover', (e) => { const b = e.target.closest('[data-mat]'); if (e.pointerType === 'mouse' && b) { shown = hand(+b.dataset.mat, +b.dataset.temp || undefined); renderSide(); } });
+  on(tiles, 'pointerleave', () => { if (shown) { shown = null; renderSide(); } });
+  on(search, 'input', () => { query = search.value.trim(); renderPicker(); });
+  on(search, 'keydown', (e) => { if (e.key === 'Enter') tiles.querySelector('[data-mat]')?.click(); else if (e.key === 'Escape') { query = search.value = ''; renderPicker(); top.focus(); } e.stopPropagation(); });
+
+  // ---------------------------------------------------------------- drawing in the world
+  const at = (e) => { const r = top.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+  const radius = () => SIZES[size];
+  function drawTop() {
+    tg.clearRect(0, 0, W, H); if (!pointer) return;
+    const [x, y] = pointer.map(Math.floor), r = tool === 'fill' ? 0 : radius() + (tool === 'wind' ? 6 : tool === 'drag' ? 2 : 0), s = stroke?.slot || active;
+    if (tool === 'line' && stroke) { tg.strokeStyle = colorOf(slots[s]); tg.lineWidth = r * 2 + 1; tg.globalAlpha = 0.6; tg.beginPath(); tg.moveTo(stroke.x0 + 0.5, stroke.y0 + 0.5); tg.lineTo(x + 0.5, y + 0.5); tg.stroke(); tg.globalAlpha = 1; }
+    tg.fillStyle = tool === 'erase' ? '#ff5c5c' : tool === 'heat' ? '#ff8a5c' : tool === 'cool' || tool === 'wind' ? '#7fd0ff' : '#ffffff';
+    if (r < 1) { tg.fillRect(x - 2, y, 1, 1); tg.fillRect(x + 2, y, 1, 1); tg.fillRect(x, y - 2, 1, 1); tg.fillRect(x, y + 2, 1, 1); return; }
+    for (let a = 0; a < 360; a += Math.max(3, 40 / r)) tg.fillRect(Math.round(x + Math.cos(a * Math.PI / 180) * (r + 0.5)), Math.round(y + Math.sin(a * Math.PI / 180) * (r + 0.5)), 1, 1);
+  }
+  const opts = (slot, dx = 0, dy = 0) => { const h = slots[slot]; return { mat: h.id, temp: h.temp, dir: M.defs[h.id].key === 'fan' ? dir : 0, dx, dy }; };
+  function send(x0, y0, x1, y1) { tell('stroke', { tool: tool === 'line' ? 'place' : tool, x0, y0, x1, y1, r: radius(), o: opts(stroke.slot, x1 - x0, y1 - y0) }); if (tool === 'place') play('place'); }
+  on(top, 'pointerdown', (e) => {
+    if (e.button === 1) { e.preventDefault(); if (probe?.m) take(hand(probe.m)); return; }
+    e.preventDefault(); top.focus({ preventScroll: true }); top.setPointerCapture(e.pointerId); pointer = at(e); if (!ptBox.hidden) toggleTable(false); if (pop) { pop = null; renderPop(); }
+    const slot = e.button === 2 ? 'b' : e.pointerType === 'mouse' ? 'a' : active, [x, y] = pointer;
+    tell('begin'); hands++; stroke = { slot, x0: Math.floor(x), y0: Math.floor(y), x, y, id: e.pointerId };
+    if (tool === 'fill') { const h = slots[slot]; tell('fill', { x: Math.floor(x), y: Math.floor(y), mat: h.id, temp: h.temp }); stroke = null; } else if (tool !== 'line') send(x, y, x, y);
+    drawTop();
+  });
+  on(top, 'pointermove', (e) => { pointer = at(e); if (stroke && stroke.id === e.pointerId && tool !== 'line') { send(stroke.x, stroke.y, pointer[0], pointer[1]); [stroke.x, stroke.y] = pointer; stroke.moved = performance.now(); } drawTop(); });
+  const end = (e) => { if (!stroke || e.pointerId !== stroke.id) return; if (tool === 'line' && e.type === 'pointerup') { send(stroke.x0, stroke.y0, pointer[0], pointer[1]); ctx.sfx.place(); } stroke = null; if (e.pointerType !== 'mouse') pointer = null; drawTop(); };
+  on(top, 'pointerup', end); on(top, 'pointercancel', end); on(top, 'pointerleave', () => { if (!stroke) { pointer = null; drawTop(); renderProbe(); } });
+  on(top, 'contextmenu', (e) => e.preventDefault());
+  on(top, 'wheel', (e) => { e.preventDefault(); ACT[e.deltaY > 0 ? 'smaller' : 'bigger'](); }, { passive: false });
+  on(window, 'keydown', (e) => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); ACT[e.shiftKey ? 'redo' : 'undo'](); } else if (k === 'y') { e.preventDefault(); ACT.redo(); } return; }
+    const t = TOOLS.find((x) => x[2].toLowerCase() === k);
+    if (t) setTool(t[0]); else if (k === 'x') ACT.swap(); else if (k === '[') ACT.smaller(); else if (k === ']') ACT.bigger(); else if (k === '.') { ACT.step(); renderBar(); } else if (k === '/') { e.preventDefault(); search.focus(); }
+    else if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); ACT.pause(); } else if ('123'.includes(k)) { view = VIEWS[+k - 1][0]; renderBar(); } else if (k === 'escape') { pop = null; renderPop(); if (!ptBox.hidden) toggleTable(false); }
+  });
+
+  // ---------------------------------------------------------------- size and loop
+  const fit = () => { const w = world.clientWidth, h = world.clientHeight; if (!w || !h) return; const s = Math.min(w / W, h / H), cw = Math.floor(W * s), ch = Math.floor(H * s); for (const c of world.querySelectorAll('canvas')) Object.assign(c.style, { width: `${cw}px`, height: `${ch}px`, left: `${(w - cw) >> 1}px`, top: `${(h - ch) >> 1}px` }); };
+  const ro = new ResizeObserver(fit); ro.observe(world);
+  offs.push(ctx.state.on('unlock', () => { table?.refresh(); sideKey = ''; renderPicker(); renderSide(); }));
+  function frame(now) {
+    if (dead) return; raf = requestAnimationFrame(frame);
+    showCards(now);
+    if (waiting) return;                                   // the worker is still busy: skip a beat instead of piling up work
+    const low = getQuality() === 'low'; if (low && now - last < 30) return;
+    if (stroke && tool !== 'line' && !(now - (stroke.moved || 0) < 40)) send(stroke.x, stroke.y, stroke.x, stroke.y);     // holding still keeps pouring
+    const dt = last ? (now - last) / 1000 : 1 / 60; last = now; waiting = true;
+    const gl = !low && view === 'normal' ? glow : null;
+    worker.postMessage({ type: 'frame', dt, speed, paused, step: oneStep, view, pixels, glow: gl, at: pointer ? pointer.map(Math.floor) : null }, gl ? [pixels, gl] : [pixels]);
+    oneStep = false;
+  }
+  renderPicker(); renderSide(); renderBar(); fit();
+  if (params.scene) openScene(params.scene);
+  raf = requestAnimationFrame(frame);
+  stop = () => { dead = true; cancelAnimationFrame(raf); worker.terminate(); ro.disconnect(); offs.forEach((f) => f?.()); table?.destroy(); wrap.remove(); style.remove(); };
 }
+
+export default { id: 'sandbox', mount(root, ctx, params) { stop?.(); mount(root, ctx, params || {}); }, unmount() { stop?.(); stop = null; } };

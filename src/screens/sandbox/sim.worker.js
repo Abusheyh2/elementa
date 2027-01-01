@@ -1,102 +1,43 @@
-// Module worker: owns the simulation, ticks it ~24x/s, remeshes dirty chunks and posts render buffers.
-// Buffers are transferred (zero copy) and returned by the main thread with 'recycle' for reuse.
-
+// Runs the powder world off the main thread. The page asks for a frame, the worker steps the world, paints it and
+// hands the pixels back; when the page is hidden nobody asks, so nothing runs.
 import { buildMaterials } from './materials.js';
 import { createSim } from './sim.js';
-import { createMesher, allocBuffers, bufferList } from './mesher.js';
+import { createPainter } from './paint.js';
+import { AC } from './air.js';
 import { buildScene } from './scenes.js';
+import { CHALLENGES } from './challenges.js';
 
-const BASE_TPS = 18;          // calm default pace (1x); the UI speed control multiplies it
-const MAX_IN_FLIGHT = 3;
+let M, sim, paint, owed = 0, cost = 3, challenge = null, run = {}, over = null;
+const undo = [], redo = [], pending = [];
+const keep = () => { undo.push(sim.snapshot()); if (undo.length > 12) undo.shift(); redo.length = 0; };
+const swap = (from, to) => { if (!from.length) return; to.push(sim.snapshot()); sim.restore(from.pop()); };
+function open(name) { challenge = CHALLENGES.find((c) => c.id === name) || null; run = {}; over = null; if (challenge) challenge.setup(sim, M); else buildScene(sim, M, name); pending.length = 0; }
 
-let M = null, sim = null, mesher = null, timer = 0;
-let paused = false, mode = 'normal', needFrame = true, inFlight = 0, stepMs = 0, meshMs = 0;
-let probe = -1, ticks = 0, speed = 1;
-
-function startTimer() {
-  clearInterval(timer);
-  timer = setInterval(loop, 1000 / (BASE_TPS * speed));
+/** Brush along a line, so fast strokes have no gaps. */
+function stroke({ tool, x0, y0, x1, y1, r, o }) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / Math.max(1, r * 0.7)));
+  for (let s = n === 1 ? 1 : 0; s <= n; s++) sim.brush(tool, x0 + (x1 - x0) * s / n, y0 + (y1 - y0) * s / n, r, o);
 }
-let pendingEvents = [];
-const pool = [];
-
-function probeInfo() {
-  if (probe < 0 || probe >= sim.N) return null;
-  return { i: probe, m: sim.mat[probe], t: sim.temp[probe] };
-}
-
-function sendFrame() {
-  if (inFlight >= MAX_IN_FLIGHT) return false;
-  const set = pool.pop() || allocBuffers(sim.N);
-  const counts = mesher.assemble(set);
-  let voxels = 0;
-  for (let m = 1; m < sim.counts.length; m++) voxels += sim.counts[m];
-  const events = pendingEvents;
-  pendingEvents = [];
-  postMessage({
-    type: 'frame', set, counts, events, probe: probeInfo(),
-    stats: { ms: stepMs, meshMs, voxels, paused, active: sim.stats.active, chunks: sim.stats.chunks },
-  }, bufferList(set));
-  inFlight++;
-  return true;
-}
-
-function loop() {
-  if (!sim) return;
-  const t0 = performance.now();
-  if (!paused) sim.step();
-  const t1 = performance.now();
-  const ev = sim.drainEvents();
-  if (ev.length) pendingEvents.push(...ev);
-  if (pendingEvents.length > 200) pendingEvents.splice(0, pendingEvents.length - 200);
-  // remesh only when a frame can go out, otherwise dirty flags simply accumulate
-  if (inFlight < MAX_IN_FLIGHT) {
-    if (mesher.update(mode) > 0) needFrame = true;
-    meshMs = meshMs * 0.8 + (performance.now() - t1) * 0.2;
-    if ((needFrame || pendingEvents.length) && sendFrame()) needFrame = false;
-  }
-  // keep the hover readout fresh even when nothing visible changes
-  if (++ticks % 4 === 0 && probe >= 0) postMessage({ type: 'probe', probe: probeInfo() });
-  stepMs = stepMs * 0.8 + (t1 - t0) * 0.2;
-}
-
-self.onmessage = (e) => {
-  const d = e.data;
-  switch (d.type) {
-    case 'init':
-      M = buildMaterials(d.elements || []);
-      sim = createSim(M);
-      mesher = createMesher(M, sim);
-      buildScene(sim, M, d.scene || 'default');
-      paused = false; needFrame = true;
-      startTimer();
-      break;
-    case 'speed':
-      speed = Math.min(4, Math.max(0.1, +d.speed || 1));
-      if (sim) startTimer();
-      break;
-    case 'brush':
-      if (sim) sim.brush(d.tool, d.x, d.y, d.z, d.r, d.mat);
-      break;
-    case 'view':
-      mode = d.mode === 'temp' ? 'temp' : 'normal';
-      if (sim) sim.heatView = mode === 'temp';
-      break;
-    case 'pause': paused = !!d.paused; needFrame = true; break;
-    case 'clear': if (sim) sim.clear(); break;
-    case 'scene': if (sim) { sim.clear(); buildScene(sim, M, d.name); } break;
-    case 'probe':
-      probe = d.i ?? -1;
-      if (sim && probe >= 0) postMessage({ type: 'probe', probe: probeInfo() });
-      break;
-    case 'recycle':
-      inFlight = Math.max(0, inFlight - 1);
-      if (d.set && pool.length < 2) pool.push(d.set);
-      break;
-    case 'stop':
-      clearInterval(timer); timer = 0; sim = null;
-      self.close();
-      break;
-    default: break;
-  }
+const DO = {
+  init(d) { M = buildMaterials(d.elements); sim = createSim(M, { seed: (Math.random() * 2 ** 31) | 1 }); paint = createPainter(M, sim); open(d.scene); },
+  begin: keep, stroke, undo: () => swap(undo, redo), redo: () => swap(redo, undo),
+  clear() { keep(); challenge = null; sim.clear(); }, scene(d) { keep(); open(d.name); },
+  fill(d) { const n = sim.fill(d.x, d.y, d.mat, d.temp); self.postMessage({ type: 'filled', n }); },
+  save(d) { self.postMessage({ type: 'saved', slot: d.slot, json: sim.save(), dots: sim.live }); },
+  load(d) { keep(); challenge = null; let ok = false; try { ok = sim.load(d.json); } catch (_) { /* damaged save */ } self.postMessage({ type: 'loaded', ok }); },
+  frame(d) {
+    let steps = d.step ? 1 : 0;
+    if (!d.paused) { owed = Math.min(owed + Math.min(0.1, d.dt) * 60 * d.speed, 4); steps = Math.min(owed | 0, Math.max(1, Math.floor(26 / cost))); owed = Math.max(0, owed - steps); if (owed > 2) owed = 0; }   // never fall behind for good
+    const t0 = performance.now();
+    for (let i = 0; i < steps; i++) sim.step();
+    if (steps) cost = cost * 0.9 + (performance.now() - t0) / steps * 0.1;
+    const events = sim.drainEvents();
+    if (challenge && !over) { const r = challenge.check(sim, run, events, M); if (r) { over = r; self.postMessage({ type: 'challenge', id: challenge.id, won: r === 'won', text: r === 'won' ? challenge.why : r }); } }
+    const pixels = new Uint32Array(d.pixels), glow = d.glow ? new Uint8ClampedArray(d.glow) : null;
+    const lit = paint(d.view, pixels, glow);
+    let probe = null;
+    if (d.at) { const [x, y] = d.at, i = sim.at(x, y), a = ((y / AC) | 0) * sim.air.AW + ((x / AC) | 0); probe = { m: i < 0 ? 0 : sim.A.mat[i], t: i < 0 ? sim.air.t[a] : sim.A.temp[i], p: sim.air.p[a] }; }
+    self.postMessage({ type: 'frame', pixels: d.pixels, glow: d.glow, lit, events, probe, stats: { dots: sim.live, ms: cost }, can: [undo.length, redo.length] }, d.glow ? [d.pixels, d.glow] : [d.pixels]);
+  },
 };
+self.onmessage = (e) => DO[e.data.type]?.(e.data);

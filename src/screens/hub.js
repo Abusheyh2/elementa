@@ -14,7 +14,7 @@ const COMING = [
 
 // Guided first quest: each step opens the screen where that discovery happens.
 const START = [
-  { title: 'Erupt a volcano', hint: 'Sandbox: press "Volcano demo", then "Heat" view', go: 'chem/sandbox' },
+  { title: 'Erupt a volcano', hint: 'Sandbox: watch the lava, then press "Heat"', go: 'chem/sandbox', params: { scene: 'volcano' } },
   { title: 'Look inside an iron atom', hint: 'Elements: switch to "Electron cloud"', go: 'chem/elements', params: { symbol: 'Fe' } },
   { title: 'Create element 118', hint: 'Accelerator: fire calcium at californium', go: 'chem/accelerator', params: { symbol: 'Og' } },
   { title: 'Split light into a rainbow', hint: 'Physics lab: turn the prism and watch the colors', go: 'physics/lab' },

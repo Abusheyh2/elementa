@@ -1,83 +1,46 @@
-// Preset scenes written straight into the sim grid. Pure: no DOM / three.
-// Coordinates are designed at the 48-cell scale and multiplied by `s` (= W / 48) so they adapt to the grid.
+// Ready-made worlds, written straight into the simulation. Pure: no DOM. y points down.
+export const SCENES = [
+  ['starter', 'Starter world', 'Sand, a pond, a house and a tree'],
+  ['volcano', 'Volcano', 'Lava runs down into a lake. Try the Heat view'],
+  ['circuit', 'Battery bench', 'A lamp, and a tank where current splits water'],
+  ['demolition', 'Demolition', 'Light the fuse and stand back'],
+  ['garden', 'Garden', 'Water the soil and wait'],
+  ['empty', 'Empty world', 'Only air'],
+];
+
+export function kit(sim, M) {
+  const { W, H } = sim, id = (k) => (k === 0 ? 0 : k[0] === '@' ? M.elId(k.slice(1)) : M.id(k));
+  const box = (x0, y0, x1, y1, k, t) => { const m = id(k); for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) sim.set(x, y, m, t); };
+  /** open container: inside is x0..x1, y0..y1 */
+  const tub = (x0, y0, x1, y1, k = 'stone', w = 3) => { box(x0 - w, y0, x0 - 1, y1, k); box(x1 + 1, y0, x1 + w, y1, k); box(x0 - w, y1 + 1, x1 + w, y1 + w, k); };
+  const ground = (fn, k) => { for (let x = 0; x < W; x++) box(x, Math.round(fn(x)), x, H - 1, k); };
+  const tree = (x, y, h) => { box(x - 1, y - h, x + 1, y, 'wood'); const r = h * 0.42; for (let b = -r; b <= r; b++) for (let a = -r * 1.2; a <= r * 1.2; a++) if (a * a / 1.44 + b * b < r * r && Math.random() < 0.85) sim.set(Math.round(x + a), Math.round(y - h + b), id('plant')); };
+  return { W, H, id, box, tub, ground, tree };
+}
 
 export function buildScene(sim, M, name) {
-  const { W, H, D } = sim;
-  const s = W / 48;
-  const id = (k) => M.id(k);
-  const fill = (x0, x1, y0, y1, z0, z1, m, t) => {
-    for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++)
-      for (let z = Math.max(0, z0); z <= Math.min(D - 1, z1); z++)
-        for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) sim.set(x, y, z, m, t);
-  };
-  const R = Math.round;
-  const cx = W >> 1, cz = D >> 1;
-  const tree = (tx, tz, h) => {
-    const WOOD = id('wood'), t = R(s / 2);
-    fill(tx - t, tx + t - 1 + (s > 1 ? 0 : 1), 1, h, tz - t, tz + t - 1 + (s > 1 ? 0 : 1), WOOD);
-    const r = 1.6 * s, cy = h + r * 0.6;
-    for (let y = R(cy - r); y <= R(cy + r); y++) for (let z = R(tz - r); z <= R(tz + r); z++) for (let x = R(tx - r); x <= R(tx + r); x++) {
-      const d = Math.hypot(x - tx, (y - cy) * 1.3, z - tz);
-      if (d <= r) sim.set(x, y, z, WOOD);
-    }
-  };
-
-  if (name === 'volcano') {
-    const STONE = id('stone'), LAVA = id('lava'), VENT = id('vent'), WATER = id('water'), SAND = id('sand');
-    fill(R(3 * s), W - 1 - R(3 * s), 0, 0, R(3 * s), D - 1 - R(3 * s), STONE);   // bedrock slab
-    // volcano cone: wobbly radius, a crater at the top and two grooves that steer the lava into rivulets
-    const vx = cx - R(8 * s), vz = cz, HC = R(11 * s), CR = 2.3 * s;
-    const grooves = [0.15, 1.2, -1.5];                    // angles (radians) of the lava channels
-    for (let z = vz - R(14 * s); z <= vz + R(14 * s); z++) {
-      for (let x = vx - R(14 * s); x <= vx + R(14 * s); x++) {
-        const dx = x - vx, dz = z - vz, d = Math.hypot(dx, dz), th = Math.atan2(dz, dx);
-        const Rb = 11.5 * s * (1 + 0.07 * Math.sin(3 * th + 1) + 0.04 * Math.sin(7 * th + 2));
-        if (d > Rb) continue;
-        let h = d < CR ? HC - R(3.5 * s) : HC * Math.min(1, (Rb - d) / (Rb - CR));
-        for (const g of grooves) {
-          const along = dx * Math.cos(g) + dz * Math.sin(g);
-          const perp = Math.abs(-dx * Math.sin(g) + dz * Math.cos(g));
-          if (along > CR - 1 && perp < 0.8 * s) h -= (0.8 * s - perp) * 1.4 + 0.5;
-        }
-        for (let y = 1; y <= R(h); y++) sim.set(x, y, z, STONE);
-      }
-    }
-    const floor = HC - R(3.5 * s);
-    sim.set(vx, floor, vz, VENT);
-    for (let y = floor + 1; y <= floor + R(1.5 * s); y++)
-      for (let z = vz - R(CR); z <= vz + R(CR); z++) for (let x = vx - R(CR); x <= vx + R(CR); x++)
-        if (Math.hypot(x - vx, z - vz) < CR - 0.5) sim.set(x, y, z, LAVA);
-    // lake on the right with walls on three sides; the low side faces the volcano and overflows
-    const lx0 = cx + R(6 * s), lx1 = W - 1 - R(4 * s), lz0 = cz - R(12 * s), lz1 = cz + R(12 * s);
-    const wallH = R(4 * s);
-    fill(lx1, lx1, 1, wallH, lz0 - 1, lz1 + 1, STONE);
-    fill(lx0, lx1, 1, wallH, lz0 - 1, lz0 - 1, STONE);
-    fill(lx0, lx1, 1, wallH, lz1 + 1, lz1 + 1, STONE);
-    fill(lx0 - 1, lx0 - 1, 1, R(2 * s), lz0 - 1, lz1 + 1, STONE);
-    fill(lx0, lx1 - 1, 1, R(3 * s), lz0, lz1, WATER);
-    // smooth sand dune
-    const dxc = cx - R(10 * s), dzc = D - R(9 * s), dr = 7 * s, dh = 6 * s;
-    for (let z = R(dzc - dr); z <= R(dzc + dr); z++) for (let x = R(dxc - dr * 1.3); x <= R(dxc + dr * 1.3); x++) {
-      const q = ((x - dxc) / (dr * 1.3)) ** 2 + ((z - dzc) / dr) ** 2;
-      if (q >= 1) continue;
-      const h = dh * (1 - q) * (1 - q * 0.3);
-      for (let y = 1; y <= R(h); y++) sim.set(x, y, z, SAND);
-    }
-    tree(cx - R(18 * s), R(7 * s), R(5 * s));
-    tree(cx + R(2 * s), R(6 * s), R(4 * s));
-    tree(cx - R(1 * s), D - R(6 * s), R(5 * s));
-    return;
+  sim.clear();
+  const { W, H, box, tub, ground, tree } = kit(sim, M);
+  if (name === 'starter') {
+    ground(() => 204, 'stone'); box(18, 186, 92, 203, 'sand');
+    tub(150, 178, 232, 200); box(150, 182, 232, 200, 'water');
+    box(282, 168, 285, 203, 'wood'); box(322, 168, 325, 203, 'wood'); for (let i = 0; i < 16; i++) box(276 + i * 1.5 | 0, 167 - i, 331 - i * 1.5 | 0, 167 - i, 'wood');
+    tree(364, 202, 34);
+  } else if (name === 'volcano') {
+    box(0, H - 8, W - 1, H - 1, 'stone'); const cx = 130, top = 74;
+    for (let y = top; y < H - 8; y++) { const f = (y - top) / (H - 8 - top), half = 12 + 92 * f ** 1.35 + 1.5 * Math.sin(y / 8); box(Math.round(cx - half), y, Math.round(cx + half), y, 'stone'); }
+    box(cx - 4, top - 2, cx + 4, H - 30, 0); box(cx - 4, H - 29, cx + 4, H - 27, 'vent'); box(cx - 4, top + 14, cx + 4, H - 30, 'lava');
+    tub(264, 176, 372, H - 9); box(261, 186, 263, H - 9, 'stone'); box(264, 186, 372, H - 9, 'water'); box(246, 206, 260, H - 9, 'sand'); tree(388, H - 9, 30);
+  } else if (name === 'circuit') {
+    box(0, H - 6, W - 1, H - 1, 'wall'); box(40, 150, 50, 166, 'battery'); box(51, 157, 128, 158, 'wire'); box(127, 110, 128, 157, 'wire'); box(122, 98, 133, 109, 'lamp');
+    box(44, 167, 45, 196, 'wire'); box(45, 195, 210, 196, 'wire'); box(209, 130, 210, 196, 'wire'); box(209, 130, 250, 131, 'wire'); box(249, 130, 250, 190, 'wire');
+    tub(226, 140, 330, 196, 'glass'); for (let y = 158; y <= 196; y++) for (let x = 226; x <= 330; x++) if (sim.at(x, y) < 0) sim.set(x, y, M.id('water'));
+    box(211, 190, 225, 196, 0); box(222, 140, 225, 199, 'glass');
+  } else if (name === 'demolition') {
+    box(0, H - 8, W - 1, H - 1, 'stone');
+    for (let f = 0; f < 4; f++) { const y = H - 9 - f * 32; box(240, y - 31, 245, y, 'concrete'); box(300, y - 31, 305, y, 'concrete'); box(240, y - 31, 305, y - 27, 'concrete'); box(246, y - 18, 299, y - 17, 'glass'); }
+    box(246, H - 20, 254, H - 9, 'tnt'); box(291, H - 20, 299, H - 9, 'tnt'); box(60, H - 9, 245, H - 9, 'fuse'); box(240, H - 9, 300, H - 9, 'fuse'); box(44, H - 24, 59, H - 9, 'wood'); tree(150, H - 10, 28);
+  } else if (name === 'garden') {
+    ground(() => 196, 'stone'); tub(40, 172, 360, 195); box(40, 180, 360, 195, 'soil'); for (let x = 70; x < 350; x += 45) box(x, 177, x + 1, 178, 'seed'); box(170, 40, 230, 42, 'glass'); box(167, 24, 169, 42, 'glass'); box(231, 24, 233, 42, 'glass'); box(170, 28, 230, 39, 'water');
   }
-
-  // default: small stone island with a pool, a falling sand pile and a tree
-  const STONE = id('stone'), WATER = id('water'), SAND = id('sand');
-  const top = R(1.5 * s);                               // island thickness - 1
-  fill(cx - R(12 * s), cx + R(12 * s) - 1, 0, top, cz - R(12 * s), cz + R(12 * s) - 1, STONE);
-  // pool with a rim
-  const py0 = top + 1, py1 = top + R(2 * s);
-  fill(cx + R(1 * s), cx + R(10 * s), py0, py1, cz - R(11 * s), cz - R(2 * s), STONE);
-  fill(cx + R(1 * s) + 1, cx + R(10 * s) - 1, py0, py1, cz - R(11 * s) + 1, cz - R(2 * s) - 1, WATER);
-  // sand poured from above: it lands and piles up at its angle of repose
-  fill(cx - R(8 * s), cx - R(6 * s), R(8 * s), R(18 * s), cz + R(4 * s), cz + R(6 * s), SAND);
-  tree(cx - R(8 * s), cz - R(8 * s), top + R(5 * s));
 }
