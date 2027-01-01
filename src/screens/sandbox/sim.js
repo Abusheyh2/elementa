@@ -1,20 +1,23 @@
 // The powder world: free-moving dots with position, velocity and temperature, living in a coarse air grid.
 // Pure logic, no DOM: runs in the worker and in node tests. y points down; speeds are dots per tick.
+// This file holds the rules: chemistry, fire, current, tools. The loops over all dots are in engine.cpp and share the same memory.
 //
 // Every dot is an entry in flat arrays; `map` holds dot index + 1 for each pixel of the world (0 = empty).
 // The world is divided into 16x16 chunks. Where nothing has happened for a while, dots are only visited every
-// 8th tick with their chances multiplied by 8 (rateMul), so slow processes such as rusting keep their pace.
+// 8th tick with their chances multiplied by 8 (I[RATE]), so slow processes such as rusting keep their pace.
 //
 // The world is sealed and heat is conserved. Heat is counted from 25 °C: a dot holds hc * (T - ROOM) + bond + lat, the air
 // the same way. Inside a tick, dots and air only swap heat. The few real sources (burning fuel, reactions, vents, current,
 // decay, machines and the player's tools) go through book(), so heat() always equals the sum of `ledger`.
 import { KIND, RC, AIR_MOLAR, EL_BASE } from './materials.js';
+import { createEngine, TOP, TICK, RATE, RANDOM, VIEW } from './engine.js';
 import { createAir, AC, ATM, ROOM, CAP as AIR_CAP } from './air.js';
 
+export { loadEngine } from './engine.js';
 export const W = 400, H = 224;
-const CH = 16, CW = W / CH, CHH = H / CH, AWAKE = 12;
-const { SOLID, POWDER, LIQUID, GAS, FIRE, CHUNK } = KIND;
-const GRAVITY = 0.085, DRAG = 0.985, MAX_V = 7;
+const AWAKE = 12;
+const { SOLID, LIQUID, GAS, FIRE } = KIND;
+const GRAVITY = 0.085;       // as in engine.cpp
 const NX = [1, 1, 0, -1, -1, -1, 0, 1], NY = [0, 1, 1, 1, 0, -1, -1, -1];
 const ALK_P = [0.02, 0.05, 0.12, 0.3, 0.6], ALK_HEAT = [40, 120, 260, 500, 800];   // Li, Na, K, Rb, Cs and Fr in water
 const SMOTHER = 0.14;                         // below this share of oxygen ordinary fires go out
@@ -24,23 +27,22 @@ const PULSE = 16, BATTERY_EVERY = 24, WIRE_SPEED = 6;
 
 export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   const CAP = W * H;
-  const map = new Int32Array(CAP);
-  const A = {
-    px: new Float32Array(CAP), py: new Float32Array(CAP), vx: new Float32Array(CAP), vy: new Float32Array(CAP), temp: new Float32Array(CAP), lat: new Float32Array(CAP), fuel: new Uint16Array(CAP),
-    mat: new Uint8Array(CAP), life: new Uint16Array(CAP), aux: new Uint16Array(CAP), ph: new Uint8Array(CAP), rest: new Uint8Array(CAP), dir: new Int8Array(CAP), chg: new Uint8Array(CAP),
-  };
+  const engine = createEngine(M, {
+    flame: (i, x, y) => { if (mat[i] === SPARK) updateSpark(i, x, y); else updateFire(i, x, y); }, phase, radio: (i, x, y) => +radioactive(i, x, y, mat[i]), burn: (i, x, y) => burning(i, x, y, burn[mat[i]]), ignite, change,
+    react: (i, x, y, t, j) => +react(rc[mat[i]], i, x, y, mat[i], t, j), shatter, gone: (i) => kill(i),
+  });
+  const { mem, mark, airAt, fly, moveGas, trade } = engine, { map, wake, I } = mem;
+  const A = Object.fromEntries(['px', 'py', 'vx', 'vy', 'temp', 'lat', 'fuel', 'mat', 'life', 'aux', 'ph', 'rest', 'dir', 'chg'].map((k) => [k, mem[k]]));
   const { px, py, vx, vy, temp, lat, fuel, mat, life, aux, ph, rest, dir, chg } = A;
   const counts = new Uint32Array(256);
-  const air = createAir(W / AC, H / AC), { AW } = air;
-  const free = [], ledger = { tools: 0, fuel: 0, reactions: 0, vents: 0, current: 0, decay: 0, machines: 0 }; let top = 0, ticking = false, tick = 0, rateMul = 1, live = 0;
-  const wake = new Uint8Array(CW * CHH).fill(AWAKE);
-  const solid = new Uint16Array(air.N), gasCount = new Uint8Array(air.N);
+  const air = createAir(W / AC, H / AC, engine), { AW } = air;
+  const free = [], ledger = { tools: 0, fuel: 0, reactions: 0, vents: 0, current: 0, decay: 0, machines: 0 }; let ticking = false, live = 0;
   let charged = [], front = [];
   const broken = [];          // pixels where a solid was shattered since the last collapse check
   const events = new Map();
-  const { kindOf, densityAt, defs, sqrtCond, hc, hiK, hiTo, loK, loTo, hiEv, loEv, hiL, loL, bond, burn, elec, tough, rubble, drag, slip, visc, rc, inert, halogen, acidReactive,
-    isElement, violence, radHeat, decayP, hasFlame, molar, placeT, buoyant, z: Z } = M;
-  const id = M.id, el = M.elId, fixed = M.kind;
+  const { kindOf, defs, sqrtCond, hc, hiTo, loTo, hiEv, loEv, bond, burn, elec, tough, rubble, rc, inert, halogen, acidReactive,
+    isElement, violence, radHeat, decayP, hasFlame, placeT, z: Z } = M;
+  const id = M.id, el = M.elId;
   const WATER = id('water'), ICE = id('ice'), SNOW = id('snow'), STEAM = id('steam'), LAVA = id('lava'), OBSIDIAN = id('obsidian'), STONE = id('stone'), FIRE_M = id('fire'), ASH = id('ash'), SPARK = id('spark'), SMOKE = id('smoke');
   const SALT = id('salt'), BRINE = id('saltwater'), GLASS = id('glass'), ACID = id('acid'), LYE = id('lye'), VINEGAR = id('vinegar'), RUST = id('rust'), CO2 = id('co2'), SODA = id('soda');
   const SOIL = id('soil'), MUD = id('mud'), SEED = id('seed'), PLANT = id('plant'), SAND = id('sand'), CONCRETE = id('concrete'), BUBBLE = id('bubble'), INDICATOR = id('indicator'), SOAP = id('soap');
@@ -50,55 +52,26 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   const airy = new Uint8Array(256); for (const m of [FIRE_M, SPARK, SMOKE, BUBBLE]) airy[m] = 1;      // made of air, and become air again
   const machine = new Uint8Array(256); for (const m of [WALL, FAN, id('source'), id('drain'), id('battery')]) machine[m] = 1;
 
-  let rs = (seed >>> 0) || 1;
-  const rnd = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; };
-  const chance = (p) => rnd() < p * rateMul;
+  { // tell the engine when react() below can do something, so that it is not called for nothing
+    const only = (m, list, how = 1) => { if (!m) return; mem.picky[m] = how; for (const n of list) if (n) mem.partner[m * 256 + n] = 1; }, all = (t) => [...t.keys()].filter((n) => t[n]), wet = all(watery);
+    mem.above.fill(-1); mem.below.fill(1e9); mem.above[SAND] = 1900; mem.above[MUD] = 335; mem.below[BRINE] = 252; for (let m = 0; m < 256; m++) if ([RC.LYE, RC.CO2, RC.SMOKE, RC.HYDROGEN, RC.MAGNESIUM].includes(rc[m])) only(m, []);
+    only(LAVA, [...wet, ICE, SNOW]); only(SALT, [WATER]); only(ACID, [...all(acidReactive), LYE, RUST]); only(CUSO4, all(acidReactive)); only(M.id('bluestone'), [WATER]); only(SOIL, [WATER]); only(el('Fe'), [WATER, BRINE, STEAM]); only(OIL, wet, 2);
+    for (const m of [M.id('chalk'), SODA]) only(m, [ACID, VINEGAR]);
+    for (let m = 0; m < 256; m++) if (rc[m] === RC.ALKALI || rc[m] === RC.ALKEARTH) only(m, [...wet, ACID, ...all(halogen)]);
+  }
+
+  I[RANDOM] = (seed >>> 0) || 1; I[RATE] = 1;
+  const rnd = () => { let s = I[RANDOM]; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; I[RANDOM] = s; return (s >>> 0) / 4294967296; };
+  const chance = (p) => rnd() < p * I[RATE];
   const emit = (code, arg = '') => { const k = `${code}|${arg}`; if (!events.has(k)) events.set(k, [code, arg]); };
   const sfx = (name) => emit('sfx', name);
 
   // ---------------------------------------------------------------- bookkeeping
-  function mark(x, y) {
-    const a = (x > 0 ? x - 1 : 0) >> 4, b = (x < W - 1 ? x + 1 : x) >> 4, c = (y > 0 ? y - 1 : 0) >> 4, d = (y < H - 1 ? y + 1 : y) >> 4;
-    wake[c * CW + a] = AWAKE; if (b !== a) wake[c * CW + b] = AWAKE;
-    if (d !== c) { wake[d * CW + a] = AWAKE; if (b !== a) wake[d * CW + b] = AWAKE; }
-  }
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : map[y * W + x] - 1);   // dot index, -1 = empty or outside
   const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 
   // ---- heat
   const cellAt = (x, y) => ((y / AC) | 0) * AW + ((x / AC) | 0);
-  /** The air cell that a pixel breathes from: its own one, or if a wall cuts through that cell, the next one it can reach in a straight line. */
-  function airAt(x, y) {
-    const c = cellAt(x, y); if (!air.block[c]) return c;
-    for (let d = 6; d >= 0; d -= 2) for (let s = 1; s <= AC; s++) {
-      const a = x + NX[d] * s, b = y + NY[d] * s; if (!inside(a, b)) break;
-      const q = (b * W + a), n = cellAt(a, b); if (solid[n] >> ((b & 3) * 4 + (a & 3)) & 1) break;
-      if (n !== c) { if (!air.block[n]) return n; break; }
-      if (map[q] && kind(map[q] - 1) === SOLID) break;
-    }
-    return c;
-  }
-  /** Find out from the dots where solids stop the air: cells that are full or cut in two, and closed faces between cells. */
-  const cuts = new Uint8Array(65536);          // per 4x4 pattern of solid pixels: 1 = lets air through, 2 = does not
-  function cut(mask) {
-    if (!mask) return 0; if (mask === 65535) return 1; if (cuts[mask]) return cuts[mask] - 1;
-    let parts = 0, seen = mask;
-    for (let k = 0; k < 16; k++) {
-      if (seen >> k & 1) continue; let edge = false; const list = [k]; seen |= 1 << k;
-      while (list.length) { const q = list.pop(), a = q & 3, b = q >> 2; if (a === 0 || a === 3 || b === 0 || b === 3) edge = true; for (const n of [a ? q - 1 : -1, a < 3 ? q + 1 : -1, b ? q - 4 : -1, b < 3 ? q + 4 : -1]) if (n >= 0 && !(seen >> n & 1)) { seen |= 1 << n; list.push(n); } }
-      if (edge) parts++;
-    }
-    cuts[mask] = parts > 1 ? 2 : 1; return cuts[mask] - 1;
-  }
-  function walls() {
-    solid.fill(0);
-    for (let i = 0; i < top; i++) if ((fixed[mat[i]] === SOLID && mat[i] !== FAN) || (fixed[mat[i]] === KIND.DYN && kindOf(mat[i], temp[i]) === SOLID)) { const x = px[i] | 0, y = py[i] | 0; solid[cellAt(x, y)] |= 1 << ((y & 3) * 4 + (x & 3)); }
-    for (let c = 0; c < air.N; c++) {
-      const m = solid[c]; air.block[c] = cut(m);
-      const r = c % AW < AW - 1 ? solid[c + 1] : 0, d = c < air.N - AW ? solid[c + AW] : 0;
-      air.shutR[c] = (m | r) && ((m >> 3 & 0x1111) | (r & 0x1111)) === 0x1111 ? 1 : 0; air.shutD[c] = (m | d) && ((m >> 12 & 15) | (d & 15)) === 15 ? 1 : 0;
-    }
-  }
   const heatOf = (i) => hc[mat[i]] * (temp[i] - ROOM) + bond[mat[i]] + lat[i];
   const book = (why, q) => { ledger[why] += q; return q; };
   /** Give dot i heat q from a real source. */
@@ -107,7 +80,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   function toAir(x, y, q, i = -1) { const d = air.heat(airAt(x, y), q); if (d !== q && i >= 0) temp[i] = Math.max(3, temp[i] + (q - d) / hc[mat[i]]); }
   function spawn(x, y, m, t = placeT[m], why = ticking ? 'reactions' : 'tools') {
     if (!inside(x, y) || map[y * W + x] || !m) return -1;
-    const i = free.length ? free.pop() : top < CAP ? top++ : -1;
+    const i = free.length ? free.pop() : I[TOP] < CAP ? I[TOP]++ : -1;
     if (i < 0) return -1;
     px[i] = x + 0.5; py[i] = y + 0.5; vx[i] = vy[i] = 0; temp[i] = t; lat[i] = fuel[i] = 0; mat[i] = m; book(why, heatOf(i));
     life[i] = aux[i] = ph[i] = rest[i] = chg[i] = 0; dir[i] = rnd() < 0.5 ? 1 : -1;
@@ -147,108 +120,6 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     return -1;
   }
   const kind = (j) => kindOf(mat[j], temp[j]);
-
-  // ---------------------------------------------------------------- moving
-  function put(i, x, y) { map[(py[i] | 0) * W + (px[i] | 0)] = 0; mark(px[i] | 0, py[i] | 0); px[i] = x + 0.5; py[i] = y + 0.5; map[y * W + x] = i + 1; mark(x, y); }
-  function trade(i, j) {
-    const xi = px[i] | 0, yi = py[i] | 0, xj = px[j] | 0, yj = py[j] | 0;
-    px[i] = xj + 0.5; py[i] = yj + 0.5; px[j] = xi + 0.5; py[j] = yi + 0.5;
-    map[yi * W + xi] = j + 1; map[yj * W + xj] = i + 1; rest[j] = 0; mark(xi, yi); mark(xj, yj);
-  }
-  /** Move dot i (kind k) into pixel (x, y), pushing lighter stuff out of the way. dy > 0 = going down. */
-  function go(i, k, x, y, dy) {
-    if (!inside(x, y)) return false;
-    const j = map[y * W + x] - 1;
-    if (j < 0) { put(i, x, y); return true; }
-    const n = mat[j], tn = temp[j], kn = kindOf(n, tn);
-    if (kn === SOLID) return false;
-    if (k === GAS || k === FIRE) {
-      if (kn === LIQUID) { if (dy < 0 && rnd() < 0.5) { trade(i, j); return true; } return false; }   // bubbles rise
-      if (kn === GAS && n !== mat[i] && dy !== 0 && rnd() < 0.3) { const d = molar[mat[i]] / temp[i] - molar[n] / tn; if (d * dy > 0) { trade(i, j); return true; } }
-      return kn === FIRE && k === GAS && rnd() < 0.3 ? (trade(i, j), true) : false;
-    }
-    if (kn === GAS || kn === FIRE) { trade(i, j); return true; }
-    if (kn !== LIQUID || dy < 0) return false;
-    if (densityAt(mat[i], temp[i], k) > densityAt(n, tn, kn) + 0.005 && rnd() < (k === LIQUID ? 0.35 : 0.5) * Math.max(0.15, visc[n])) { trade(i, j); vx[i] *= 0.5; vy[i] *= 0.5; return true; }
-    return false;
-  }
-  const openTo = (x, y) => { if (!inside(x, y)) return false; const j = map[y * W + x] - 1; if (j < 0) return true; const k = kind(j); return k === GAS || k === FIRE; };
-
-  /** Open, or holding a liquid lighter than density d. */
-  function thinner(x, y, d) { if (!inside(x, y)) return false; const j = map[y * W + x] - 1; if (j < 0) return true; const k = kind(j); return k === GAS || k === FIRE || (k === LIQUID && densityAt(mat[j], temp[j], k) < d - 0.005); }
-  /** Exact position inside pixel (x, y). Storing as 32-bit can round into the next pixel, so check what was stored. */
-  function place(i, fx, fy, x, y) { px[i] = fx; py[i] = fy; if ((px[i] | 0) !== x) px[i] = x + 0.5; if ((py[i] | 0) !== y) py[i] = y + 0.5; }
-  /** Fly along the velocity until something is in the way. The world is a closed box. */
-  function fly(i, k) {
-    let a = vx[i], b = vy[i];
-    const n = Math.max(1, Math.ceil(Math.max(Math.abs(a), Math.abs(b)))); a /= n; b /= n;
-    for (let s = 0; s < n; s++) {
-      const x0 = px[i] | 0, y0 = py[i] | 0, fx = px[i] + a, fy = py[i] + b, x = Math.floor(fx), y = Math.floor(fy);
-      if (x === x0 && y === y0) { place(i, fx, fy, x, y); continue; }
-      if (go(i, k, x, y, b)) { place(i, fx, fy, x, y); continue; }
-      if (y !== y0 && x !== x0) {                                                  // slide along whatever is in the way
-        if (go(i, k, x0, y, b)) { vx[i] *= -0.2; a = 0; continue; }
-        if (go(i, k, x, y0, 0)) { land(i, k); b = 0; continue; }
-      }
-      if (y !== y0) { land(i, k); b = 0; } else { vx[i] *= -0.25; a = 0; }
-      if (!a && !b) break;
-    }
-  }
-  function land(i, k) {
-    const hit = vy[i];
-    if (k === LIQUID && hit > 1.4) { vx[i] += (rnd() - 0.5) * hit * 0.9; vy[i] = -hit * 0.18 * rnd(); } else if (k === POWDER && hit > 1.8) { vx[i] += (rnd() - 0.5) * hit * 0.35; vy[i] = 0; } else vy[i] = 0;
-  }
-
-  function moveHeavy(i, k, m, x, y, t) {
-    const under = y + 1 < H ? map[(y + 1) * W + x] - 1 : -2;
-    if (under >= 0 && mat[under] === m && vy[i] < 0.2 && vy[i] > -0.05 && x > 0 && x < W - 1 && (air.calm || (y > 0 && map[(y - 1) * W + x]))) {   // buried in its own kind
-      const l = map[y * W + x - 1] - 1, q = map[y * W + x + 1] - 1;
-      if (l >= 0 && q >= 0 && mat[l] === m && mat[q] === m && vx[i] < 0.15 && vx[i] > -0.15) { vx[i] = vy[i] = 0; return; }
-    }
-    const ac = ((y / AC) | 0) * AW + ((x / AC) | 0), dens = densityAt(m, t, k);
-    if (!air.calm) { const c = Math.min(0.4, drag[m] + 0.045 / Math.max(0.3, dens)), ax = air.u[ac], ay = air.v[ac]; if (ax || ay) { vx[i] += (ax - vx[i]) * c * Math.min(1, Math.abs(ax)); vy[i] += (ay - vy[i]) * c * Math.min(1, Math.abs(ay)); } }
-    const below = under, free0 = below === -1;
-    vy[i] = Math.min(MAX_V, (vy[i] + GRAVITY) * DRAG); vx[i] *= free0 ? DRAG : 0.6;
-    if (vx[i] > MAX_V) vx[i] = MAX_V; else if (vx[i] < -MAX_V) vx[i] = -MAX_V;
-    if (!free0 && Math.abs(vx[i]) < 0.15 && vy[i] >= 0) {                          // resting on something
-      vx[i] = 0;
-      if (below >= 0) { const kb = kind(below); if (kb !== SOLID && !(kb === k && mat[below] === m) && go(i, k, x, y + 1, 1)) return; }
-      vy[i] = 0;
-      if (k === CHUNK && rnd() > 0.12) return;
-      const d = k === LIQUID ? dir[i] : rnd() < 0.5 ? 1 : -1;
-      if (k === LIQUID ? rnd() < Math.max(0.1, visc[m] * 1.5) : rnd() < slip[m]) for (const s of d > 0 ? [1, -1] : [-1, 1]) if (thinner(x + s, y, dens) && go(i, k, x + s, y + 1, 1)) { dir[i] = s; rest[i] = 0; return; }
-      if (k === LIQUID) flow(i, m, x, y, dens);
-      return;
-    }
-    if (free0) rest[i] = 0;
-    fly(i, k);
-  }
-  /** Liquids run sideways until they find somewhere to fall; after a while without falling they settle. */
-  function flow(i, m, x, y, dens) {
-    const l = thinner(x - 1, y, dens), q = thinner(x + 1, y, dens);
-    if (!l && !q) return;                                                        // boxed in: nothing to do, let the chunk sleep
-    const up = y > 0 ? map[(y - 1) * W + x] - 1 : -1;
-    if (l !== q && up >= 0 && kind(up) === LIQUID) { vx[i] = (q ? 1 : -1) * (0.5 + rnd() * 1.1) * visc[m]; rest[i] = 0; mark(x, y); return; }   // liquid on top pushes it out
-    if (rest[i] > 60 ? rnd() > 0.01 : rnd() > visc[m] * 1.4) { if (rest[i] <= 60) mark(x, y); return; }
-    const d = dir[i], far = 1 + ((rnd() * 6 * visc[m]) | 0); let tx = x;
-    for (let s = 0; s < far; s++) { if (!thinner(tx + d, y, dens)) break; tx += d; if (thinner(tx, y + 1, dens) && go(i, LIQUID, tx, y + 1, 1)) { rest[i] = 0; return; } if (!openTo(tx, y)) break; }
-    if (tx !== x && go(i, LIQUID, tx, y, 0)) { if (rest[i] < 250) rest[i]++; } else dir[i] = -d;
-  }
-  function moveGas(i, k, m, x, y, t) {
-    const ac = ((y / AC) | 0) * AW + ((x / AC) | 0);
-    const lift = k === FIRE ? 0.5 : Math.max(-0.8, Math.min(0.9, 1 - (molar[m] * air.t[ac] / Math.max(t, 20)) / AIR_MOLAR));   // ideal gas: what is hotter or lighter than the air around it rises
-    vx[i] = (vx[i] + (rnd() - 0.5) * 0.45) * 0.9 + air.u[ac] * 0.12; vy[i] = (vy[i] - lift * 0.09 + (rnd() - 0.5) * 0.4) * 0.9 + air.v[ac] * 0.12;
-    mark(x, y); fly(i, k);
-  }
-
-  // ---------------------------------------------------------------- heat
-  function exchange(i, j) {
-    const d = temp[j] - temp[i];
-    if (d < 0.05 && d > -0.05) return;
-    const k = sqrtCond[mat[i]] * sqrtCond[mat[j]] * 1.6; if (!k) return;
-    const q = d * Math.min(k * rateMul, 0.24 * Math.min(hc[mat[i]], hc[mat[j]])); temp[i] += q / hc[mat[i]]; temp[j] -= q / hc[mat[j]];      // what one gains the other loses
-    if (d > 2 || d < -2) { mark(px[i] | 0, py[i] | 0); }
-  }
 
   // ---------------------------------------------------------------- fire
   function flame(x, y, t, tint = 0, n = 10 + rnd() * 16) { const c = emptyNear(x, y); if (c < 0) return -1; const f = spawnAir(c % W, (c / W) | 0, FIRE_M, t); if (f >= 0) { life[f] = n; aux[f] = tint; } return f; }
@@ -376,7 +247,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     }
     if (--l <= 0) { kill(i); if (rnd() < 0.12) { const s = spawnAir(x, y, SMOKE, air.t[c] + 40); if (s >= 0) life[s] = 40 + rnd() * 90; } return; }
     life[i] = l;
-    moveGas(i, FIRE, FIRE_M, x, y, t);
+    moveGas(i, FIRE, x, y, t);
   }
 
   // ---------------------------------------------------------------- electricity: pulses that run through conductors
@@ -402,8 +273,8 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   }
 
   // ---------------------------------------------------------------- chemistry: one random neighbour per visit
-  function react(r, i, x, y, m, t) {
-    const j = near(x, y), n = j < 0 ? 0 : mat[j];
+  function react(r, i, x, y, m, t, j) {      // j: a random neighbour, -1 = none
+    const n = j < 0 ? 0 : mat[j];
     switch (r) {
       case RC.LAVA:
         if (watery[n] || n === ICE || n === SNOW) { if (chance(0.5)) {      // the lava pays for the steam
@@ -443,7 +314,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       case RC.CUSO4: if (n && acidReactive[n] && n !== CU && kind(j) !== GAS && chance(0.04)) { emit('displacement', defs[n].sym); turn(j, CU); turn(i, WATER); return true; } return false;
       case RC.LYE: return false;
       case RC.CEMENT:
-        if (life[i]) { if ((life[i] = Math.max(1, life[i] - rateMul)) === 1) { warm(i, 16, 'reactions'); turn(i, CONCRETE); emit('cement-set'); return true; } mark(x, y); return false; }
+        if (life[i]) { if ((life[i] = Math.max(1, life[i] - I[RATE])) === 1) { warm(i, 16, 'reactions'); turn(i, CONCRETE); emit('cement-set'); return true; } mark(x, y); return false; }
         if (watery[n] && chance(0.3)) { life[i] = 500 + rnd() * 400; if (rnd() < 0.5) kill(j); }
         return false;
       case RC.SOIL: if ((n === WATER) && chance(0.08)) { turn(i, MUD); kill(j); return true; } return false;
@@ -467,7 +338,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
         else if (n === INDICATOR && aux[j] && Math.abs(aux[j] - aux[i]) > 3) { const s = (aux[j] + aux[i]) / 2; aux[i] = Math.round(s); aux[j] = Math.round(s); mark(x, y); }
         return false;
       }
-      case RC.BATTERY: mark(x, y); if ((tick + 1) % BATTERY_EVERY === 0) for (let d = 0; d < 8; d++) { const q = at(x + NX[d], y + NY[d]); if (q >= 0) pulse(q); } return false;
+      case RC.BATTERY: mark(x, y); if ((I[TICK] + 1) % BATTERY_EVERY === 0) for (let d = 0; d < 8; d++) { const q = at(x + NX[d], y + NY[d]); if (q >= 0) pulse(q); } return false;
       case RC.LAMP: if (life[i]) { life[i]--; mark(x, y); } return false;
       case RC.FAN: {
         const d = aux[i] & 3, ac = ((y / AC) | 0) * AW + ((x / AC) | 0); air.calm = false; mark(x, y);
@@ -514,7 +385,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     return false;
   }
   function radioactive(i, x, y, m) {
-    warm(i, radHeat[m] * rateMul * 0.5 * hc[m], 'decay'); mark(x, y); emit('radio-heat', defs[m].sym);
+    warm(i, radHeat[m] * I[RATE] * 0.5 * hc[m], 'decay'); mark(x, y); emit('radio-heat', defs[m].sym);
     if (!(decayP[m] > 0) || !chance(decayP[m])) return false;
     const alpha = Z[m] >= 84, q = EL_BASE + (alpha ? Z[m] - 2 : Z[m] + 1), to = defs[q] ? q : 0;
     emit(alpha ? 'decay-alpha' : 'decay-beta', `${defs[m].sym}|${to ? defs[to].sym : ''}`); sfx('blip');
@@ -523,65 +394,27 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     return true;
   }
 
-  /** Strongest pressure around an air cell (solids keep pressure out of their own cell). */
-  const pressOn = (c) => Math.max(Math.abs(air.p[c]), c % AW ? Math.abs(air.p[c - 1]) : 0, c % AW < AW - 1 ? Math.abs(air.p[c + 1]) : 0, c >= AW ? Math.abs(air.p[c - AW]) : 0, c < air.N - AW ? Math.abs(air.p[c + AW]) : 0);
+  /** An element melted, boiled, froze, ... (1 solid, 2 liquid, 3 gas) */
+  const PHASES = { 12: 'el-melt', 23: 'el-boil', 13: 'el-sublime', 32: 'el-condense', 21: 'el-freeze' };
+  function phase(i, from, to) { const e = PHASES[from * 10 + to]; if (e) emit(e, defs[mat[i]].sym); }
+  /** The latent heat is paid: the dot melts or boils (up), or freezes or condenses. */
+  function change(i, up) {
+    const m = mat[i]; if (!up) { const e = loEv[m]; turn(i, loTo[m]); emit(e); return; }
+    const to = m === BRINE && rnd() < 0.5 ? SALT : hiTo[m], e = hiEv[m]; turn(i, to, to === SALT || to === M.byKey.bluestone ? temp[i] : undefined); emit(e);
+  }
 
   // ---------------------------------------------------------------- one tick
-  function update(i) {
-    const m = mat[i], x = px[i] | 0, y = py[i] | 0, c = (y >> 4) * CW + (x >> 4);
-    if (wake[c]) rateMul = 1; else { if (((tick + i) & 7) !== 0) return; rateMul = 8; }
-    if (m === FIRE_M) { updateFire(i, x, y); return; }
-    if (m === SPARK) { updateSpark(i, x, y); return; }
-    // heat: right and lower neighbour, and the air that touches the dot (glowing dots also radiate, which grows fast with temperature)
-    let bare = y > 0 && !map[(y - 1) * W + x] ? (y - 1) * W + x : -1, j = x < W - 1 ? map[y * W + x + 1] - 1 : -2; if (j >= 0) exchange(i, j); else if (j === -1 && bare < 0) bare = y * W + x + 1;
-    j = y < H - 1 ? map[(y + 1) * W + x] - 1 : -2; if (j >= 0) exchange(i, j); else if (j === -1 && bare < 0) bare = (y + 1) * W + x;
-    if (bare < 0 && x > 0 && !map[y * W + x - 1]) bare = y * W + x - 1;
-    const ac = cellAt(x, y);
-    let t = temp[i]; const k0 = kind(i);      // gases mix with the air, so they trade heat faster
-    if (bare >= 0 && sqrtCond[m]) { const c = airAt(bare % W, (bare / W) | 0), da = air.t[c] - t; if (da > 0.5 || da < -0.5) { t = temp[i] = t - air.heat(c, -da * Math.min(0.2, 0.2 * hc[m], 0.02 * sqrtCond[m] * rateMul * (t > 600 ? 1 + (t / 1000) ** 3 : k0 === GAS ? 6 : 1))) / hc[m]; if (da > 40 || da < -40) mark(x, y); } }
-    const k = kindOf(m, t), b = burn[m];
-    if (isElement[m]) {
-      const p = k === GAS ? 3 : k === LIQUID ? 2 : 1, old = ph[i];
-      if (old !== p) {
-        if (old) { const s = defs[m].sym; if (old === 1 && p === 2) emit('el-melt', s); else if (old === 2 && p === 3) emit('el-boil', s); else if (old === 1 && p === 3) emit('el-sublime', s); else if (old === 3 && p === 2) emit('el-condense', s); else if (old === 2 && p === 1) emit('el-freeze', s); }
-        ph[i] = p; mark(x, y);
-      }
-      if (radHeat[m] > 0 && radioactive(i, x, y, m)) return;
-    }
-    if (b) { if (life[i] && m !== PLANT) { burning(i, x, y, b); if (mat[i] !== m) return; } else if (m === PLANT && life[i]) { burning(i, x, y, b); if (mat[i] !== m) return; } else if (t >= b.at && chance(0.3)) ignite(i, x, y); }
-    // melting, boiling, freezing: the dot stays at that temperature until it has taken up (or given off) the latent heat
-    if (hiK[m] && (t > hiK[m] || lat[i] > 0)) {
-      lat[i] += hc[m] * (t - hiK[m]); t = temp[i] = hiK[m];
-      if (lat[i] < 0) { t = temp[i] = t + lat[i] / hc[m]; lat[i] = 0; } else if (lat[i] >= hiL[m]) { const to = m === BRINE && rnd() < 0.5 ? SALT : hiTo[m], e = hiEv[m]; turn(i, to, to === SALT || to === M.byKey.bluestone ? t : undefined); emit(e); return; }
-    } else if (loK[m] && (t < loK[m] || lat[i] < 0)) {
-      lat[i] += hc[m] * (t - loK[m]); t = temp[i] = loK[m];
-      if (lat[i] > 0) { t = temp[i] = t + lat[i] / hc[m]; lat[i] = 0; } else if (-lat[i] >= loL[m]) { const e = loEv[m]; turn(i, loTo[m]); emit(e); return; }
-    }
-    if (rc[m] && react(rc[m], i, x, y, m, t)) return;
-    if (!mat[i]) return;
-    if (k === SOLID) {
-      if (tough[m] && !air.calm && pressOn(ac) > tough[m] && rnd() < 0.3) { shatter(i, air.u[ac] * 0.4, air.v[ac] * 0.4); return; }
-      if (buoyant[m]) { const q = y > 0 ? map[(y - 1) * W + x] - 1 : -1; if (q >= 0 && kind(q) === LIQUID && densityAt(mat[q], temp[q], LIQUID) > densityAt(m, t, k) && rnd() < 0.3) trade(i, q); }
-      return;
-    }
-    if (k === GAS) { gasCount[ac]++; if (m === SMOKE && !(life[i] = (life[i] || 120) - 1)) { kill(i); return; } if (inert[m] && life[i]) life[i]--; moveGas(i, k, m, x, y, t); return; }
-    moveHeavy(i, k, m, x, y, t);
-  }
-
   function step() {
-    tick++; ticking = true;
-    if (tick % 6 === 0) { walls(); for (let a = 0; a < air.N; a++) { // how crowded it is with gas: averaged over the neighbours and over time, because single dots jump about
-      if (air.block[a]) { air.gas[a] = 0; continue; }
-      let n = gasCount[a] * 2, w = 2; for (const [k, ok] of [[a - 1, a % AW > 0], [a + 1, a % AW < AW - 1], [a - AW, a >= AW], [a + AW, a < air.N - AW]]) if (ok && !air.block[k]) { n += gasCount[k]; w++; }
-      const d = Math.min(32, n / w / 6) - air.gas[a]; if (Math.abs(d) > 0.02) { if (Math.abs(d) > 1) air.calm = false; air.gas[a] += d * 0.3; } else air.gas[a] += d;
-    } gasCount.fill(0); }
-    air.step();
+    I[TICK]++; ticking = true;
+    engine.stepAir();
     electricity();
-    if (tick & 1) for (let i = 0; i < top; i++) { if (mat[i]) update(i); } else for (let i = top - 1; i >= 0; i--) if (mat[i]) update(i);
-    if (broken.length && tick % 20 === 0) collapse();
-    for (let c = 0; c < wake.length; c++) if (wake[c]) wake[c]--;
+    engine.stepDots();
+    if (broken.length && I[TICK] % 20 === 0) collapse();
+    engine.rested();
     ticking = false;
   }
+  /** Describe the world for the painters: fills mem.pic and mem.tint. k60: time since the last picture, in 60ths of a second. */
+  const picture = (view, k60 = 1) => engine.picture(VIEW[view], k60, 1 - 0.8 ** k60, 1 - 0.94 ** k60);
 
   // ---------------------------------------------------------------- tools
   /** Every dot of a square brush, n = 2r + 1 dots wide. r may end in .5: an even square reaches one dot further right and down. */
@@ -626,11 +459,11 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     for (const c of list) spawn(c % W, (c / W) | 0, m, t);
     return list.length;
   }
-  function clear() { map.fill(0); mat.fill(0); counts.fill(0); chg.fill(0); free.length = 0; top = live = 0; charged = []; front = []; broken.length = 0; air.fresh(); air.block.fill(0); air.shutR.fill(0); air.shutD.fill(0); air.gas.fill(0); solid.fill(0); gasCount.fill(0); for (const k in ledger) ledger[k] = 0; wake.fill(AWAKE); events.clear(); }
+  function clear() { engine.forget(); counts.fill(0); free.length = 0; I[TOP] = live = 0; charged = []; front = []; broken.length = 0; air.fresh(); for (const k in ledger) ledger[k] = 0; events.clear(); }
 
   // ---------------------------------------------------------------- undo and saves
-  const snapshot = () => ({ top, live, free: free.slice(), map: map.slice(), counts: counts.slice(), air: air.snapshot(), ledger: { ...ledger }, a: Object.fromEntries(Object.entries(A).map(([k, v]) => [k, v.slice(0, top)])) });
-  function restore(s) { clear(); top = s.top; live = s.live; free.push(...s.free); map.set(s.map); counts.set(s.counts); for (const k in A) A[k].set(s.a[k]); chg.fill(0); air.restore(s.air); Object.assign(ledger, s.ledger); }
+  const snapshot = () => ({ top: I[TOP], live, free: free.slice(), map: map.slice(), counts: counts.slice(), air: air.snapshot(), ledger: { ...ledger }, a: Object.fromEntries(Object.entries(A).map(([k, v]) => [k, v.slice(0, I[TOP])])) });
+  function restore(s) { clear(); I[TOP] = s.top; live = s.live; free.push(...s.free); map.set(s.map); counts.set(s.counts); for (const k in A) A[k].set(s.a[k]); chg.fill(0); air.restore(s.air); Object.assign(ledger, s.ledger); }
   /** Runs of [material key, aux, temperature, length] as JSON; keys survive changes to the material list. */
   function save() {
     const out = []; let last = null;
@@ -645,11 +478,11 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     return true;
   }
   /** All heat in the world above 25 °C: dots and air. Equals the sum of the ledger. */
-  function heat() { let q = air.totals().heat; for (let i = 0; i < top; i++) if (mat[i]) q += heatOf(i); return q; }
+  function heat() { let q = air.totals().heat; for (let i = 0; i < I[TOP]; i++) if (mat[i]) q += heatOf(i); return q; }
   /** Let fresh air in: the old air leaves and takes its heat with it. */
-  function freshAir() { for (let i = 0; i < top; i++) if (mat[i] && airy[mat[i]]) kill(i); book('tools', -air.totals().heat); air.fresh(); air.calm = false; wake.fill(AWAKE); }
+  function freshAir() { for (let i = 0; i < I[TOP]; i++) if (mat[i] && airy[mat[i]]) kill(i); book('tools', -air.totals().heat); air.fresh(); air.calm = false; wake.fill(AWAKE); }
   const drainEvents = () => { const e = [...events.values()]; events.clear(); return e; };
-  return { W, H, M, air, A, ledger, heat, freshAir, map, counts, step, brush, fill, spawn, kill, clear, snapshot, restore, save, load, drainEvents, at, pulse,
+  return { W, H, M, air, A, ledger, heat, freshAir, map, counts, mem, step, picture, brush, fill, spawn, kill, clear, snapshot, restore, save, load, drainEvents, at, pulse,
     set: (x, y, m, t) => { const j = at(x, y); if (j >= 0) kill(j); return m ? spawn(x, y, m, t) : -1; },
-    get top() { return top; }, get live() { return live; }, get tick() { return tick; } };
+    get top() { return I[TOP]; }, get live() { return live; }, get tick() { return I[TICK]; } };
 }

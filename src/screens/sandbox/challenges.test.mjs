@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { ELEMENTS } from '../../../data/elements.js';
 import { buildMaterials } from './materials.js';
-import { createSim } from './sim.js';
+import { createSim, loadEngine } from './sim.js';
 import { createPainter } from './paint.js';
 import { SCENES, buildScene } from './scenes.js';
 import { CHALLENGES } from './challenges.js';
 import { KEYS, guideFor, byRef, partners, between } from './guide.js';
 
+await loadEngine();
 const M = buildMaterials(ELEMENTS), id = M.id, sim = createSim(M);
 for (const d of M.defs) if (d && !d.element) { assert.ok(KEYS.includes(d.key) && guideFor(d).text, `guide text for ${d.key}`); for (const [k] of guideFor(d).reacts) assert.ok(byRef(M, k), `${d.key} -> ${k}`); }
 assert.ok(between(M.defs[id('water')], M.defs[id('lava')]) && between(M.defs[id('lava')], M.defs[id('water')])); assert.ok(partners(M, M.defs[id('wire')]).length > 5);

@@ -93,6 +93,7 @@ where real steel would bend first, and current in the Sandbox travels in pulses.
 | [docs/HANDOFF.md](docs/HANDOFF.md) | where the project stands, decisions, and what is next |
 | [CONTRACT.md](CONTRACT.md) | rules and APIs for every screen |
 | `src/screens/` | one folder per lab; engines have no interface code and can be tested alone |
+| `src/screens/sandbox/engine.cpp` | the fast part of the Sandbox in C++; after a change run `tools/build-engine.sh` (the built file is included, so playing needs no build) |
 | `tools/perf.mjs` | measures frame rate on a simulated slow computer (needs Playwright) |
 
 ## Thanks

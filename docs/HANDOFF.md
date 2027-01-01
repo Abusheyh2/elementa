@@ -10,7 +10,7 @@ Read this first, then `CONTRACT.md` (rules and module APIs). Update both when so
 | Live site | https://abusheyh2.github.io/elementa/ (GitHub Pages, deploys from `main` in 1 to 5 minutes) |
 | Working branch | `claude/upbeat-mendel-bm8ifb`; `main` is only updated when the owner says so |
 | Run locally | `python3 serve.py`, then open http://localhost:8080 |
-| Stack | plain ES modules, no build step, no dependencies to install; three.js r160 and fonts are in `vendor/` |
+| Stack | plain ES modules, no build step to run it, no dependencies to install (the sandbox engine is C++, see `tools/build-engine.sh`; its `.wasm` is committed); three.js r160 and fonts are in `vendor/` |
 
 ## What it is
 
@@ -92,3 +92,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | All views draw at most 60 times a second, from one shared clock (`src/ui/frames.js`), whatever the monitor |
 | Jan 1, 2027 | Speed menu in the top bar: Efficiency 24 Hz, Balanced 60 Hz, Performance as fast as the monitor. Movement follows real time everywhere |
 | Jan 1, 2027 | Sandbox brush is a square of 1 to 20 dots, picked with a slider |
+| Jan 1, 2027 | Sandbox engine: heavy loops in C++ (WebAssembly), drawing on the graphics card, stats text 8 times a second. About 2 to 2.6 times less work per frame in the worker and 3 times less on the page; results stayed identical to the old engine, dot by dot |

@@ -1,13 +1,12 @@
 // Sandbox screen: a 2D powder world. This file is the interface; the world itself runs in sim.worker.js.
 // Route: chem/sandbox. params: { symbol } puts an element in hand, { scene } opens a scene or challenge.
 import { buildMaterials, GROUPS, SPECIALS, KIND, AMBIENT } from './materials.js';
-import { AC } from './air.js';
 import { describeEvent } from './discoveries.js';
 import { guideFor, partners, between, byRef } from './guide.js';
 import { SCENES } from './scenes.js';
 import { CHALLENGES } from './challenges.js';
 import { createPeriodicTable } from '../../ui/periodicTable.js';
-import { getQuality } from '../../ui/quality.js';
+import { getQuality, onQuality } from '../../ui/quality.js';
 import { CSS } from './style.js';
 import { nextFrame, cancelFrame } from '../../ui/frames.js';
 
@@ -41,33 +40,35 @@ function mount(root, ctx, params = {}) {
   const style = document.createElement('style'); style.textContent = CSS; root.appendChild(style);
   const wrap = document.createElement('div'); wrap.className = 'pw';
   wrap.innerHTML = `<div class="panel pw-pick"><div class="pw-tabs"></div><div class="pw-menu"></div><div class="pw-tiles"></div></div>
-    <div class="pw-world"><canvas class="dots" width="${W}" height="${H}"></canvas><canvas class="glow" width="${W / AC}" height="${H / AC}"></canvas><canvas class="top" width="${W}" height="${H}" tabindex="0" aria-label="Powder world"></canvas><div class="pw-stats"></div><div class="pw-note" role="status"></div></div>
+    <div class="pw-world"><canvas class="dots" width="${W}" height="${H}"></canvas><canvas class="top" width="${W}" height="${H}" tabindex="0" aria-label="Powder world"></canvas><div class="pw-stats"></div><div class="pw-note" role="status"></div></div>
     <div class="panel pw-side"></div><div class="panel pw-tools"></div><div class="panel pw-pt" hidden></div>`;
   root.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s), tabs = $('.pw-tabs'), tiles = $('.pw-tiles'), world = $('.pw-world'), top = $('.top'), side = $('.pw-side'), bar = $('.pw-tools'), ptBox = $('.pw-pt'), menu = $('.pw-menu'), note = $('.pw-note'), statBox = $('.pw-stats');
-  const g = $('.dots').getContext('2d'), gg = $('.glow').getContext('2d'), tg = top.getContext('2d');
+  const dots = $('.dots'), tg = top.getContext('2d');
   tabs.innerHTML = `<input type="search" placeholder="Search materials" aria-label="Search materials (/)"><span style="display:contents"></span>`;
   const search = tabs.querySelector('input'), tabBox = tabs.querySelector('span');
 
   // ---------------------------------------------------------------- worker
   const worker = new Worker(new URL('./sim.worker.js', import.meta.url), { type: 'module' });
   const tell = (type, o = {}) => worker.postMessage({ type, ...o });
-  let pixels = new ArrayBuffer(W * H * 4), glow = new ArrayBuffer(W / AC * H / AC * 4), glowOn = false, probe = null, stats = null, whole = null, can = [0, 0];
-  worker.onerror = (e) => { console.error('Sandbox worker:', e.message || e); note.innerHTML = '<div class="pw-goal lost">The sandbox could not start. Reload the page to try again.</div>'; };
+  let probe = null, probedAt = 0, stats = null, whole = null, can = [0, 0];
+  const failed = (why) => { console.error('Sandbox worker:', why); note.innerHTML = '<div class="pw-goal lost">The sandbox could not start. Reload the page to try again.</div>'; };
+  worker.onerror = (e) => failed(e.message || e);
   worker.onmessage = ({ data: d }) => {
     if (dead) return;
     if (d.type === 'frame') {
-      waiting = false; pixels = d.pixels; if (d.glow) glow = d.glow;
-      g.putImageData(new ImageData(new Uint8ClampedArray(pixels), W, H), 0, 0);
-      if (d.glow && (d.lit || glowOn)) gg.putImageData(new ImageData(new Uint8ClampedArray(glow), W / AC, H / AC), 0, 0); else if (!d.glow && glowOn) gg.clearRect(0, 0, W, H);
-      glowOn = !!(d.glow && d.lit); probe = d.probe; stats = d.stats; whole = d.all || whole; if (can[0] !== d.can[0] || can[1] !== d.can[1]) { can = d.can; renderBar(); }
-      if (d.events.length) events(d.events); renderProbe();
-    } else if (d.type === 'filled') { if (d.n) { ctx.sfx.place(); } else ctx.toast('Fill needs a closed empty space'); }
+      waiting = false; probe = d.probe; stats = d.stats; whole = d.all || whole; if (can[0] !== d.can[0] || can[1] !== d.can[1]) { can = d.can; renderBar(); }
+      if (d.events.length) events(d.events);
+      const now = performance.now(); if (now - probedAt > 120) { probedAt = now; renderProbe(); }      // new text makes the browser lay out the page again: not on every frame
+    } else if (d.type === 'pixels') dots.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(d.pixels), W, H), 0, 0);
+    else if (d.type === 'ready') wrap.dataset.drawnBy = d.gpu ? 'gpu' : 'cpu'; else if (d.type === 'failed') failed(d.why);
+    else if (d.type === 'filled') { if (d.n) { ctx.sfx.place(); } else ctx.toast('Fill needs a closed empty space'); }
     else if (d.type === 'saved') { store.slots[d.slot] = { json: d.json, dots: d.dots, when: new Date().toLocaleDateString() }; if (persist()) ctx.toast('World saved'); else { store.slots[d.slot] = null; ctx.toast('No room left in this browser to save'); } renderPop(); }
     else if (d.type === 'loaded') ctx.toast(d.ok ? 'World loaded' : 'This save could not be opened');
     else if (d.type === 'challenge') { result = d; if (d.won) { ctx.sfx.unlock(); if (!store.done.includes(d.id)) { store.done.push(d.id); persist(); } } else ctx.sfx.miss(); renderNote(); }
   };
-  tell('init', { elements: ctx.ELEMENTS, scene: 'starter' });
+  const canvas = dots.transferControlToOffscreen?.();      // the worker draws straight into the page
+  worker.postMessage({ type: 'init', elements: ctx.ELEMENTS, scene: 'starter', canvas, anyGpu: new URLSearchParams(location.search).has('anygpu') }, canvas ? [canvas] : []);
 
   const heard = {};
   const play = (n) => { const t = performance.now(); if (t - (heard[n] || 0) < (SFX_GAP[n] || 200)) return; heard[n] = t; ctx.sfx[n]?.(); };
@@ -236,10 +237,11 @@ function mount(root, ctx, params = {}) {
     const bar = w < 600 ? 44 : 26, beside = Math.min((w - 12 - STATS_W) / W, (h - 16) / H), above = Math.min((w - 12) / W, (h - 16 - bar) / H), col = beside >= above, s = Math.max(0.1, beside, above);
     const cw = Math.floor(W * s), ch = Math.floor(H * s), x0 = col ? STATS_W : 0, y0 = col ? 0 : bar, left = x0 + ((w - x0 - cw) >> 1), y = y0 + ((h - y0 - ch) >> 1) + 2;
     for (const c of world.querySelectorAll('canvas')) Object.assign(c.style, { width: `${cw}px`, height: `${ch}px`, left: `${left}px`, top: `${y}px` });
+    const sharp = getQuality() === 'low' ? W / cw : Math.min(window.devicePixelRatio || 1, 1600 / cw); tell('size', { w: Math.round(cw * sharp), h: Math.round(ch * sharp) });
     statBox.className = `pw-stats ${col ? 'col' : 'bar'}`; Object.assign(statBox.style, { width: `${col ? left - 8 : w}px`, top: `${col ? 0 : Math.max(0, y - bar - 6)}px` });
     Object.assign(note.style, { left: `${left + 8}px`, right: `${w - left - cw + 8}px`, top: `${y + 8}px` });
   };
-  const ro = new ResizeObserver(fit); ro.observe(world);
+  const ro = new ResizeObserver(fit); ro.observe(world); offs.push(onQuality(fit));
   offs.push(ctx.state.on('unlock', () => { table?.refresh(); sideKey = ''; renderPicker(); renderSide(); }));
   function frame(now) {
     if (dead) return; raf = nextFrame(frame);
@@ -248,8 +250,7 @@ function mount(root, ctx, params = {}) {
     const low = getQuality() === 'low';
     if (stroke && tool !== 'line' && !(now - (stroke.moved || 0) < 40)) send(stroke.x, stroke.y, stroke.x, stroke.y);     // holding still keeps pouring
     const dt = last ? (now - last) / 1000 : 1 / 60; last = now; waiting = true;
-    const gl = !low && view === 'normal' ? glow : null;
-    worker.postMessage({ type: 'frame', dt, speed, paused, step: oneStep, view, pixels, glow: gl, at: pointer ? pointer.map(Math.floor) : null }, gl ? [pixels, gl] : [pixels]);
+    tell('frame', { dt, speed, paused, step: oneStep, view, glow: !low, at: pointer ? pointer.map(Math.floor) : null });
     oneStep = false;
   }
   renderPicker(); renderSide(); renderBar(); renderProbe(); fit();

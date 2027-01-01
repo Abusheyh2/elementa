@@ -165,8 +165,12 @@ when something changed. Measure with `node tools/perf.mjs`; an idle screen shoul
 **Sandbox** (`src/screens/sandbox/`): a 2D world of free-moving dots on a coarse air grid (see `docs/superpowers/specs`).
 The world is closed and heat is conserved: `sim.heat()` equals the sum of `sim.ledger`, whatever happens (tested). The air (`air.js`) holds an
 amount of gas, heat and oxygen per cell; pressure follows from p ~ m·T. In the normal view green means higher and blue lower pressure than average.
-`materials.js` (data), `sim.js`, `air.js`, `paint.js`, `scenes.js`, `challenges.js` and `guide.js` are DOM-free and tested; the
-world runs in `sim.worker.js`. A new material needs a table row, a guide text and, if it reacts, a rule in `react()`.
+`sim.js` holds the rules in JavaScript (chemistry, fire, current, tools). `engine.cpp` holds the loops over all dots and air cells, compiled
+to `engine.wasm` with `tools/build-engine.sh`; both work on the same memory, which `engine.js` shows as typed arrays. The engine packs one number per
+pixel, and `gpu.js` (WebGL 2) turns it into the picture; `paint.js` draws the same picture without a graphics card, so change colors in both.
+`materials.js`, `sim.js`, `air.js`, `paint.js`, `scenes.js`, `challenges.js` and `guide.js` are DOM-free and tested (`await loadEngine()` first); the world
+runs and draws in `sim.worker.js`. A new material needs a table row, a guide text and, if it reacts, a rule in `react()`; if it reacts only
+with certain partners, list them where `sim.js` fills `picky`. Open the page with `?anygpu` to use GPU drawing even where the GPU is only imitated.
 
 **Structure lab** (`src/screens/physics/structures/`): `engine.js` is a 2D frame solver (corotational beam elements,
 implicit steps), `trial.js` runs one test, `model.js` holds editing, templates and missions, `content.js` the texts.

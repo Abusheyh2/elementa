@@ -1,9 +1,12 @@
 // The powder world, headless. Run: node src/screens/sandbox/sim.test.mjs
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { ELEMENTS } from '../../../data/elements.js';
 import { buildMaterials, GROUPS, EL_BASE } from './materials.js';
-import { createSim, W, H } from './sim.js';
+import { createSim, loadEngine, W, H } from './sim.js';
 
+await loadEngine();
 const M = buildMaterials(ELEMENTS), id = M.id, el = M.elId;
 let passed = 0;
 const test = (name, fn) => { const t = performance.now(); try { fn(); } catch (e) { console.error(`FAIL ${name}: ${e.message.split('\n').slice(0, 3).join(' ')} ${e.stack.split('\n').find((l) => l.includes('sim.test.mjs')) || ''}`); process.exitCode = 1; return; } passed++; if (process.argv[2]) console.log(`ok  ${name}  (${(performance.now() - t).toFixed(0)} ms)`); };
@@ -141,6 +144,13 @@ test('after a big blast the pressure settles smoothly, without a checkerboard', 
 });
 test('the brush is a square of exactly the chosen size, from 1 to 20', () => {
   for (let n = 1; n <= 20; n++) { const s = world(); s.brush('place', 200, 100, (n - 1) / 2, { mat: id('stone') }); const c = where(s, id('stone')), xs = c.map((p) => p[0]), ys = c.map((p) => p[1]); assert.equal(c.length, n * n, `size ${n}`); assert.equal(Math.max(...xs) - Math.min(...xs) + 1, n); assert.equal(Math.min(...xs), 200 - ((n - 1) >> 1)); assert.equal(Math.min(...ys), 100 - ((n - 1) >> 1)); s.brush('erase', 200, 100, (n - 1) / 2); assert.equal(s.live, 0); }
+});
+test('engine.wasm was built from the engine.cpp that is here', () => {
+  const at = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), stamp = createHash('sha256').update(at('./engine.cpp')).digest('hex').slice(0, 12);
+  assert.equal(at('./engine.js').match(/const BUILT = '(\w*)'/)[1], stamp, 'run tools/build-engine.sh');
+});
+test('the engine and the material table agree on solid, liquid and gas', () => {
+  for (const sym of ['Ga', 'Hg', 'H', 'He', 'N', 'S', 'Fe', 'Br']) for (const t of [3, 70, 250, 310, 700, 1900, 3500]) { const q = world(); q.set(200, 222, el(sym), t); q.step(); const k = M.kindOf(el(sym), q.A.temp[0]); if (q.live && q.A.mat[0] === el(sym)) assert.equal(q.A.ph[0], k === 4 ? 3 : k === 3 ? 2 : 1, `${sym} at ${t} K`); }
 });
 test('fill, undo and saves', () => {
   const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 0, 'an open basin is not filled'); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);
