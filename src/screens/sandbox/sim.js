@@ -91,7 +91,8 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   function spawnAir(x, y, m, t, why = '') {
     if (!inside(x, y) || map[y * W + x]) return -1;
     const c = airAt(x, y), i = spawn(x, y, m, t, 'reactions'); if (i < 0) return -1;
-    const q = heatOf(i), need = q - air.take(c, hc[m]); ledger.reactions -= q;
+    const q = heatOf(i), need = q - air.take(c, hc[m]); fuel[i] = Math.round(air.taken * 1e6); ph[i] = air.share > 0.998 ? 0 : Math.max(1, Math.round(air.share * 255));      // a flame gives back the oxygen (in millionths) and the air (0 = all of it) that it took
+    ledger.reactions -= q;
     if (why) book(why, need); else { const d = -air.heat(c, -need); if (d < need) temp[i] -= (need - d) / hc[m]; }
     return i;
   }
@@ -99,7 +100,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   function kill(i, why = ticking ? '' : 'tools') {
     if (!mat[i]) return;
     const x = px[i] | 0, y = py[i] | 0, m = mat[i];
-    if (airy[m]) air.add(airAt(x, y), hc[m], temp[i]); else if (why) book(why, -heatOf(i)); else toAir(x, y, heatOf(i));
+    if (airy[m]) air.add(airAt(x, y), hc[m], temp[i], fuel[i] / 1e6, ph[i] ? ph[i] / 255 : 1); else if (why) book(why, -heatOf(i)); else toAir(x, y, heatOf(i));
     map[y * W + x] = 0; counts[mat[i]]--; live--; mat[i] = 0; chg[i] = 0; free.push(i); mark(x, y);
   }
   /** Turn a dot into another material, keeping its place, motion and heat. With t it gets that temperature and the air takes the rest. */

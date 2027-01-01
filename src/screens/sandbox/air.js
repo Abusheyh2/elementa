@@ -17,8 +17,8 @@ export function createAir(AW, AH, { mem, sync, heat }) {
   // ---- what dots do to the air; all amounts are in dot units (heat capacity x kelvin)
   // heat(i, q) warms (q > 0) or cools a cell and returns the heat that really went in: air cannot get colder than 3 K.
   /** A dot with heat capacity c and temperature T becomes part of the air, and the other way round: take returns the heat (above 25 °C) it removed. */
-  air.add = (i, c, T) => { m[i] += c / CAP; e[i] += c * T / CAP; air.calm = false; };
-  air.take = (i, c) => { const d = Math.min(c / CAP, m[i] * 0.2), T = e[i] / m[i]; m[i] -= d; e[i] -= d * T; return d * CAP * (T - ROOM); };
+  air.add = (i, c, T, oxygen = 0, share = 1) => { const d = c / CAP * share; o[i] += oxygen; m[i] += d; e[i] += c * (T - ROOM) / CAP + d * ROOM; air.calm = false; };      // share: how much of c really was air
+  air.take = (i, c) => { const d = Math.min(c / CAP, m[i] * 0.2), T = e[i] / m[i]; air.taken = o[i] / m[i] * d; air.share = d * CAP / c; o[i] -= air.taken; m[i] -= d; e[i] -= d * T; return d * CAP * (T - ROOM); };      // taken: the oxygen in it; share: how much of c there was
   air.oxygen = (i) => o[i] / m[i];
   air.breathe = (i, a) => { o[i] = Math.max(0, Math.min(m[i], o[i] - a)); };
   air.totals = () => { let a = 0, b = 0, c = 0; for (let i = 0; i < N; i++) { a += m[i]; b += e[i]; c += o[i]; } return { amount: a / N, T: b / a, oxygen: c / a, atm: 1 + air.mean / ATM, heat: (b - a * ROOM) * CAP }; };

@@ -96,3 +96,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Sandbox engine: heavy loops in C++ (WebAssembly), drawing on the graphics card, stats text 8 times a second. About 2 to 2.6 times less work per frame in the worker and 3 times less on the page; results stayed identical to the old engine, dot by dot |
 | Jan 1, 2027 | Realistic heat in the sandbox: real heat storage and conductivity in the table, convection currents in liquids (stream function in `engine.cpp`); long names fit in the two material buttons |
 | Jan 1, 2027 | Sandbox: brush up to 80 dots, Boost (hold Shift, or the button) makes every tool stronger, new Incinerate tool |
+| Jan 1, 2027 | Flames give back exactly the air and oxygen they are made of; before, the air inside a big fire showed up to 27% oxygen |
