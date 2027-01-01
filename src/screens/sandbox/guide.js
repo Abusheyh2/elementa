@@ -49,11 +49,17 @@ const G = {
   plant: ['Grows with water, and turns carbon dioxide into oxygen.', [['fire', 'burns']]],
   wood: ['Burns at about 300 °C and leaves ash.', []],
   fan: ['Blows air. Choose the direction below.', [['fire', 'pushes the flames'], ['ash', 'blows it away']]],
+  turbine: ['Lets gas through, turns with it and makes current. The gas needs a pressure difference: seal the space around the turbine, so that it has no other way out.', [['steam', 'pushes through it and cools down: this is how power plants work'], ['fan', 'blows on it and makes current, like a wind turbine'], ['wire', 'takes its current away'], ['lamp', 'lights up when the turbine turns']]],
   source: ['Keeps making whatever touches it first. It adds new matter and heat to the closed world.', []],
   drain: ['Swallows everything that touches it, and its heat.', []],
   alumina: ['Aluminium oxide, left over from thermite.', []], mgo: ['White ash from burning magnesium.', []], bubble: ['A thin skin of soapy water around air.', []],
 };
 
+const SINGLE = {       // elements with more to try than their family
+  O: [['coal', 'burns in it even where the air has run out'], ['@H', 'a spark makes them explode into steam']], H: [['fire', 'goes off with a bang'], ['@O', 'a spark makes them explode into steam']],
+  Fe: [['water', 'rusts slowly'], ['saltwater', 'rusts faster'], ['acid', 'dissolves and makes hydrogen']], Cu: [['battery', 'carries its current'], ['acid', 'nothing: copper does not react']],
+};
+const AIR_NOTE = 'Air becomes liquid too: hold the Cool tool on it.';
 const ELEMENT_NOTES = {
   'alkali-metal': [['water', 'reacts, more violently the heavier the metal'], ['@Cl', 'makes a salt']],
   'alkaline-earth': [['water', 'bubbles slowly'], ['acid', 'dissolves and makes hydrogen']],
@@ -64,7 +70,7 @@ const ELEMENT_NOTES = {
 export function guideFor(d) {
   if (!d) return { text: '', reacts: [] };
   if (!d.element) { const g = G[d.key] || ['', []]; return { text: g[0], reacts: g[1] }; }
-  return { text: d.element.fact || '', reacts: ELEMENT_NOTES[d.category] || [] };
+  return { text: `${d.element.fact || ''}${['O', 'N', 'Ar'].includes(d.sym) ? ` ${AIR_NOTE}` : ''}`, reacts: SINGLE[d.sym] || ELEMENT_NOTES[d.category] || [] };
 }
 const nameOf = (d) => (d.element ? `@${d.sym}` : d.key);
 /** What happens between two materials, or null if the guide does not say. */

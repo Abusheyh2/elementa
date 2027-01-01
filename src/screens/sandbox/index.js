@@ -93,21 +93,30 @@ function mount(root, ctx, params = {}) {
   const colorOf = (h) => (h.temp ? SPECIALS.find((s) => M.elId(s[1]) === h.id)?.[4] : null) || M.defs[h.id].color;
   const same = (a, b) => a.id === b.id && (a.temp || 0) === (b.temp || 0);
   const tile = (h) => `<button class="btn pw-tile${same(h, slots.a) ? ' a' : ''}${same(h, slots.b) ? ' b' : ''}" data-mat="${h.id}" data-temp="${h.temp || ''}"><i style="background:${esc(colorOf(h))}"></i>${esc(nameOf(h))}</button>`;
+  /** A locked element: leads to the periodic table, where it can be unlocked. */
+  const lockedTile = (e) => `<button class="btn pw-tile" data-locked="${e.symbol}" title="Locked. Click to unlock it in the periodic table" style="color:var(--c-muted);border-style:dashed">${esc(e.name)}</button>`;
   function renderPicker() {
     tabBox.innerHTML = `${GROUPS.map(([k, n]) => `<button class="btn small${!query && group === k ? ' active' : ''}" data-group="${k}" aria-pressed="${!query && group === k}">${n}</button>`).join('')}
       <button class="btn small${ptBox.hidden ? '' : ' active'}" data-act="table" aria-expanded="${!ptBox.hidden}">Elements ▾</button>${store.recent.length ? `<button class="btn small${!query && group === 'recent' ? ' active' : ''}" data-group="recent">Recent</button>` : ''}`;
-    let list;
+    let list, closed = [];
     if (query) {
       const q = query.toLowerCase(), hit = (n) => n.toLowerCase().includes(q);
       list = M.defs.filter((d) => d && !d.element && d.g && hit(d.name)).map((d) => hand(d.id));
       list.push(...SPECIALS.filter((s) => hit(s[0]) && M.elId(s[1])).map((s) => hand(M.elId(s[1]), s[2])), ...ctx.ELEMENTS.filter((e) => ctx.state.isUnlocked(e.symbol) && (hit(e.name) || e.symbol.toLowerCase() === q)).map((e) => hand(M.elId(e.symbol))));
       const locked = ctx.ELEMENTS.filter((e) => !ctx.state.isUnlocked(e.symbol) && (hit(e.name) || e.symbol.toLowerCase() === q)).slice(0, 4);
-      tiles.innerHTML = list.slice(0, 40).map(tile).join('') + locked.map((e) => `<button class="btn pw-tile" data-locked="${e.symbol}" style="color:var(--c-muted)">${esc(e.name)} (locked)</button>`).join('') || '<span class="muted">Nothing with that name.</span>';
+      tiles.innerHTML = list.slice(0, 40).map(tile).join('') + locked.map(lockedTile).join('') || '<span class="muted">Nothing with that name.</span>';
       return;
     }
     if (group === 'recent') list = store.recent.map(([k, t]) => hand(byRef(M, k)?.id, t)).filter((h) => h.id);
-    else list = [...M.inGroup(group).map((d) => hand(d.id)), ...SPECIALS.filter((s) => s[3] === group && M.elId(s[1]) && ctx.state.isUnlocked(s[1])).map((s) => hand(M.elId(s[1]), s[2]))];
-    tiles.innerHTML = list.map(tile).join('');
+    else { const open = (d) => !d.element || ctx.state.isUnlocked(d.sym), all = M.inGroup(group); closed = all.filter((d) => !open(d)).map((d) => d.element); list = [...all.filter(open).map((d) => hand(d.id)), ...SPECIALS.filter((s) => s[3] === group && M.elId(s[1]) && ctx.state.isUnlocked(s[1])).map((s) => hand(M.elId(s[1]), s[2]))]; }
+    tiles.innerHTML = list.map(tile).join('') + closed.map(lockedTile).join('');
+  }
+  /** All groups get the height of the fullest one, so that the world does not move when the group changes. */
+  function level() {
+    if (query) return;
+    const was = group; let most = 0; tiles.style.minHeight = '';
+    for (const [g] of GROUPS) { group = g; renderPicker(); most = Math.max(most, tiles.offsetHeight); }
+    group = was; renderPicker(); tiles.style.minHeight = `${most}px`;
   }
   function take(h, slot = active) {
     slots[slot] = h; const d = M.defs[h.id], key = d.element ? `@${d.sym}` : d.key;
@@ -255,8 +264,8 @@ function mount(root, ctx, params = {}) {
     statBox.className = `pw-stats ${col ? 'col' : 'bar'}`; Object.assign(statBox.style, { width: `${col ? left - 8 : w}px`, top: `${col ? 0 : Math.max(0, y - bar - 6)}px` });
     Object.assign(note.style, { left: `${left + 8}px`, right: `${w - left - cw + 8}px`, top: `${y + 8}px` });
   };
-  const ro = new ResizeObserver(fit); ro.observe(world); offs.push(onQuality(fit));
-  offs.push(ctx.state.on('unlock', () => { table?.refresh(); sideKey = ''; renderPicker(); renderSide(); }));
+  const ro = new ResizeObserver(fit); ro.observe(world); on(window, 'resize', level); offs.push(onQuality(fit));
+  offs.push(ctx.state.on('unlock', () => { table?.refresh(); sideKey = ''; level(); renderPicker(); renderSide(); }));
   function frame(now) {
     if (dead) return; raf = nextFrame(frame);
     showCards(now);
@@ -267,7 +276,7 @@ function mount(root, ctx, params = {}) {
     tell('frame', { dt, speed, paused, step: oneStep, view, glow: !low, at: pointer ? pointer.map(Math.floor) : null });
     oneStep = false;
   }
-  renderPicker(); renderSide(); renderBar(); renderProbe(); fit();
+  level(); renderPicker(); renderSide(); renderBar(); renderProbe(); fit();
   if (params.scene) openScene(params.scene);
   raf = nextFrame(frame);
   stop = () => { dead = true; cancelFrame(raf); const older = kept;

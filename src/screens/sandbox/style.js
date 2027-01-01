@@ -7,7 +7,7 @@ export const CSS = `
 .pw-tabs { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .pw-tabs input { width:150px; font:inherit; font-size:14px; background:var(--c-line-dark); color:var(--c-text); border:var(--px) solid var(--c-line); padding:5px 8px; border-radius:0; }
 .pw-tiles { display:flex; flex-wrap:wrap; gap:5px; align-content:flex-start; max-height:76px; overflow-y:auto; padding:2px; scrollbar-width:thin; scrollbar-color:var(--c-line) transparent; }
-.pw-tile { display:flex; align-items:center; gap:7px; padding:3px 9px 5px 6px; font-size:14px; }
+.pw-tile { display:flex; align-items:center; gap:6px; padding:3px 7px 5px 5px; font-size:14px; }
 .pw-tile i, .pw-slot i { width:16px; height:16px; flex:none; border:var(--px) solid var(--c-line-dark); }
 .pw-tile.a { border-color:var(--c-gold); color:var(--c-gold); } .pw-tile.b { border-color:var(--c-blue); color:var(--c-blue); } .pw-tile.a.b { border-color:var(--c-gold) var(--c-blue) var(--c-blue) var(--c-gold); }
 .pw-pt { position:absolute; z-index:6; left:10px; top:54px; width:min(640px, calc(100% - 20px)); max-height:calc(100% - 64px); overflow:auto; }

@@ -28,6 +28,7 @@ const SINGLE = [
   ['brine-evaporate', 'Boil salt water until something is left behind.'],
   ['electrolysis', 'Run wire from a battery into water.'],
   ['lamp-on', 'Connect a battery to a lamp with wire.'],
+  ['turbine', 'Open the Power plant scene and set fire to the coal, or let a fan blow on a turbine.'],
   ['soda-vinegar', 'Mix baking soda and vinegar.'],
   ['chalk-acid', 'Drop chalk into acid.'],
   ['neutralize', 'Mix acid and lye.'],
@@ -61,7 +62,7 @@ export const FAMILIES = [
   { code: 'el-melt', prefix: 'sbx-melt-', title: 'Melting elements', how: 'Heat a solid element past its melting point.' },
   { code: 'el-boil', prefix: 'sbx-boil-', title: 'Boiling elements', how: 'Keep heating a liquid element.' },
   { code: 'el-sublime', prefix: 'sbx-sublime-', title: 'Straight from solid to gas', how: 'Heat carbon or arsenic. They skip the liquid phase.' },
-  { code: 'el-condense', prefix: 'sbx-condense-', title: 'Liquefied gases', how: 'Use the Cool tool on a gas such as chlorine.' },
+  { code: 'el-condense', prefix: 'sbx-condense-', title: 'Liquefied gases', how: 'Use the Cool tool on a gas such as chlorine, or hold it on the air.' },
   { code: 'el-freeze', prefix: 'sbx-freeze-', title: 'Frozen solid', how: 'Cool a liquid element until it sets.' },
 ];
 

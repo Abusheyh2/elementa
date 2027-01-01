@@ -19,7 +19,7 @@ something happen, see why, use it to unlock the next thing. Labs connect to each
 
 | Screen | Route | What it does |
 |---|---|---|
-| Sandbox | `chem/sandbox` | 2D powder world: 50 materials, 118 elements, air pressure, heat, current, 6 scenes, 6 challenges |
+| Sandbox | `chem/sandbox` | 2D powder world: 50 materials, 118 elements, air pressure, heat, current, 7 scenes, 6 challenges |
 | Refinery | `chem/refinery` | extract elements from real sources, in 3D |
 | Elements | `chem/elements` | periodic table, real data, 3D atoms |
 | Accelerator | `chem/accelerator` | make superheavy elements |
@@ -52,6 +52,8 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - Heat values in `materials.js` are real measurements, with four exceptions: conductivity is squeezed (power 0.4) because heat can move only about one dot per step; melting and boiling take 27% of the real heat, or steam would not rain down for minutes; gases and air store about 500 times too much; lava and steam have adjusted conductivities (see the comments). Convection moves the heat through a liquid, not the dots.
 - Sandbox heat is tracked exactly, but not the energy of movement: friction and falling do not warm anything. Reactions may change the number of dots.
 - Air in the sandbox is one gas with an oxygen share (21% when fresh). The rest stands for nitrogen and argon. Carbon dioxide, steam and other gases are dots.
+- Liquid air in the sandbox: one dot holds 0.2 air cells, so air shrinks about 3 times (really 700), and oxygen and nitrogen condense at the boiling points they have at 1 atm, whatever the pressure. `aux` of such a dot is its amount of air, `lat` the heat it still misses; it turns back into air when it boils. A tenth of the air always stays a gas.
+- The turbine takes its current out of the heat of the gas (`ledger.current`). The energy that a fan puts into the wind is not counted.
 - Beta decay cannot happen in the sandbox (no light element decays fast enough), so the journal does not list it.
 - Structure lab bars snap at their strength limit; real steel would bend first. It is a 2D slice 3 m deep.
 
@@ -76,7 +78,7 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 1. Watch classmates play without helping them, then fix what confuses them.
 2. Try a real old laptop on "Efficiency".
 3. Play all sandbox challenges, Structure lab missions 2 to 5 and bridge levels by hand. Tests prove they can be solved, not that they are fun.
-4. A turbine for the sandbox (moving steam makes current), then a second quest that ends in a power plant, then sensors with a graph.
+4. A second quest that ends in a power plant (the turbine and its scene exist), then sensors with a graph.
 5. One new science at a time. Mechanics was the suggested first one.
 
 Smaller ideas: shareable links for structures and sandbox worlds, periodic table cells are small on phones (about 19 px).
@@ -102,3 +104,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Flames give back exactly the air and oxygen they are made of; before, the air inside a big fire showed up to 27% oxygen |
 | Jan 1, 2027 | Audit fixes: the Sandbox world and the bench survive leaving the screen (not a reload), tabs share progress, errors in the sandbox worker are shown, Undo leaves a challenge, sound setting is remembered, unused code removed |
 | Jan 1, 2027 | Ten bridge levels in the Structure lab (`LEVELS` in `model.js`, rivers in `SITES`). The test proves each one: a bare road fails, a solution fits the budget |
+| Jan 1, 2027 | Sandbox: turbine and Power plant scene; very cold air becomes liquid and solid oxygen, nitrogen and argon; 19 common elements are listed in the material groups too (`ELEMENT_GROUP` in `materials.js`) |

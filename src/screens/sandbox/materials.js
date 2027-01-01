@@ -17,7 +17,7 @@ const K = KIND;
 // Reaction classes: which special rule a dot runs (see sim.js react()).
 const RULES = ['NONE', 'LAVA', 'SALT', 'ACID', 'SAND', 'BRINE', 'VENT', 'OIL', 'SMOKE', 'ALKALI', 'ALKEARTH', 'IRON', 'HYDROGEN', 'MAGNESIUM',
   'SOIL', 'MUD', 'SEED', 'PLANT', 'CEMENT', 'CO2', 'SOAP', 'BUBBLE', 'SODA', 'CHALK', 'BLUESTONE', 'CUSO4', 'LYE', 'INDICATOR', 'BATTERY', 'LAMP',
-  'FAN', 'SOURCE', 'DRAIN', 'RADIO', 'SPARK'];
+  'FAN', 'SOURCE', 'DRAIN', 'RADIO', 'SPARK', 'TURBINE'];
 export const RC = Object.freeze(Object.fromEntries(RULES.map((k, i) => [k, i])));
 
 // Picker groups, in order. Elements get their own periodic table.
@@ -99,13 +99,17 @@ const COMPOUNDS = [
   { key: 'wood', g: 'life', name: 'Wood', kind: K.SOLID, color: '#8b5a2b', density: 0.6, k: 0.15, hc: 1.0, tough: 12, rubble: 'wood', burn: { at: 570, o2: 0.15, ticks: 260, T: 1150, catch: 0.1, out: [['ash', 0.4], ['smoke', 0.4]] } },
   // ---- machines
   { key: 'fan', g: 'machine', name: 'Fan', kind: K.SOLID, color: '#7fd0ff', density: 3, k: 0, hc: 5, rc: RC.FAN },
+  { key: 'turbine', g: 'machine', name: 'Turbine', kind: K.SOLID, color: '#a9b8e0', density: 3, k: 0, hc: 5, elec: 1, rc: RC.TURBINE },
   { key: 'source', g: 'machine', name: 'Copier', kind: K.SOLID, color: '#ffd166', density: 3, k: 0, hc: 5, rc: RC.SOURCE },
   { key: 'drain', g: 'machine', name: 'Drain', kind: K.SOLID, color: '#30384f', density: 3, k: 0, hc: 5, rc: RC.DRAIN },
   { key: 'bubble', name: 'Soap bubble', kind: K.GAS, color: '#bfe8ff', molar: 28, k: 0.026, hc: 0.5, rc: RC.BUBBLE },
 ];
 
 // Handy extra tiles: an element placed at a special temperature. [name, element, kelvin, group, color]
-export const SPECIALS = [['Liquid nitrogen', 'N', 70, 'liquid', '#8fb4ff']];
+export const SPECIALS = [['Liquid nitrogen', 'N', 70, 'liquid', '#d8e4ff'], ['Liquid oxygen', 'O', 80, 'liquid', '#8fc7ff']];
+// Common elements with a lot to try, shown among the other materials too.
+const ELEMENT_GROUP = Object.fromEntries(Object.entries({ gas: 'H He N O Ne Ar Cl', liquid: 'Hg Br', powder: 'C S P', solid: 'Fe Cu Al Zn Mg Ca Na' }).flatMap(([g, list]) => list.split(' ').map((s) => [s, g])));
+const PALE_BLUE = '#8fc7ff';      // liquid and solid oxygen; nitrogen is colorless
 
 const METAL_CATS = new Set(['alkali-metal', 'alkaline-earth', 'transition-metal', 'post-transition', 'lanthanide', 'actinide']);
 // Metals less reactive than hydrogen: no reaction with hydrochloric acid.
@@ -194,7 +198,7 @@ export function buildMaterials(elements = []) {
     const k = ELEMENT_K[el.symbol] ?? (metal ? 30 : cat === 'metalloid' ? 20 : 0.2);
     const flameOk = isHex(el.flame) && el.flameName !== 'none';
     const d = {
-      id, key: el.symbol, name: el.name, element: el, sym: el.symbol, color: el.color || '#9aa0aa',
+      id, key: el.symbol, name: el.name, element: el, sym: el.symbol, g: ELEMENT_GROUP[el.symbol], color: el.symbol === 'O' ? PALE_BLUE : el.color || '#9aa0aa',
       kind: K.DYN, category: cat, glow: el.glow || null,
     };
     defs[id] = d; T.bySym[el.symbol] = id; T.byKey[el.symbol] = id;
@@ -278,7 +282,7 @@ export function buildMaterials(elements = []) {
     const k = T.kindOf(m, t);
     return `${d.name} (${k === K.GAS ? 'gas' : k === K.LIQUID ? 'liquid' : 'solid'})`;
   };
-  /** Compounds of one picker group, in table order. */
-  T.inGroup = (g) => defs.filter((d) => d && !d.element && d.g === g);
+  /** Materials of one picker group: compounds in table order, then elements. */
+  T.inGroup = (g) => defs.filter((d) => d && d.g === g);
   return T;
 }

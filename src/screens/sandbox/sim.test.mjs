@@ -19,9 +19,13 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 /** the map and the dots must always agree */
 const sane = (s) => { let n = 0; for (let c = 0; c < s.map.length; c++) { const i = s.map[c] - 1; if (i < 0) continue; n++; assert.ok(s.A.mat[i], 'map points at a live dot'); assert.equal((s.A.py[i] | 0) * W + (s.A.px[i] | 0), c, 'dot knows its pixel'); assert.ok(Number.isFinite(s.A.temp[i]) && s.A.temp[i] > 0); } assert.equal(n, s.live); assert.equal(n, s.counts.reduce((a, b) => a + b, 0)); };
 
+/** heat in the world minus everything the real sources put in: must be zero */
+const leak = (s) => Math.abs(s.heat() - Object.values(s.ledger).reduce((a, b) => a + b, 0)) / Math.max(1000, ...Object.values(s.ledger).map(Math.abs));
+
 test('table: ids, groups, links', () => {
   assert.ok(M.defs.filter((d) => d && !d.element).length < EL_BASE);
   for (const [g] of GROUPS) assert.ok(M.inGroup(g).length > 0, g);
+  for (const k of ['O', 'H', 'N', 'Cl']) assert.ok(M.inGroup('gas').some((d) => d.sym === k), `${k} is among the gases`); assert.equal(M.defs.filter((d) => d?.element && d.g).length, 19);
   for (const d of M.defs) if (d && M.burn[d.id]) for (const [m] of M.burn[d.id].out) assert.ok(m, `${d.name} burns to something known`);
 });
 test('sand falls into a pile, nothing is lost', () => {
@@ -115,8 +119,19 @@ test('machines: fan, copier, drain, bubbles', () => {
   const d = world(); basin(d, 100, 109, 200); box(d, 100, 221, 109, 221, id('drain')); box(d, 100, 205, 109, 220, id('water')); run(d, 400); assert.ok(d.counts[id('water')] < 10);
   const b = world(); basin(b, 100, 139, 190); box(b, 100, 212, 139, 221, id('soap')); let ev = new Map(); for (let i = 0; i < 200; i++) { b.brush('wind', 120, 205, 10, { dx: 5, dy: 1 }); for (const e of run(b, 1)) ev.set(...e); } assert.ok(ev.has('bubble'));
 });
-/** heat in the world minus everything the real sources put in: must be zero */
-const leak = (s) => Math.abs(s.heat() - Object.values(s.ledger).reduce((a, b) => a + b, 0)) / Math.max(1000, ...Object.values(s.ledger).map(Math.abs));
+test('turbine: wind and steam make current, still air does not', () => {
+  const lit = (gas) => { const s = world(); basin(s, 100, 199, 100, id('wall')); box(s, 98, 98, 201, 99, id('wall')); box(s, 146, 100, 153, 221, id('turbine')); box(s, 147, 90, 148, 99, id('wire')); box(s, 145, 80, 150, 89, id('lamp')); if (gas) box(s, 100, 100, 145, 221, gas, 600); const ev = run(s, 400); assert.ok(leak(s) < 1e-4); return [ev.has('turbine') && ev.has('lamp-on'), s]; };
+  assert.ok(!lit(0)[0], 'still air'); const [on, s] = lit(id('steam')); assert.ok(on, 'steam'); assert.ok(s.ledger.current < -500, 'the steam pays for it'); assert.ok(where(s, id('steam')).some(([x]) => x > 153), 'and comes out on the other side');
+  const f = world(); box(f, 150, 100, 157, 140, id('fan')); box(f, 200, 100, 207, 140, id('turbine')); box(f, 208, 120, 220, 120, id('wire')); box(f, 221, 115, 228, 125, id('lamp')); assert.ok(run(f, 300).has('lamp-on'), 'fan'); assert.ok(f.air.totals().T > 296, 'takes only what it turns into current');
+});
+test('very cold air becomes liquid, then ice, and all of it comes back', () => {
+  const s = world(3), part = (k) => { let q = 0; for (let i = 0; i < s.top; i++) if (s.A.mat[i] === el(k)) q += s.A.aux[i] / 1e4; return q / s.air.N; }, all = () => { const a = s.air.totals(); return [a.amount + part('O') + part('N') + part('Ar'), a.amount * a.oxygen + part('O')]; };
+  const same = (when) => { const [a, o] = all(); assert.ok(Math.abs(a - 1) < 1e-4 && Math.abs(o - 0.2095) < 1e-4, `${when}: air ${a}, oxygen ${o}`); assert.ok(leak(s) < 1e-4, when); };
+  const ev = new Map(); for (let i = 0; i < 200; i++) { s.brush('cool', 200, 120, 20); s.step(); for (const [c, a] of s.drainEvents()) ev.set(`${c} ${a}`, 1); }
+  for (const e of ['el-condense O', 'el-condense N', 'el-freeze N']) assert.ok(ev.has(e), e); assert.ok(s.counts[el('N')] > 200 && s.counts[el('O')] > 200); same('cold'); sane(s);
+  const b = world(); assert.ok(b.load(s.save())); assert.equal(b.counts[el('N')], s.counts[el('N')]); assert.ok(leak(b) < 1e-4, 'a saved world keeps it');
+  for (let i = 0; i < 400; i++) { if (i < 150) s.brush('heat', 200, 120 + i % 100, 40); s.step(); } run(s, 2500); same('warm again'); assert.ok(s.counts[el('N')] + s.counts[el('O')] < 150, `left ${s.counts[el('N')]} ${s.counts[el('O')]}`);
+});
 test('sealed: gas and heat cannot leave through the top', () => {
   const s = world(); box(s, 180, 40, 220, 60, el('He')); const n = s.counts[el('He')]; run(s, 900); assert.equal(s.counts[el('He')], n, 'helium stays in'); assert.ok(mean(where(s, el('He')).map((p) => p[1])) < 30, 'and gathers under the ceiling'); sane(s);
   const a = s.air.totals(); assert.ok(Math.abs(a.amount - 1) < 1e-9 && Math.abs(a.oxygen - 0.2095) < 1e-9);

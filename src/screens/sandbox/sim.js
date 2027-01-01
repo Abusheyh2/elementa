@@ -23,6 +23,10 @@ const ALK_P = [0.02, 0.05, 0.12, 0.3, 0.6], ALK_HEAT = [40, 120, 260, 500, 800];
 const SMOTHER = 0.14;                         // below this share of oxygen ordinary fires go out
 const BLAST = ROOM / ATM * AIR_CAP;           // heat that raises the pressure of one air cell by 1
 const VENT_UNIT = 100, VENT_FULL = 30000;     // a lava vent holds a limited amount of heat
+const DROP = 0.2;                             // air cells in one dot of liquid air. Real air shrinks 700 times, which would be too little to see
+const MIN_AIR = 0.1;                          // this much of the air always stays a gas
+const ARGON = 0.012;                          // share of argon in the air that is not oxygen
+const BLADE = 24, WORK = 60;                  // how thick a turbine may be, and the heat it turns into one pulse of current
 const PULSE = 16, BATTERY_EVERY = 24, WIRE_SPEED = 6;
 
 export function createSim(M, { seed = 0x9e3779b9 } = {}) {
@@ -46,11 +50,12 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   const WATER = id('water'), ICE = id('ice'), SNOW = id('snow'), STEAM = id('steam'), LAVA = id('lava'), OBSIDIAN = id('obsidian'), STONE = id('stone'), FIRE_M = id('fire'), ASH = id('ash'), SPARK = id('spark'), SMOKE = id('smoke');
   const SALT = id('salt'), BRINE = id('saltwater'), GLASS = id('glass'), ACID = id('acid'), LYE = id('lye'), VINEGAR = id('vinegar'), RUST = id('rust'), CO2 = id('co2'), SODA = id('soda');
   const SOIL = id('soil'), MUD = id('mud'), SEED = id('seed'), PLANT = id('plant'), SAND = id('sand'), CONCRETE = id('concrete'), BUBBLE = id('bubble'), INDICATOR = id('indicator'), SOAP = id('soap');
-  const CUSO4 = id('cuso4'), LAMP = id('lamp'), WALL = id('wall'), FUSE = id('fuse'), OIL = id('oil'), WOOD = id('wood'), METHANE = id('methane'), FAN = id('fan'), WIRE = id('wire');
-  const Hy = el('H'), O2 = el('O'), HE = el('He'), CU = el('Cu'), CL = el('Cl');
+  const CUSO4 = id('cuso4'), LAMP = id('lamp'), WALL = id('wall'), FUSE = id('fuse'), OIL = id('oil'), WOOD = id('wood'), METHANE = id('methane'), FAN = id('fan'), WIRE = id('wire'), TURBINE = id('turbine');
+  const Hy = el('H'), O2 = el('O'), HE = el('He'), N2 = el('N'), AR = el('Ar'), CU = el('Cu'), CL = el('Cl');
   const watery = new Uint8Array(256); for (const m of [WATER, BRINE, SOAP, INDICATOR]) watery[m] = 1;
   const airy = new Uint8Array(256); for (const m of [FIRE_M, SPARK, SMOKE, BUBBLE]) airy[m] = 1;      // made of air, and become air again
-  const machine = new Uint8Array(256); for (const m of [WALL, FAN, id('source'), id('drain'), id('battery')]) machine[m] = 1;
+  const cold = new Float32Array(256); cold[N2] = 52; cold[O2] = 63; cold[AR] = 60; cold[0] = 0;      // parts of the air, and by how many kelvin their boiling heat would cool them as a gas (27% of the real value, like LATENT)
+  const machine = new Uint8Array(256); for (const m of [WALL, FAN, TURBINE, id('source'), id('drain'), id('battery')]) machine[m] = 1;
 
   { // tell the engine when react() below can do something, so that it is not called for nothing
     const only = (m, list, how = 1) => { if (!m) return; mem.picky[m] = how; for (const n of list) if (n) mem.partner[m * 256 + n] = 1; }, all = (t) => [...t.keys()].filter((n) => t[n]), wet = all(watery);
@@ -96,11 +101,25 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     if (why) book(why, need); else { const d = -air.heat(c, -need); if (d < need) temp[i] -= (need - d) / hc[m]; }
     return i;
   }
+  /** Dot i is made of d cells of air (aux). lat holds what is missing to the heat of that air, so that it can boil and freeze without losing any. */
+  function condensed(i, d) { const m = mat[i], b = M.boilK[m] - ROOM; aux[i] = Math.round(d * 1e4); lat[i] = aux[i] / 1e4 * AIR_CAP * (b - cold[m]) - hc[m] * b; }
+  /** Air colder than -183 °C turns liquid: first its oxygen, then nitrogen and a little argon. */
+  function freezeAir() {
+    const { m, e, o, block } = air, warmest = M.boilK[O2];
+    for (let c = 0; c < air.N; c++) {
+      const t = e[c] / m[c]; if (t >= warmest || block[c] || m[c] < MIN_AIR + DROP) continue;
+      const k = o[c] > 0.1 ? O2 : t < M.boilK[N2] && m[c] - o[c] > DROP ? (rnd() < ARGON ? AR : N2) : 0; if (!k) continue;
+      const x = (c % AW) * AC + ((rnd() * AC) | 0), y = ((c / AW) | 0) * AC + ((rnd() * AC) | 0), i = spawn(x, y, k, t, 'reactions'); if (i < 0) continue;
+      ledger.reactions -= heatOf(i); condensed(i, k === O2 ? Math.min(DROP, o[c]) : DROP); const d = aux[i] / 1e4;
+      toAir(x, y, air.draw(c, d, k === O2 ? d : 0) - heatOf(i), i); emit('el-condense', defs[k].sym);
+    }
+  }
   /** Remove a dot. During a tick its heat stays in the world, as warm air; only tools and machines (why) take it away. */
   function kill(i, why = ticking ? '' : 'tools') {
     if (!mat[i]) return;
     const x = px[i] | 0, y = py[i] | 0, m = mat[i];
-    if (airy[m]) air.add(airAt(x, y), hc[m], temp[i], fuel[i] / 1e6, ph[i] ? ph[i] / 255 : 1); else if (why) book(why, -heatOf(i)); else toAir(x, y, heatOf(i));
+    if (airy[m]) air.add(airAt(x, y), hc[m], temp[i], fuel[i] / 1e6, ph[i] ? ph[i] / 255 : 1);
+    else if (cold[m] && aux[i] && !why) { const d = aux[i] / 1e4, t = ROOM + heatOf(i) / (d * AIR_CAP), c = airAt(x, y); air.add(c, d * AIR_CAP, Math.max(5, t), m === O2 ? d : 0); if (t < 5) air.heat(c, (t - 5) * d * AIR_CAP); } else if (why) book(why, -heatOf(i)); else toAir(x, y, heatOf(i));
     map[y * W + x] = 0; counts[mat[i]]--; live--; mat[i] = 0; chg[i] = 0; free.push(i); mark(x, y);
   }
   /** Turn a dot into another material, keeping its place, motion and heat. With t it gets that temperature and the air takes the rest. */
@@ -161,7 +180,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     return open > 0 && co2 < 2 && (pure >= 0 || air.oxygen(breath) > SMOTHER);
   }
   /** Use up oxygen: dots of pure oxygen first (16 of them fill one air cell). */
-  function breathe(a) { if (pure >= 0 && mat[pure] === O2) { if (rnd() < a * 16) kill(pure); } else air.breathe(breath, a); }
+  function breathe(a) { if (pure >= 0 && mat[pure] === O2) { const d = aux[pure] / 1e4 || 1 / 16, c = airAt(px[pure] | 0, py[pure] | 0); if (rnd() < a / d) { kill(pure); if (d !== 1 / 16) air.breathe(c, d); } } else air.breathe(breath, a); }
   function ignite(i, x, y) {
     const m = mat[i], b = burn[m];
     if (!b || life[i] || !canBurn(x, y, b)) return false;
@@ -267,7 +286,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       const now = front; front = [];
       for (const i of now) {
         if (!mat[i]) continue;
-        const x = px[i] | 0, y = py[i] | 0; mark(x, y); if (mat[i] !== WIRE) warm(i, 0.5 * hc[mat[i]], 'current');
+        const x = px[i] | 0, y = py[i] | 0; mark(x, y); if (mat[i] !== WIRE && mat[i] !== TURBINE) warm(i, 0.5 * hc[mat[i]], 'current');
         for (let d = 0; d < 8; d++) { const j = at(x + NX[d], y + NY[d]); if (j < 0 || chg[j]) continue; if (conducts(j)) pulse(j); else if (s === 0 || mat[j] === LAMP || inert[mat[j]] || burn[mat[j]]) zap(j, px[j] | 0, py[j] | 0); }
       }
     }
@@ -346,6 +365,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
         for (let s = 0; s < 3; s++) { const c = ac + (d === 0 ? s : d === 1 ? s * AW : d === 2 ? -s : -s * AW); if (c < 0 || c >= air.N) break; if (d === 0) air.u[c] += (4 - air.u[c]) * 0.06; else if (d === 2) air.u[c] += (-4 - air.u[c]) * 0.06; else if (d === 1) air.v[c] += (4 - air.v[c]) * 0.06; else air.v[c] += (-4 - air.v[c]) * 0.06; }
         return false;
       }
+      case RC.TURBINE: turbine(i, x, y); return false;
       case RC.SOURCE:
         if (!aux[i]) { if (n && !machine[n] && !airy[n]) aux[i] = n; else if (n === m && aux[j]) aux[i] = aux[j]; return false; }
         mark(x, y); if (rnd() < 0.08) { const c = emptyNear(x, y); if (c >= 0) spawn(c % W, (c / W) | 0, aux[i], undefined, 'machines'); }
@@ -367,6 +387,23 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       case RC.IRON: { const p = n === WATER ? 0.0006 : n === BRINE ? 0.0025 : n === STEAM ? 0.0004 : 0; if (p && chance(p)) { turn(i, RUST); emit('rust'); return true; } return false; }
       default: return false;
     }
+  }
+  /** Gas passes the blades from high to low pressure. It pushes them and cools down: that heat becomes current. */
+  function turbine(i, x, y) {
+    const d = ((rnd() * 4) | 0) * 2, dx = NX[d], dy = NY[d], n = at(x + dx, y + dy);
+    if (!inside(x + dx, y + dy) || (n >= 0 && kind(n) !== GAS)) return;
+    let ex = x - dx, ey = y - dy, k = 1, j; while ((j = at(ex, ey)) >= 0 && mat[j] === TURBINE && k++ < BLADE) { ex -= dx; ey -= dy; }
+    if (!inside(ex, ey) || (j >= 0 && kind(j) !== GAS)) return;
+    const a = airAt(x + dx, y + dy), b = airAt(ex, ey), push = air.p[a] - air.p[b]; if (a === b || air.block[a] || air.block[b] || push < 0.05) return;
+    const full = aux[i] >= 60000, share = full ? 0 : 0.29 * push / (ATM + air.p[a]), dm = air.m[a] * Math.min(0.1, push * 0.05), T = air.e[a] / air.m[a];      // 0.29: what an ideal gas gives up, R / cp. aux stores up to ten pulses, like a flywheel; when it is full the blades spin freely
+    const ox = air.oxygen(a) * dm, q = air.draw(a, dm, ox); air.add(b, dm * AIR_CAP, ROOM + q / (dm * AIR_CAP), ox);
+    let work = -book('current', air.heat(b, -dm * AIR_CAP * T * share));
+    if (n >= 0 && j < 0) {
+      const w = temp[n] * AIR_CAP / 16 * share; warm(n, -w, 'current'); work += w;
+      map[(y + dy) * W + x + dx] = 0; mark(x + dx, y + dy); px[n] = ex + 0.5; py[n] = ey + 0.5; vx[n] = -dx; vy[n] = -dy; map[ey * W + ex] = n + 1; mark(ex, ey);
+    }
+    mark(x, y); aux[i] = Math.min(65000, aux[i] + Math.round(work * 100));
+    if (aux[i] >= WORK * 100 && !chg[i]) { aux[i] -= WORK * 100; pulse(i); emit('turbine'); }
   }
   const puff = (x, y, p) => { const c = cellAt(x, y); air.gas[c] = Math.min(255, air.gas[c] + p * 5); air.calm = false; };      // fresh gas pushes the air aside
   /** Plants drink water, pass it up to their tips, grow there, and turn carbon dioxide into oxygen. aux = energy, life is used by fire. */
@@ -397,7 +434,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
 
   /** An element melted, boiled, froze, ... (1 solid, 2 liquid, 3 gas) */
   const PHASES = { 12: 'el-melt', 23: 'el-boil', 13: 'el-sublime', 32: 'el-condense', 21: 'el-freeze' };
-  function phase(i, from, to) { const e = PHASES[from * 10 + to]; if (e) emit(e, defs[mat[i]].sym); }
+  function phase(i, from, to) { const e = PHASES[from * 10 + to]; if (e) emit(e, defs[mat[i]].sym); if (to === 3 && cold[mat[i]] && aux[i]) kill(i); }      // liquid air becomes air again
   /** The latent heat is paid: the dot melts or boils (up), or freezes or condenses. */
   function change(i, up) {
     const m = mat[i]; if (!up) { const e = loEv[m]; turn(i, loTo[m]); emit(e); return; }
@@ -408,6 +445,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   function step() {
     I[TICK]++; ticking = true;
     engine.stepAir();
+    freezeAir();
     electricity();
     engine.stepDots();
     if (broken.length && I[TICK] % 20 === 0) collapse();
@@ -439,7 +477,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       const d = tool === 'heat' ? 1 : -1, n = strong ? 6 : 1, grow = 1.02 ** n, shrink = 0.97 ** n;
       square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) warm(j, ((d > 0 ? Math.min(6000, temp[j] * grow + 12 * n) : Math.max(3, temp[j] * shrink - 4 * n)) - temp[j]) * hc[mat[j]], 'tools'); mark(a, b); });
       const cells = new Set(); square(x, y, r, (a, b) => cells.add(cellAt(a, b)));
-      for (const c of cells) if (d > 0 ? air.t[c] < 2500 : air.t[c] > 90) book('tools', air.heat(c, d * 250 * n));
+      for (const c of cells) if (d > 0 ? air.t[c] < 2500 : air.t[c] > 20) book('tools', air.heat(c, d * 250 * n));
     } else if (tool === 'incinerate') {
       // towards 3000 °C, or 5700 °C when strong: fuels burn up on the spot, rock melts, water flashes to steam. Walls and machines stay.
       const goal = strong ? 6000 : 3300, pull = strong ? 0.5 : 0.18, cells = new Set();
@@ -488,7 +526,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   function load(json) {
     const s = JSON.parse(json); if (s.v !== 1 || s.w !== W || s.h !== H) return false;
     clear(); let c = 0;
-    for (const [k, a, t, n] of s.d) { const m = k ? M.byKey[k] || 0 : 0; if (m) for (let q = 0; q < n; q++) { const i = create((c + q) % W, ((c + q) / W) | 0, m, t); if (i >= 0) aux[i] = a; } c += n; }
+    for (const [k, a, t, n] of s.d) { const m = k ? M.byKey[k] || 0 : 0; if (m) for (let q = 0; q < n; q++) { const i = create((c + q) % W, ((c + q) / W) | 0, m, t); if (i >= 0) { aux[i] = a; if (a && cold[m]) { const q = heatOf(i); condensed(i, a / 1e4); book('tools', heatOf(i) - q); } } } c += n; }
     if (s.air) { air.even(...s.air); book('tools', air.totals().heat); }
     return true;
   }

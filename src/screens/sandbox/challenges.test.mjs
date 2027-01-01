@@ -16,6 +16,7 @@ assert.ok(between(M.defs[id('water')], M.defs[id('lava')]) && between(M.defs[id(
 const paint = createPainter(M, sim), px = new Uint32Array(400 * 224), glow = new Uint8ClampedArray(sim.air.N * 4);
 for (const [k, n] of SCENES) { buildScene(sim, M, k); const a = sim.live; for (let i = 0; i < 90; i++) sim.step(); assert.ok(k === 'empty' ? !sim.live : sim.live > a * 0.7, n); for (const v of ['normal', 'heat', 'air']) paint(v, px, v === 'normal' ? glow : null); if (k === 'volcano') assert.ok(glow.some((x) => x > 30), 'the volcano glows'); }
 
+{ buildScene(sim, M, 'power'); let lit = 0, t = 0; for (; t < 3600 && !lit; t++) { if (t < 90) sim.brush('incinerate', 200, 208, 4); sim.step(); lit = sim.drainEvents().some(([c]) => c === 'lamp-on') ? t : 0; } console.log(`  power plant: the lamps light after ${(lit / 60).toFixed(1)} s`); assert.ok(lit, 'the power plant works'); }
 const rect = (x0, y0, x1, y1, k) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) sim.set(x, y, k[0] === '@' ? M.elId(k.slice(1)) : id(k)); };
 const SOLVE = {
   'oil-fire': (t) => { if (t > 30 && t < 700) sim.brush('place', 145 + (t * 11) % 110, 176, 9, { mat: id('co2') }); },

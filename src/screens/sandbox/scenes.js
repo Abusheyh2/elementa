@@ -3,6 +3,7 @@ export const SCENES = [
   ['starter', 'Starter world', 'Sand, a pond, a house and a tree'],
   ['volcano', 'Volcano', 'Lava runs down into a lake. Try the Heat view'],
   ['circuit', 'Battery bench', 'A lamp, and a tank where current splits water'],
+  ['power', 'Power plant', 'Set fire to the coal under the boiler and wait for steam'],
   ['demolition', 'Demolition', 'Light the fuse and stand back'],
   ['garden', 'Garden', 'Water the soil and wait'],
   ['empty', 'Empty world', 'Only air'],
@@ -36,6 +37,10 @@ export function buildScene(sim, M, name) {
     box(44, 167, 45, 196, 'wire'); box(45, 195, 210, 196, 'wire'); box(209, 130, 210, 196, 'wire'); box(209, 130, 250, 131, 'wire'); box(249, 130, 250, 190, 'wire');
     tub(226, 140, 330, 196, 'glass'); for (let y = 158; y <= 196; y++) for (let x = 226; x <= 330; x++) if (sim.at(x, y) < 0) sim.set(x, y, M.id('water'));
     box(211, 190, 225, 196, 0); box(222, 140, 225, 199, 'glass');
+  } else if (name === 'power') {
+    box(0, H - 8, W - 1, H - 1, 'stone'); box(156, H - 16, 244, H - 9, 'coal'); const f = H - 23;      // f: the copper floor of the boiler
+    tub(170, 160, 230, f - 3); box(170, f - 2, 230, f, 'wire'); box(170, f - 10, 230, f - 3, 'water'); box(167, 157, 233, 159, 'stone'); box(192, 152, 208, 159, 'turbine');
+    box(209, 154, 330, 154, 'wire'); for (const x of [290, 330]) { box(x, 124, x, 154, 'wire'); box(x - 5, 114, x + 5, 123, 'lamp'); } tree(60, H - 10, 34);
   } else if (name === 'demolition') {
     box(0, H - 8, W - 1, H - 1, 'stone');
     for (let f = 0; f < 4; f++) { const y = H - 9 - f * 32; box(240, y - 31, 245, y, 'concrete'); box(300, y - 31, 305, y, 'concrete'); box(240, y - 31, 305, y - 27, 'concrete'); box(246, y - 18, 299, y - 17, 'glass'); }
