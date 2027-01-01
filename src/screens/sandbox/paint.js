@@ -28,7 +28,7 @@ export function createPainter(M, sim) {
   const tone = (arr, m, f) => pack(...[0, 1, 2].map((q) => Math.min(255, arr[m * 3 + q] * 255 * f)));
   for (let m = 1; m < 256; m++) if (M.defs[m]) { const k = kind[m], s = k === LIQUID ? 0.03 : k === GAS ? 0.05 : 0.1; for (let q = 0; q < 4; q++) shade[m * 4 + q] = tone(rgb, m, 1 - s + q * s * 0.7); }
   const grain = new Uint8Array(W * H).map(() => Math.random() * 4);
-  const LAMP_ON = pack(255, 244, 190), SPARK = pack(255, 255, 150), LEAF = pack(112, 214, 92);
+  const LAMP_ON = pack(255, 244, 190), SPARK = pack(255, 255, 150), ARC = pack(214, 232, 255), LEAF = pack(112, 214, 92);
 
   /** view: normal | heat | air. out: Uint32Array(W*H); glow: Uint8ClampedArray(AW*AH*4) or null. Returns whether anything glows. */
   return function paint(view, out, glow) {
@@ -56,6 +56,7 @@ export function createPainter(M, sim) {
       if (i < 0) { out[c] = BACK; continue; }
       const m = mat[i], t = temp[i], k = rc[m];
       let v;
+      if (k === RC.SPARK) { const f = life[i]; out[c] = aux[i] === 2 ? ARC : f > 16 ? 0xffd8ffff : f > 8 ? 0xff60dcff : 0xff2890ff; if (glow) { if (aux[i] === 2) shine(c, 150, 190, 255, 0.5); else shine(c, 255, 200, 90, 0.35); } continue; }
       if (kind[m] === FIRE) {
         const n = aux[i];
         if (n && hasFlame[n]) { const f = 0.55 + Math.min(0.45, life[i] / 40); v = pack(flameRgb[n * 3] * 255 * f, flameRgb[n * 3 + 1] * 255 * f, flameRgb[n * 3 + 2] * 255 * f); if (glow) shine(c, flameRgb[n * 3] * 255, flameRgb[n * 3 + 1] * 255, flameRgb[n * 3 + 2] * 255, 0.14); } else { v = t > 2400 ? 0xfff4ffff : FLAME[Math.min(39, life[i])]; if (glow) shine(c, 255, 130, 40, 0.14); }

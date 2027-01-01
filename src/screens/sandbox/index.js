@@ -17,7 +17,7 @@ const TOOLS = [
   ['heat', 'Heat', 'H', 'Warm things up'], ['cool', 'Cool', 'C', 'Cool things down'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
 ];
 const SIZES = [0, 1, 2, 4, 7, 12], SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
-const SFX_GAP = { boom: 300, fizz: 240, blip: 160, place: 110 };
+const SFX_GAP = { boom: 300, fizz: 240, blip: 260, place: 110 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const C = (k) => `${Math.round(k - 273.15).toLocaleString('en-US')} °C`;
 const STATE = { [KIND.SOLID]: 'Solid', [KIND.CHUNK]: 'Solid', [KIND.POWDER]: 'Powder', [KIND.LIQUID]: 'Liquid', [KIND.GAS]: 'Gas', [KIND.FIRE]: 'Flame' };
@@ -194,12 +194,12 @@ function mount(root, ctx, params = {}) {
     tg.clearRect(0, 0, W, H); if (!pointer) return;
     const [x, y] = pointer.map(Math.floor), r = tool === 'fill' ? 0 : radius() + (tool === 'wind' ? 6 : tool === 'drag' ? 2 : 0), s = stroke?.slot || active;
     if (tool === 'line' && stroke) { tg.strokeStyle = colorOf(slots[s]); tg.lineWidth = r * 2 + 1; tg.globalAlpha = 0.6; tg.beginPath(); tg.moveTo(stroke.x0 + 0.5, stroke.y0 + 0.5); tg.lineTo(x + 0.5, y + 0.5); tg.stroke(); tg.globalAlpha = 1; }
-    tg.fillStyle = tool === 'erase' ? '#ff5c5c' : tool === 'heat' ? '#ff8a5c' : tool === 'cool' || tool === 'wind' ? '#7fd0ff' : '#ffffff';
+    tg.fillStyle = tool === 'erase' ? '#ff5c5c' : tool === 'heat' ? '#ff8a5c' : tool === 'cool' || tool === 'wind' ? '#7fd0ff' : tool === 'spark' ? '#fff2a0' : '#ffffff';
     if (r < 1) { tg.fillRect(x - 2, y, 1, 1); tg.fillRect(x + 2, y, 1, 1); tg.fillRect(x, y - 2, 1, 1); tg.fillRect(x, y + 2, 1, 1); return; }
     for (let a = 0; a < 360; a += Math.max(3, 40 / r)) tg.fillRect(Math.round(x + Math.cos(a * Math.PI / 180) * (r + 0.5)), Math.round(y + Math.sin(a * Math.PI / 180) * (r + 0.5)), 1, 1);
   }
   const opts = (slot, dx = 0, dy = 0) => { const h = slots[slot]; return { mat: h.id, temp: h.temp, dir: M.defs[h.id].key === 'fan' ? dir : 0, dx, dy }; };
-  function send(x0, y0, x1, y1) { tell('stroke', { tool: tool === 'line' ? 'place' : tool, x0, y0, x1, y1, r: radius(), o: opts(stroke.slot, x1 - x0, y1 - y0) }); if (tool === 'place') play('place'); }
+  function send(x0, y0, x1, y1) { tell('stroke', { tool: tool === 'line' ? 'place' : tool, x0, y0, x1, y1, r: radius(), o: opts(stroke.slot, x1 - x0, y1 - y0) }); if (tool === 'place') play('place'); else if (tool === 'spark') play('blip'); }
   on(top, 'pointerdown', (e) => {
     if (e.button === 1) { e.preventDefault(); if (probe?.m) take(hand(probe.m)); return; }
     e.preventDefault(); top.focus({ preventScroll: true }); top.setPointerCapture(e.pointerId); pointer = at(e); if (!ptBox.hidden) toggleTable(false); if (pop) { pop = null; renderPop(); }

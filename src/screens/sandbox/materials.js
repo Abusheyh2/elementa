@@ -16,7 +16,7 @@ const K = KIND;
 // Reaction classes: which special rule a dot runs (see sim.js react()).
 const RULES = ['NONE', 'LAVA', 'SALT', 'ACID', 'SAND', 'BRINE', 'VENT', 'OIL', 'SMOKE', 'ALKALI', 'ALKEARTH', 'IRON', 'HYDROGEN', 'MAGNESIUM',
   'SOIL', 'MUD', 'SEED', 'PLANT', 'CEMENT', 'CO2', 'SOAP', 'BUBBLE', 'SODA', 'CHALK', 'BLUESTONE', 'CUSO4', 'LYE', 'INDICATOR', 'BATTERY', 'LAMP',
-  'FAN', 'SOURCE', 'DRAIN', 'RADIO'];
+  'FAN', 'SOURCE', 'DRAIN', 'RADIO', 'SPARK'];
 export const RC = Object.freeze(Object.fromEntries(RULES.map((k, i) => [k, i])));
 
 // Picker groups, in order. Elements get their own periodic table.
@@ -71,6 +71,7 @@ const COMPOUNDS = [
   { key: 'wall', g: 'solid', name: 'Wall', kind: K.SOLID, color: '#5b6484', density: 9, cond: 0, hc: 9 },
   // ---- fire and blasts
   { key: 'fire', g: 'energy', name: 'Fire', kind: K.FIRE, color: '#ffb43a', cond: 0.2, hc: 1, placeT: 1150, glow: true },
+  { key: 'spark', g: 'energy', name: 'Sparks', kind: K.FIRE, color: '#fff2a0', cond: 0.05, hc: 1, placeT: 1200, glow: true, rc: RC.SPARK },
   { key: 'gunpowder', g: 'energy', name: 'Gunpowder', kind: K.POWDER, color: '#6b6b70', density: 1.7, cond: 0.03, hc: 1,
     burn: { at: 700, ticks: 2, T: 2300, catch: 0.6, boom: 3.2, event: 'blast', out: [['smoke', 0.35]] } },
   { key: 'tnt', g: 'energy', name: 'TNT', kind: K.SOLID, color: '#c8402f', density: 1.65, cond: 0.02, hc: 1.4,

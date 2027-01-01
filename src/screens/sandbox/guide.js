@@ -35,6 +35,7 @@ const G = {
   dryice: ['Solid carbon dioxide at −78 °C. Turns straight into gas.', [['water', 'bubbles away as carbon dioxide']]],
   wall: ['Cannot be broken, burned or melted. Blocks air and heat.', []],
   fire: ['Needs fuel, air and heat. Take one away and it stops.', [['wood', 'burns'], ['coal', 'burns slowly and for long'], ['fuse', 'lights it'], ['gunpowder', 'explodes'], ['tnt', 'explodes'], ['@Cu', 'burns blue-green'], ['@Mg', 'burns blinding white'], ['@H', 'goes off with a bang']]],
+  spark: ['Glowing specks at about 900 °C. Tiny, but hot enough to light many fuels.', [['gunpowder', 'sets it off'], ['methane', 'lights it'], ['fuse', 'lights it'], ['wire', 'sends current into it'], ['water', 'goes out']]],
   gunpowder: ['Carries its own oxygen, so it burns in an instant.', [['wire', 'a spark sets it off'], ['lava', 'explodes']]],
   tnt: ['A strong explosive. Breaks stone and concrete.', [['fuse', 'sets it off from a safe distance'], ['wire', 'a live wire sets it off']]],
   fuse: ['A slow burning cord.', [['wire', 'a live wire lights it']]],

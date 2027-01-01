@@ -34,7 +34,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   const { kindOf, densityAt, defs, sqrtCond, hc, hiK, hiTo, loK, loTo, hiEv, loEv, burn, elec, tough, rubble, drag, slip, visc, relax, rc, inert, halogen, acidReactive,
     isElement, violence, radHeat, decayP, hasFlame, molar, placeT, buoyant, z: Z } = M;
   const id = M.id, el = M.elId;
-  const WATER = id('water'), ICE = id('ice'), SNOW = id('snow'), STEAM = id('steam'), LAVA = id('lava'), OBSIDIAN = id('obsidian'), STONE = id('stone'), FIRE_M = id('fire'), SMOKE = id('smoke');
+  const WATER = id('water'), ICE = id('ice'), SNOW = id('snow'), STEAM = id('steam'), LAVA = id('lava'), OBSIDIAN = id('obsidian'), STONE = id('stone'), FIRE_M = id('fire'), SPARK = id('spark'), SMOKE = id('smoke');
   const SALT = id('salt'), BRINE = id('saltwater'), GLASS = id('glass'), ACID = id('acid'), LYE = id('lye'), VINEGAR = id('vinegar'), RUST = id('rust'), CO2 = id('co2'), SODA = id('soda');
   const SOIL = id('soil'), MUD = id('mud'), SEED = id('seed'), PLANT = id('plant'), SAND = id('sand'), CONCRETE = id('concrete'), BUBBLE = id('bubble'), INDICATOR = id('indicator'), SOAP = id('soap');
   const CUSO4 = id('cuso4'), LAMP = id('lamp'), WALL = id('wall'), FUSE = id('fuse'), OIL = id('oil'), WOOD = id('wood'), METHANE = id('methane'), FAN = id('fan'), WIRE = id('wire');
@@ -194,11 +194,35 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
 
   // ---------------------------------------------------------------- fire
   function flame(x, y, t, tint = 0, n = 10 + rnd() * 16) { const c = emptyNear(x, y); if (c < 0) return -1; const f = spawn(c % W, (c / W) | 0, FIRE_M, t); if (f >= 0) { life[f] = n; aux[f] = tint; } return f; }
+  /** Throw n glowing specks from (x, y); force sets how far they fly. */
+  function throwSparks(x, y, n, force = 1.6, t = 1200) {
+    for (let q = 0; q < n; q++) { const c = emptyNear(x, y); if (c < 0) return; const s = spawn(c % W, (c / W) | 0, SPARK, t); if (s < 0) return; const a = rnd() * 6.283, f = force * (0.4 + rnd()); vx[s] = Math.cos(a) * f; vy[s] = Math.sin(a) * f - force * 0.5; life[s] = 14 + rnd() * 26; aux[s] = 1; }
+  }
+  /** A jagged electric arc: specks that hang in the air for a moment. */
+  function arc(x0, y0, x1, y1) {
+    const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0))); let off = 0;
+    for (let q = 0; q <= n; q++) { off += (rnd() - 0.5) * 2.2; off *= 0.9; const f = q / n, k = Math.sin(f * Math.PI), nx = -(y1 - y0) / n, ny = (x1 - x0) / n, s = spawn(Math.round(x0 + (x1 - x0) * f + nx * off * k * 2), Math.round(y0 + (y1 - y0) * f + ny * off * k * 2), SPARK); if (s >= 0) { life[s] = 2 + rnd() * 4; aux[s] = 2; } }
+  }
+  function updateSpark(i, x, y) {
+    const hanging = aux[i] === 2, j = near(x, y); mark(x, y);
+    if (j >= 0) {
+      const n = mat[j], b = burn[n];
+      if (watery[n] || n === ICE || n === SNOW) { if (rnd() < 0.5) { kill(i); return; } }
+      else if (conducts(j)) pulse(j);
+      else if (b && !life[j] && temp[i] >= b.at && rnd() < Math.min(0.8, b.catch * 1.5)) ignite(j, px[j] | 0, py[j] | 0);
+    }
+    if (!--life[i] || life[i] > 999) { kill(i); return; }
+    if (hanging) return;
+    const down = y + 1 < H ? map[(y + 1) * W + x] - 1 : -2;
+    if (vy[i] > 0 && down !== -1 && (down === -2 || kind(down) !== GAS)) { vy[i] *= -0.35; vx[i] *= 0.7; }      // bounce
+    vy[i] = Math.min(4, vy[i] + 0.07); vx[i] *= 0.985;
+    fly(i, FIRE);
+  }
   /** Fuels need air around them and no carbon dioxide; explosives, fuses and thermite bring their own oxygen. */
   function canBurn(x, y, b) {
     if (b.boom > 2 || b.spread || b.event === 'thermite') return true;
     let co2 = 0, open = 0;
-    for (let d = 0; d < 8; d++) { const nx = x + NX[d], ny = y + NY[d]; if (!inside(nx, ny)) continue; const j = map[ny * W + nx] - 1; if (j < 0) open++; else if (mat[j] === CO2) co2++; else if (mat[j] === O2 || mat[j] === FIRE_M || mat[j] === SMOKE || mat[j] === STEAM) open++; }
+    for (let d = 0; d < 8; d++) { const nx = x + NX[d], ny = y + NY[d]; if (!inside(nx, ny)) continue; const j = map[ny * W + nx] - 1; if (j < 0) open++; else if (mat[j] === CO2) co2++; else if (mat[j] === O2 || mat[j] === FIRE_M || mat[j] === SPARK || mat[j] === SMOKE || mat[j] === STEAM) open++; }
     return open > 0 && co2 < 2;
   }
   function ignite(i, x, y) {
@@ -216,6 +240,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     if (!canBurn(x, y, b)) { life[i] = 0; temp[i] = Math.min(temp[i], b.at - 60); emit('co2-smother'); return; }
     if (b.boom) { life[i] = 0; explode(x, y, b); finish(i, b); return; }
     if (rnd() < 0.22) flame(x, y, b.T);
+    if (b.spread ? rnd() < 0.45 : b.T > 2500 && rnd() < 0.1) throwSparks(x, y, 1, b.spread ? 1.1 : 1.9);
     if (b.spread) for (let d = 0; d < 8; d++) { const j = at(x + NX[d], y + NY[d]); if (j >= 0 && burn[mat[j]] && !life[j] && (mat[j] === FUSE ? rnd() < 0.5 : burn[mat[j]].boom && rnd() < 0.5)) ignite(j, px[j] | 0, py[j] | 0); }
     if (--life[i] === 0) {
       if (b.spread) for (let d = 0; d < 8; d++) { const j = at(x + NX[d], y + NY[d]); if (j >= 0 && mat[j] === mat[i]) ignite(j, px[j] | 0, py[j] | 0); }   // a fuse never dies half-way
@@ -236,7 +261,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       const d = Math.hypot(dx, dy); if (d > R || !d) continue;
       const nx = x + dx, ny = y + dy; if (!inside(nx, ny)) continue;
       const j = map[ny * W + nx] - 1, f = b.boom * (1 - d / (R + 1));
-      if (j < 0) { if (rnd() < 0.06) { const q = spawn(nx, ny, FIRE_M, b.T); if (q >= 0) { life[q] = 4 + rnd() * 12; vx[q] = dx / d * f * 0.4; vy[q] = dy / d * f * 0.4; } } continue; }
+      if (j < 0) { if (rnd() < 0.06) { const ember = rnd() < 0.3, q = spawn(nx, ny, ember ? SPARK : FIRE_M, ember ? 1200 : b.T); if (q >= 0) { life[q] = ember ? 20 + rnd() * 30 : 4 + rnd() * 12; if (ember) aux[q] = 1; vx[q] = dx / d * f * 0.4; vy[q] = dy / d * f * 0.4; } } continue; }
       if (machine[mat[j]]) continue;
       temp[j] += f * 18;
       if (kind(j) === SOLID) { if (tough[mat[j]] && tough[mat[j]] < f * 2.4) shatter(j, dx / d * f * 0.35, dy / d * f * 0.35); continue; }
@@ -373,7 +398,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
         return false;
       }
       case RC.SOURCE:
-        if (!aux[i]) { if (n && !machine[n] && n !== FIRE_M) aux[i] = n; else if (n === m && aux[j]) aux[i] = aux[j]; return false; }
+        if (!aux[i]) { if (n && !machine[n] && n !== FIRE_M && n !== SPARK) aux[i] = n; else if (n === m && aux[j]) aux[i] = aux[j]; return false; }
         mark(x, y); if (rnd() < 0.08) { const c = emptyNear(x, y); if (c >= 0) spawn(c % W, (c / W) | 0, aux[i]); }
         return false;
       case RC.DRAIN: for (let d = 0; d < 8; d++) { const q = at(x + NX[d], y + NY[d]); if (q >= 0 && !machine[mat[q]] && kind(q) !== SOLID) kill(q); } return false;
@@ -429,6 +454,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     const m = mat[i], x = px[i] | 0, y = py[i] | 0, c = (y >> 4) * CW + (x >> 4);
     if (wake[c]) rateMul = 1; else { if (((tick + i) & 7) !== 0) return; rateMul = 8; }
     if (m === FIRE_M) { updateFire(i, x, y); return; }
+    if (m === SPARK) { updateSpark(i, x, y); return; }
     // heat: right and lower neighbour, and the air
     let bare = false, j = x < W - 1 ? map[y * W + x + 1] - 1 : -2; if (j >= 0) exchange(i, j); else if (j === -1) bare = true;
     j = y < H - 1 ? map[(y + 1) * W + x] - 1 : -2; if (j >= 0) exchange(i, j); else if (j === -1) bare = true;
@@ -482,7 +508,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
         const j = at(a, b);
         if (j >= 0 && k === SOLID && (kind(j) === GAS || kind(j) === LIQUID || kind(j) === FIRE)) kill(j);
         if (loose && rnd() > (k === FIRE ? 0.12 : k === GAS ? 0.2 : 0.3)) return;
-        const i = spawn(a, b, m, t); if (i >= 0) { if (o.dir) aux[i] = o.dir; if (m === FIRE_M) life[i] = 30 + rnd() * 30; }
+        const i = spawn(a, b, m, t); if (i >= 0) { if (o.dir) aux[i] = o.dir; if (m === FIRE_M) life[i] = 30 + rnd() * 30; else if (m === SPARK) { const q = rnd() * 6.283; aux[i] = 1; life[i] = 18 + rnd() * 30; vx[i] = Math.cos(q) * 1.6; vy[i] = Math.sin(q) * 1.6 - 0.6; } }
       });
       if (inert[m]) emit('noble', defs[m].sym);
     } else if (tool === 'erase') disc(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) kill(j); });
@@ -496,7 +522,13 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       disc(x, y, r + 8, (a, b) => { if (at(a, b) >= 0) mark(a, b); });
     } else if (tool === 'drag') disc(x, y, r + 2, (a, b) => { const j = at(a, b); if (j >= 0 && kind(j) !== SOLID) { vx[j] = vx[j] * 0.5 + (o.dx || 0) * 0.5 + (x - a) * 0.04; vy[j] = vy[j] * 0.5 + (o.dy || 0) * 0.5 - GRAVITY + (y - b) * 0.04; rest[j] = 0; mark(a, b); } });
     else if (tool === 'mix') disc(x, y, r, (a, b) => { const i = at(a, b), j = at(x + Math.round((rnd() - 0.5) * 2 * r), y + Math.round((rnd() - 0.5) * 2 * r)); if (i >= 0 && j >= 0 && i !== j && kind(i) !== SOLID && kind(j) !== SOLID) trade(i, j); });
-    else if (tool === 'spark') disc(x, y, Math.min(r, 3), (a, b) => { const j = at(a, b); if (j >= 0) { if (conducts(j)) pulse(j); else zap(j, a, b); } });
+    else if (tool === 'spark') {
+      // jump to the nearest thing that conducts or explodes, or just crackle in the air
+      let to = null, best = 26; for (let b = -24; b <= 24; b++) for (let a = -24; a <= 24; a++) { const j = at(x + a, y + b), d = Math.hypot(a, b); if (j >= 0 && d < best && (conducts(j) || burn[mat[j]]?.boom)) { best = d; to = [x + a, y + b, j]; } }
+      if (to && best > 2) { arc(x, y, to[0], to[1]); const j = to[2]; if (conducts(j)) pulse(j); else zap(j, to[0], to[1]); } else if (!to && rnd() < 0.5) { const a = rnd() * 6.283, l = 7 + rnd() * 9; arc(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l); }
+      throwSparks(x, y, 2);
+      disc(x, y, Math.min(r, 3), (a, b) => { const j = at(a, b); if (j >= 0) { if (conducts(j)) pulse(j); else zap(j, a, b); } });
+    }
   }
   /** Fill the closed empty area around a point. Refuses areas that are open to the sky or too big. */
   function fill(x, y, m, t = placeT[m], max = 20000) {

@@ -27,7 +27,6 @@ export const CSS = `
 .acc-hint { font-size: 13px; color: var(--c-green); margin-top: 8px; line-height: 1.4; }
 .acc-hint:empty { display: none; }
 .acc-fire { margin-top: 14px; font-family: var(--font-hd); font-size: 20px; padding: 12px 12px 14px; }
-.acc-fire:active { padding: 14px 12px 12px; }
 .acc-small { font-size: 11px; margin-top: auto; padding-top: 12px; line-height: 1.4; }
 .acc-stage { position: relative; flex: 1; min-height: 220px; overflow: hidden; background: var(--c-bg);
   border: var(--px) solid var(--c-line-dark); }

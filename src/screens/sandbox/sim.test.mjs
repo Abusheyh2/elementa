@@ -63,11 +63,17 @@ test('explosions: gunpowder pushes, TNT breaks concrete, walls hold', () => {
 });
 test('a tower falls when its legs are blown away, a floating drawing does not', () => {
   const s = world(); box(s, 200, 150, 205, 223, id('concrete')); box(s, 240, 150, 245, 223, id('concrete')); box(s, 200, 145, 245, 149, id('concrete')); box(s, 60, 100, 90, 103, id('stone')); box(s, 206, 200, 214, 223, id('tnt')); box(s, 231, 200, 239, 223, id('tnt')); s.brush('spark', 210, 210, 2); s.brush('spark', 235, 210, 2);
-  const ev = run(s, 500); assert.ok(ev.has('collapse')); assert.ok(s.at(222, 147) < 0, 'the roof came down'); assert.equal(s.counts[id('stone')], 124); sane(s);
+  const ev = run(s, 500); assert.ok(ev.has('collapse')); assert.ok(s.at(222, 147) < 0, 'the roof came down'); for (let x = 60; x <= 90; x++) for (let y = 100; y <= 103; y++) assert.equal(s.A.mat[s.at(x, y)], id('stone'), 'the floating slab stays'); sane(s);
 });
 test('thermite needs real heat, then makes molten iron', () => {
   const s = world(); basin(s, 100, 119, 190); box(s, 100, 212, 119, 221, id('thermite')); s.brush('place', 110, 209, 3, { mat: id('fire') }); assert.ok(!run(s, 120).has('thermite'), 'an ordinary flame is not hot enough');
   for (let i = 0; i < 90; i++) s.brush('heat', 110, 214, 3); assert.ok(run(s, 400).has('thermite')); assert.ok(s.counts[el('Fe')] > 40 && s.counts[id('alumina')] > 20);
+});
+test('sparks are visible, fade, light fuels, and start a current', () => {
+  const s = world(); s.brush('spark', 200, 100, 2); s.step(); assert.ok(s.counts[id('spark')] > 1, 'sparks in empty air'); run(s, 120); assert.equal(s.live, 0, 'they die out');
+  const f = world(); box(f, 100, 222, 200, 223, id('fuse')); for (let i = 0; i < 30; i++) { f.brush('place', 120, 216, 4, { mat: id('spark') }); f.step(); } let most = 0; for (let i = 0; i < 120; i++) { f.step(); most = Math.max(most, f.counts[id('spark')]); } assert.ok(f.counts[id('fuse')] < 195, 'the fuse is lit'); assert.ok(most > 2, 'a burning fuse throws sparks'); sane(f);
+  const w = world(); box(w, 100, 200, 160, 200, id('wire')); box(w, 161, 199, 163, 201, id('lamp')); w.brush('spark', 110, 185, 2); assert.ok(run(w, 60).has('lamp-on'), 'the arc reaches the wire');
+  const q = world(); basin(q, 100, 119, 180); box(q, 100, 212, 119, 221, id('thermite')); q.brush('place', 110, 209, 3, { mat: id('spark') }); assert.ok(!run(q, 150).has('thermite'), 'too cool for thermite');
 });
 test('current: wire lights a lamp, splits water, glows neon; a gap stops it; salt water bridges it', () => {
   const s = world(); box(s, 100, 200, 101, 201, id('battery')); box(s, 102, 200, 180, 200, id('wire')); box(s, 181, 199, 183, 201, id('lamp')); assert.ok(run(s, 120).has('lamp-on'));

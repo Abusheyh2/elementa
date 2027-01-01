@@ -13,7 +13,6 @@ export const CSS = `
 .bio-search::placeholder { color: var(--c-muted); }
 .bio-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 8px 0 10px; }
 .bio-gtab { font-size: 12px; padding: 3px 6px 5px; display: flex; justify-content: space-between; gap: 4px; text-align: left; min-width: 0; }
-.bio-gtab:active { padding: 5px 6px 3px; }
 .bio-gtab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bio-gtab i { font-style: normal; color: var(--c-muted); }
 .bio-gtab.active i { color: var(--c-gold); }
@@ -41,7 +40,6 @@ export const CSS = `
 .bio-toolbar { flex: none; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px; background: var(--c-panel); border-bottom: var(--px) solid var(--c-line); }
 .bio-toolbar:empty { display: none; }
 .bio-toolbar .btn { font-size: 12px; padding: 3px 6px 5px; }
-.bio-toolbar .btn:active { padding: 5px 6px 3px; }
 .bio-layer:not(.on) { color: var(--c-muted); background: var(--c-line-dark); }
 .bio-layer .sw { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: 1px; }
 .bio-xray { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-soft); margin-left: auto; padding: 0 4px; }
