@@ -40,9 +40,10 @@ export const SECTIONS = [
   },
   {
     id: 'space', name: 'Earth and space', color: '#b58cff',
-    blurb: 'Launch planets, make comets and throw asteroids out of a solar system, with real gravity.',
+    blurb: 'Launch planets with real gravity, and move the plates of Earth to open oceans and raise mountains.',
     screens: [
       { id: 'orbits', name: 'Orbit lab', load: () => import('./screens/space/orbits/index.js') },
+      { id: 'plates', name: 'Plate lab', load: () => import('./screens/space/plates/index.js') },
     ],
   },
 ];

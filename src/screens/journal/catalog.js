@@ -9,6 +9,7 @@ import { DISCOVERIES as WAVES } from '../physics/waves/content.js';
 import { DISCOVERIES as ECOLOGY } from '../biology/ecology/content.js';
 import { DISCOVERIES as GENETICS } from '../biology/genetics/content.js';
 import { DISCOVERIES as ORBITS } from '../space/orbits/content.js';
+import { DISCOVERIES as PLATES } from '../space/plates/content.js';
 
 // Labs built on src/ui/lab.js bring their hints along: [journal tab, heading, route, discoveries]. A new lab needs one line here.
 export const LABS = [
@@ -17,6 +18,7 @@ export const LABS = [
   ['bio', 'The island', 'bio/ecology', ECOLOGY],
   ['bio', 'Genes', 'bio/genetics', GENETICS],
   ['space', 'Orbits', 'space/orbits', ORBITS],
+  ['space', 'Plates', 'space/plates', PLATES],
 ];
 
 // ---------------------------------------------------------------- chemistry (sandbox)
