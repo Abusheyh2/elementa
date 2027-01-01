@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CAPS } from './mesher.js';
 import { W, H, D, VOX, WORLD } from './grid.js';
+import { createAdaptive } from '../../ui/quality.js';
 
 function setRange(attr, count) {
   if (attr.addUpdateRange) { attr.clearUpdateRanges(); attr.addUpdateRange(0, count); }
@@ -28,9 +29,9 @@ function voxelize(material) {
   return material;
 }
 
-function makeVoxelMesh(box, material, cap) {
+function makeVoxelMesh(box, index, material, cap) {
   const g = new THREE.InstancedBufferGeometry();
-  g.index = box.index;
+  g.index = index;
   g.setAttribute('position', box.getAttribute('position'));
   g.setAttribute('normal', box.getAttribute('normal'));
   const pos = new THREE.InstancedBufferAttribute(new Uint8Array(cap * 4), 4, false);
@@ -48,7 +49,7 @@ function makeVoxelMesh(box, material, cap) {
 
 export function createView(host) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const quality = createAdaptive(renderer);
   renderer.setClearColor(0x0b0f1c, 1);
   const canvas = renderer.domElement;
   canvas.style.display = 'block';
@@ -83,10 +84,30 @@ export function createView(host) {
   const litMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const transMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false });
+  // Only cube sides that can face the camera are drawn: with the camera beyond the whole box on an
+  // axis, every voxel hides the far side, so its vertices need not be processed at all.
+  const faceIndex = box.index.clone().setUsage(THREE.DynamicDrawUsage);
+  const FACES = Array.from({ length: 6 }, (_, f) => box.index.array.slice(f * 6, f * 6 + 6));   // +x -x +y -y +z -z
+  const limits = [[-BW / 2, BW / 2], [0, BH], [-BD / 2, BD / 2]];
+  let faceMask = 63, faceCount = 36;
+  function updateFaces() {
+    const p = [camera.position.x, camera.position.y, camera.position.z];
+    let mask = 0;
+    for (let a = 0; a < 3; a++) {
+      if (p[a] > limits[a][0]) mask |= 1 << (a * 2);
+      if (p[a] < limits[a][1]) mask |= 2 << (a * 2);
+    }
+    if (mask === faceMask) return;
+    faceMask = mask;
+    faceCount = 0;
+    FACES.forEach((tri, f) => { if (mask & (1 << f)) { faceIndex.array.set(tri, faceCount); faceCount += 6; } });
+    faceIndex.needsUpdate = true;
+    Object.values(buckets).forEach((b) => b.geo.setDrawRange(0, faceCount));
+  }
   const buckets = {
-    lit: makeVoxelMesh(box, litMat, CAPS.lit),
-    glow: makeVoxelMesh(box, glowMat, CAPS.glow),
-    trans: makeVoxelMesh(box, transMat, CAPS.trans),
+    lit: makeVoxelMesh(box, faceIndex, litMat, CAPS.lit),
+    glow: makeVoxelMesh(box, faceIndex, glowMat, CAPS.glow),
+    trans: makeVoxelMesh(box, faceIndex, transMat, CAPS.trans),
   };
   buckets.trans.mesh.renderOrder = 2;
   scene.add(buckets.lit.mesh, buckets.glow.mesh, buckets.trans.mesh);
@@ -161,14 +182,16 @@ export function createView(host) {
       needsRender = true;
     },
     /** Called every animation frame; renders only when something changed. */
-    frame() {
+    frame(now) {
       if (controls.update()) needsRender = true;
-      if (!needsRender) return;
+      if (!quality.frame(now, needsRender)) return;
+      updateFaces();
       needsRender = false;
       renderer.render(scene, camera);
     },
     dispose() {
       controls.dispose();
+      quality.dispose();
       Object.values(buckets).forEach((b) => b.geo.dispose());
       [box, groundGeo, boundsGeo, cursorGeo].forEach((g) => g.dispose());
       [litMat, glowMat, transMat, groundMat, boundsMat, cursorMat].forEach((m) => m.dispose());

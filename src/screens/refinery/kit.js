@@ -3,6 +3,57 @@ import * as THREE from 'three';
 import { lambert, box } from './stage.js';
 import { mixHex, colorOr, blackbodyHex, glowIntensity } from './util.js';
 
+/**
+ * Merge meshes that never change into one per material type and side, with their colors baked into
+ * the vertices, to save draw calls. `keep` lists objects (with their children) and materials that the
+ * scene animates or hides later; those, and see-through or glowing ones, are left alone.
+ */
+export function bakeStatic(root, keep = []) {
+  const skip = new Set(keep);
+  const groups = new Map();
+  root.updateMatrixWorld(true);
+  const visit = (o) => {
+    if (skip.has(o)) return;
+    const m = o.material;
+    if (o.isMesh && !o.isInstancedMesh && o.visible && !skip.has(m) && !m.transparent && !m.map && !(m.emissive && m.emissive.getHex())) {
+      const key = `${m.type}|${m.side}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(o);
+    }
+    o.children.forEach(visit);
+  };
+  visit(root);
+  const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const m4 = new THREE.Matrix4();
+  for (const meshes of groups.values()) {
+    const parts = meshes.map((mesh) => {
+      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      return { mesh, g: g.applyMatrix4(m4.multiplyMatrices(toRoot, mesh.matrixWorld)) };
+    });
+    const total = parts.reduce((n, p) => n + p.g.attributes.position.count, 0);
+    const pos = new Float32Array(total * 3); const nor = new Float32Array(total * 3); const col = new Float32Array(total * 3);
+    let at = 0;
+    for (const { mesh, g } of parts) {
+      pos.set(g.attributes.position.array, at * 3);
+      nor.set(g.attributes.normal.array, at * 3);
+      const c = mesh.material.color;
+      for (let i = 0; i < g.attributes.position.count; i++, at++) col.set([c.r, c.g, c.b], at * 3);
+      g.dispose();
+      mesh.geometry.dispose();
+      mesh.removeFromParent();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const first = meshes[0].material;
+    const mat = first.clone();
+    mat.color.set('#ffffff');
+    mat.vertexColors = true;
+    root.add(new THREE.Mesh(geo, mat));
+  }
+}
+
 /** Stepped voxel platform the diorama sits on. */
 export function platform(parent, w = 15, d = 11) {
   const g = new THREE.Group();
@@ -76,6 +127,7 @@ export function createThrower(parent, count = 80) {
       live.push({ i, from: from.clone(), to: to.clone(), dur, size, arc, t: -delay, onLand, spin: new THREE.Vector3(Math.random() * 6, Math.random() * 6, 0) });
     },
     update(dt) {
+      if (!live.length) return;
       for (let k = live.length - 1; k >= 0; k--) {
         const c = live[k];
         c.t += dt;

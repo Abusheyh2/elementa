@@ -26,10 +26,11 @@ export const CSS = `
 .bio-tile .txt { min-width: 0; }
 .bio-tile b { font-weight: 400; font-size: 15px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bio-tile.on b { color: var(--c-gold); }
-.bio-tile span { font-size: 12px; color: var(--c-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bio-tile .txt span { font-size: 12px; color: var(--c-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bio-ico { width: 28px; height: 28px; flex: none; border: var(--px) solid var(--c-line-dark); display: flex; align-items: center; justify-content: center;
   box-shadow: inset calc(var(--px) * -2) calc(var(--px) * -2) 0 rgba(0,0,0,.3), inset calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(255,255,255,.25);
-  font-family: var(--font-hd); font-size: 13px; color: #0b0f1c; }
+  font-family: var(--font-hd); font-size: 13px; color: #0b0f1c;
+  background-image: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.3)) !important; }
 .bio-empty { color: var(--c-muted); font-size: 14px; padding: 10px 4px; line-height: 1.5; }
 .bio-empty b { font-family: var(--font-hd); font-weight: 400; font-size: 12px; color: var(--c-soft); display: block; margin-bottom: 4px; }
 .bio-note { font-size: 12px; color: var(--c-orange); line-height: 1.4; padding: 6px 8px; border: var(--px) dashed var(--c-orange); margin-bottom: 4px; flex: none; }
@@ -59,7 +60,7 @@ export const CSS = `
 .bio-crumbs button { background: none; border: none; padding: 0; color: var(--c-blue); cursor: pointer; font: inherit; }
 .bio-crumbs button:hover { color: var(--c-gold); text-decoration: underline; }
 .bio-crumbs .cur { color: var(--c-gold); }
-.bio-crumbs .sep { margin: 0 4px; color: var(--c-line); }
+.bio-crumbs .sep { margin: 0 4px; color: var(--c-muted); }
 .bio-tbody { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
 .bio-ttitle { font-family: var(--font-hd); font-size: 18px; color: var(--c-gold); margin: 2px 0 2px; line-height: 1.25; }
 .bio-latin { font-size: 13px; color: var(--c-muted); margin-bottom: 8px; }
@@ -118,5 +119,8 @@ export const CSS = `
   .bio-stage { flex: none; height: 62vh; min-height: 300px; }
   .bio-tbody { overflow: visible; }
   .bio-groups { grid-template-columns: 1fr 1fr 1fr; }
+  .bio-stage { order: -1; height: 66vh; }
+  .bio-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .bio-toolbar > * { flex: none; white-space: nowrap; }
 }
 `;

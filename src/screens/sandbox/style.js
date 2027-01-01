@@ -36,9 +36,28 @@ export const CSS = `
 .sbx-tiles::-webkit-scrollbar { width: 8px; }
 .sbx-tiles::-webkit-scrollbar-thumb { background: var(--c-line); }
 @media (max-width: 900px) { .sbx-help { display: none; } }
-@media (max-width: 640px) {
-  .sbx-tools { width: 132px; }
-  .sbx-info { width: 170px; }
+/* phones: the world fills the screen, with one scrolling row of controls at each edge */
+@media (max-width: 760px) {
+  .sbx-tools { left: 6px; right: 6px; top: 6px; width: auto; flex-direction: row; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+  .sbx-tools .title { display: none; }
+  .sbx-grid2, .sbx-row { display: contents; }
+  .sbx-tools .btn, .sbx-tools > .btn, .sbx-row .btn, .sbx-grid2 .btn { flex: none; width: auto; min-width: 40px; white-space: nowrap; padding-left: 8px; padding-right: 8px; order: 3; }
+  .sbx-tools [data-tool], .sbx-tools [data-act="volcano"] { order: 1; }
+  .sbx-tools [data-act="pause"], .sbx-tools [data-act="clear"] { order: 2; }
+  .sbx-tools [data-act="reset"] { order: 4; }
+  .sbx-tools [data-brush="1"]::before { content: 'Brush '; }
+  .sbx-tools [data-view]::after { content: ' view'; }
+  .sbx-info { right: 6px; top: 66px; width: auto; max-width: 70%; padding: 4px 8px; font-size: 13px; pointer-events: none; }
+  .sbx-stats { display: none; }
+  .sbx-htemp { font-size: 15px; margin: 0 0 0 22px; min-height: 0; }
   .sbx-legend { display: none; }
+  .sbx-hotbar { bottom: 6px; width: calc(100% - 12px); padding: 4px; }
+  .sbx-tabs { margin-bottom: 4px; gap: 4px; }
+  .sbx-sel { min-width: 0; font-size: 12px; }
+  .sbx-tiles { flex-wrap: nowrap; overflow-x: auto; max-height: none; gap: 6px; padding: 2px; scrollbar-width: none; }
+  .sbx-tiles .tile { flex: none; }
+  .sbx-tile { width: 58px; height: 46px; }
+  .sbx-tile i { margin-bottom: 3px; }
+  .sbx-hint { display: none; }
 }
 `;

@@ -67,7 +67,7 @@ const CSS = `
 .es-stats { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: 14px; }
 .es-stats dt { color: var(--c-muted); }
 .es-stats dd { margin: 0; color: var(--c-text); overflow-wrap: anywhere; }
-.es-stats .q { color: #4b5578; letter-spacing: 2px; }
+.es-stats .q { color: #7c86b3; letter-spacing: 2px; }
 .es-sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 var(--px) var(--c-line-dark); }
 .es-eq { color: var(--c-gold); }
 .es-box { background: var(--c-panel-2); padding: 10px 12px; box-shadow: inset 0 0 0 var(--px) var(--c-line); }
@@ -87,6 +87,9 @@ const CSS = `
   .es { padding: 8px; }
   .es-atombox { height: 200px; }
   .es-name { font-size: 22px; }
+}
+@media (pointer: coarse) {
+  .es-chip, .es-ob { min-height: 40px; min-width: 40px; }
 }
 `;
 

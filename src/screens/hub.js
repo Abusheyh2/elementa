@@ -1,7 +1,7 @@
 import { QUESTS } from '../quests/quests.js';
 
 // Home hub: every science as a card. Live sections open their tools;
-// future sections are listed so the roadmap is visible ("to be expanded").
+// future sections are one short roadmap line.
 
 const COMING = [
   { name: 'Earth science', color: '#c99a5b', topics: ['Rock cycle', 'Plate tectonics', 'Volcanoes', 'Weather and climate'] },
@@ -26,16 +26,12 @@ const CSS = `
 .hub-in { max-width: 1120px; margin: 0 auto; }
 .hub h1 { font-family: var(--font-hd); font-weight:400; font-size: 26px; color: var(--c-gold); margin: 0 0 4px; }
 .hub .lead { color: var(--c-soft); font-size: 16px; margin: 0 0 22px; }
-.hub h2 { font-family: var(--font-hd); font-weight:400; font-size: 14px; color: var(--c-muted); margin: 28px 0 12px; }
 .hub-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 .hub-card { position:relative; display:flex; flex-direction:column; gap:10px; }
 .hub-card .bar { height: 6px; margin: -12px -14px 4px; }
 .hub-card .nm { font-family: var(--font-hd); font-size: 18px; }
 .hub-card p { margin:0; color: var(--c-soft); font-size: 14px; line-height: 1.5; }
 .hub-card .tools { display:flex; flex-wrap:wrap; gap:8px; margin-top: auto; padding-top: 6px; }
-.hub-card.soon { opacity: .72; }
-.hub-card.soon .nm { padding-right: 112px; }
-.hub-card.soon ul { margin: 0; padding-left: 18px; color: var(--c-muted); font-size: 13px; line-height: 1.6; }
 .hub-start { margin: 0 0 22px; }
 .hub-quest { margin:0 0 22px; display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; border-color:var(--c-gold); }
 .hub-quest div { flex:1 1 300px; }
@@ -47,8 +43,12 @@ const CSS = `
 .hub-start .step .n { font-family: var(--font-hd); color: var(--c-gold); font-size: 18px; line-height: 1; }
 .hub-start .step .t { font-size: 14px; line-height: 1.35; }
 .hub-start .step .t small { display:block; color: var(--c-muted); font-size: 12px; margin-top: 3px; }
-.hub-tag { position:absolute; top: 10px; right: 12px; font-family: var(--font-hd); font-size: 11px; color: var(--c-muted);
-  border: var(--px) solid var(--c-line); padding: 2px 6px; }
+.hub-road { margin-top: 24px; display:flex; flex-wrap:wrap; align-items:center; gap: 8px 20px; }
+.hub-road h3 { margin: 0; }
+.hub-road ul { display:flex; flex-wrap:wrap; gap: 6px 18px; margin:0; padding:0; list-style:none; font-size:14px; color:var(--c-soft); }
+.hub-road li { display:flex; align-items:center; gap:8px; }
+.hub-road i { width:8px; height:8px; }
+@media (max-width: 760px) { .hub { padding: 14px 12px 28px; } .hub-grid { grid-template-columns: minmax(0, 1fr); } }
 `;
 
 let styleEl = null, unsub = null;
@@ -64,13 +64,7 @@ export default {
         <p>${s.blurb}</p>
         <div class="tools">${s.screens.map((sc, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-go="${s.id}/${sc.id}">${sc.name}</button>`).join('')}</div>
       </div>`).join('');
-    const soon = COMING.map((c) => `
-      <div class="panel hub-card soon">
-        <div class="bar" style="background:${c.color}"></div>
-        <span class="hub-tag">Coming soon</span>
-        <div class="nm" style="color:${c.color}">${c.name}</div>
-        <ul>${c.topics.map((t) => `<li>${t}</li>`).join('')}</ul>
-      </div>`).join('');
+    const road = COMING.map((c) => `<li title="${c.topics.join(', ')}"><i style="background:${c.color}"></i>${c.name}</li>`).join('');
     root.innerHTML = `
       <div class="hub"><div class="hub-in">
         <h1>Elementa</h1>
@@ -84,8 +78,7 @@ export default {
             </button>`).join('')}</div>
         </div>
         <div class="hub-grid">${live}</div>
-        <h2>To be expanded</h2>
-        <div class="hub-grid">${soon}</div>
+        <div class="panel hub-road"><h3>On the roadmap</h3><ul>${road}</ul></div>
       </div></div>`;
     const drawQuests = () => {
       const p = ctx.quests.progress();

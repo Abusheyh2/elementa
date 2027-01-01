@@ -2,7 +2,7 @@
 // Molten: load salt, melt it, switch on current, collect. Water: fill, switch on, collect.
 import * as THREE from 'three';
 import { lambert, basic, box, cyl, createParticles, makeLabel } from '../stage.js';
-import { platform, pile, createThrower } from '../kit.js';
+import { platform, pile, createThrower, bakeStatic } from '../kit.js';
 import { SALTS, GAS_COLORS } from '../data.js';
 import { clamp, smooth, colorOr, mixHex, blackbodyHex, glowIntensity, createHeater, createBandScore, parseEquation } from '../util.js';
 import { pipeBetween, createTimers, hotGaugeColor, shortOre, fmtK } from './common.js';
@@ -291,6 +291,8 @@ export function buildElectrolysis(stage, el, { sfx }) {
   };
 
   const steps = water ? [loadStep(), currentStep, collectStep] : [loadStep(), meltStep, currentStep, collectStep];
+
+  bakeStatic(W, [...flames, bed, liquid, plate, ...Object.values(tubes).map((t) => t.g), pool, dial, lamp, product]);
 
   // ---- per frame ----
   let bubbleRate = 0; let bubbleT = 0;

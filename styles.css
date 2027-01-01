@@ -17,7 +17,7 @@
   --c-line: #3a4566;
   --c-line-dark: #05070e;
   --c-text: #e8ecff;
-  --c-muted: #8d97c4;
+  --c-muted: #949ec9;
   --c-soft: #aab3dc;
   --c-gold: #ffd166;
   --c-green: #7ee0a8;
@@ -108,8 +108,30 @@ input[type=range] { accent-color: var(--c-gold); }
 
 .placeholder { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--c-muted); font-size: 18px; }
 
+/* phones: one scrolling nav row, or two when a section has several tools */
 @media (max-width: 760px) {
-  #topbar { gap: 6px; padding: 6px 8px; }
-  #topbar .logo { font-size: 16px; }
-  .nav-btn, .sec-btn { padding: 4px 6px 6px; font-size: 13px; }
+  #topbar { flex-wrap: nowrap; overflow-x: auto; min-height: 0; gap: 4px; padding: 4px 6px; scrollbar-width: none; }
+  #topbar > *, #sections .btn, #nav .btn { flex: none; white-space: nowrap; }
+  #topbar .logo { font-size: 13px; margin-right: 2px; }
+  #sections, #nav { flex-wrap: nowrap; gap: 4px; }
+  #topbar .btn { padding: 4px 5px 6px; font-size: 13px; }
+  .nav-sep, #quality { display: none; }   /* graphics stay on auto here */
+  .spacer { flex: 0; }
+  .counter { font-size: 14px; }
+  #topbar:has(.nav-btn) { flex-wrap: wrap; overflow: visible; }
+  #topbar:has(.nav-btn) #journal-btn { order: 1; margin-left: auto; }
+  #topbar:has(.nav-btn) .spacer { order: 2; flex: 0 0 100%; height: 0; margin-top: -4px; }
+  #topbar:has(.nav-btn) #nav { order: 3; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  #topbar:has(.nav-btn) .counter { order: 4; }
+  #topbar:has(.nav-btn) #mute { order: 5; }
+  body #quest { padding: 4px 8px; gap: 4px 8px; }
+  body #quest .t { font-size: 13px; }
+}
+@media (max-width: 480px) {
+  #topbar .btn { padding: 4px 4px 6px; font-size: 12px; }
+  #topbar .counter { display: none; }   /* room for all four tool buttons; the table screen shows the count too */
+}
+@media (pointer: coarse) {
+  .btn { min-height: 40px; }
+  #topbar .logo { display: inline-flex; align-items: center; min-height: 40px; }
 }

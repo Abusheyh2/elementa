@@ -2,6 +2,7 @@
 // round "microscope" viewport with a chunky pixel bezel, scale tag, caption and projected labels.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createAdaptive } from '../../../ui/quality.js';
 
 export const EXAMPLE_MICRO_ID = 'micro-example';
 
@@ -47,7 +48,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
   const scope = $('.bio-scope');
 
   let renderer = null; let scene = null; let camera = null; let controls = null; let handle = null;
-  let raf = 0; let closed = false; let D = 0; let idleTimer = 0;
+  let raf = 0; let closed = false; let D = 0; let idleTimer = 0; let quality = null;
   let labelEls = [];
   const v3 = new THREE.Vector3();
 
@@ -155,6 +156,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
       scene = null;
     }
     controls?.dispose(); controls = null;
+    quality?.dispose(); quality = null;
     if (renderer) { renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); renderer = null; }
     labelsEl.innerHTML = ''; labelEls = [];
     lines.getContext('2d').clearRect(0, 0, lines.width, lines.height);
@@ -163,7 +165,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
   function build(def) {
     teardownScene();
     renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    quality = createAdaptive(renderer);
     renderer.setSize(D, D);
     glHost.appendChild(renderer.domElement);
     scene = new THREE.Scene();
@@ -209,6 +211,7 @@ export function openMicroscope(host, microId, { onClose = () => {}, onLoaded = (
       clock.last = now; clock.t += dt;
       controls.update();
       try { handle.update?.(dt, clock.t); } catch (e) { console.warn('[bio] micro update failed', e); handle.update = null; }
+      if (!quality.frame(now)) return;
       renderer.render(scene, camera);
       drawLabels();
     };

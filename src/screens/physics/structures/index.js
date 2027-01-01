@@ -6,6 +6,7 @@ import { designStats, createSim } from './engine.js';
 import { createTrial, quakeFreq, DEFAULT_SETTINGS } from './trial.js';
 import { createDrawing, stressColor } from './draw.js';
 import { CSS } from './style.js';
+import { getQuality, onQuality } from '../../../ui/quality.js';
 import { MATERIAL_INFO, TEST_INFO, FAILURE_INFO, TIPS, MISSIONS_TEXT, DISCOVERIES } from './content.js';
 
 const KEY = 'elementa.structures.v1';
@@ -194,6 +195,7 @@ function mount(root, ctx, params = {}) {
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (trial && last && getQuality() === 'low' && now - last < 30) return;      // 30 fps is enough
     if (trial) {
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now; acc += dt;
       const h = trial.h;
@@ -324,18 +326,20 @@ function mount(root, ctx, params = {}) {
   };
   window.addEventListener('keydown', onKey);
 
-  const ro = new ResizeObserver(() => {
-    const w = view.clientWidth, h = view.clientHeight, r = Math.min(window.devicePixelRatio || 1, 1.5); if (!w || !h) return;
+  const resizeCanvas = () => {
+    const w = view.clientWidth, h = view.clientHeight, r = getQuality() === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); if (!w || !h) return;
     cv.width = Math.round(w * r); cv.height = Math.round(h * r); D.resize(w, h, r);
     if (!sized) { sized = true; fit(); } dirty = true;
-  });
+  };
+  const ro = new ResizeObserver(resizeCanvas);
   ro.observe(view);
+  const offQuality = onQuality(resizeCanvas);
 
   if (params.mission) startMission(params.mission);
   else if (store.free?.bars?.length) open(store.free, null, { fresh: false });
   else { const next = M.MISSIONS.find((m) => !store.done.includes(m.id)); if (next) startMission(next.id); else open(M.emptyDesign()); }
   raf = requestAnimationFrame(frame);
-  stop = () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKey); style.remove(); };
+  stop = () => { cancelAnimationFrame(raf); ro.disconnect(); offQuality(); window.removeEventListener('keydown', onKey); style.remove(); };
 }
 
 export default { id: 'structures', mount, unmount() { stop?.(); stop = null; } };

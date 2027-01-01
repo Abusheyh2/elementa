@@ -1,7 +1,7 @@
 // Mining (method 'mining'): break the ore out of a rock face, then wash/pan away the light rock.
 import * as THREE from 'three';
 import { lambert, box, cyl, createParticles, makeLabel } from '../stage.js';
-import { platform, createThrower } from '../kit.js';
+import { platform, createThrower, bakeStatic } from '../kit.js';
 import { clamp, colorOr, mixHex } from '../util.js';
 import { createTimers, shortOre } from './common.js';
 
@@ -111,6 +111,8 @@ export function buildMining(stage, el, { sfx }) {
       auto(dt, api) { api.hold('swirl', true); },
     },
   ];
+
+  bakeStatic(W, [pick, pan]);
 
   function update(dt, t) {
     timers.update(dt);

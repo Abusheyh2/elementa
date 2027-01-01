@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { smooth } from './util.js';
 import { FONT_BODY } from '../../ui/fonts.js';
+import { createAdaptive, wantsAntialias } from '../../ui/quality.js';
 
 const BG = '#0d1222';
 
@@ -101,9 +102,11 @@ export function createParticles(parent, { count = 300, additive = false, opacity
       mesh.instanceColor.needsUpdate = true;
     },
     update(dt) {
+      let changed = false;
       for (let i = 0; i < count; i++) {
         const p = P[i];
         if (!p.alive) continue;
+        changed = true;
         p.life -= dt;
         if (p.life <= 0) { p.alive = false; dummy.scale.setScalar(0); dummy.position.set(0, -99, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); continue; }
         p.vy -= p.g * dt;
@@ -117,15 +120,15 @@ export function createParticles(parent, { count = 300, additive = false, opacity
         dummy.position.set(p.x, p.y, p.z); dummy.scale.setScalar(s); dummy.rotation.set(p.t, p.t * 0.7, 0);
         dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
       }
-      mesh.instanceMatrix.needsUpdate = true;
+      if (changed) mesh.instanceMatrix.needsUpdate = true;
     },
     clear() { for (const p of P) p.life = 0; },
   };
 }
 
 export function createStage(host) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const renderer = new THREE.WebGLRenderer({ antialias: wantsAntialias(), powerPreference: 'high-performance' });
+  const quality = createAdaptive(renderer);
   renderer.domElement.className = 'rf-canvas';
   host.appendChild(renderer.domElement);
 
@@ -162,7 +165,9 @@ export function createStage(host) {
     tween: null,
   };
 
+  let dirty = true;
   function resize() {
+    dirty = true;
     const w = Math.max(1, host.clientWidth); const h = Math.max(1, host.clientHeight);
     stage.width = w; stage.height = h;
     renderer.setSize(w, h, false);
@@ -191,6 +196,7 @@ export function createStage(host) {
 
   stage.setView = (v) => {
     stage.view = v;
+    dirty = true;
     if (v?.camera) { v.camera.aspect = stage.width / stage.height; v.camera.updateProjectionMatrix(); }
   };
 
@@ -200,7 +206,32 @@ export function createStage(host) {
     stage.view = null;
     stage.tween = null;
     controls.enabled = true;
+    dirty = true;
   };
+
+  // Scenes just mutate objects, so compare a cheap fingerprint of everything that can show on screen.
+  let lastPrint = NaN;
+  function fingerprint() {
+    let h = 0; let k = 1;
+    const add = (v) => { k = (k % 97) + 1; h += v * k; };
+    const visit = (o) => {
+      // hidden things often keep wobbling; what they do cannot be seen
+      add(o.visible ? 1 : 2);
+      if (!o.visible) return;
+      const p = o.position; const q = o.quaternion; const s = o.scale;
+      add(p.x); add(p.y); add(p.z); add(q.x); add(q.y); add(q.z); add(s.x); add(s.y); add(s.z);
+      const m = o.material;
+      if (m) {
+        add(m.opacity); add(m.color.r); add(m.color.g); add(m.color.b);
+        if (m.emissive) { add(m.emissive.r); add(m.emissive.g); add(m.emissive.b); }
+      }
+      if (o.isInstancedMesh) { add(o.instanceMatrix.version); add(o.instanceColor?.version || 0); }
+      if (o.isLight) { add(o.intensity); add(o.color.r); add(o.color.g); add(o.color.b); }
+      o.children.forEach(visit);
+    };
+    visit(world);
+    return h;
+  }
 
   let raf = 0; let last = performance.now(); let time = 0;
   function frame(now) {
@@ -215,14 +246,23 @@ export function createStage(host) {
       controls.target.lerpVectors(tw.t0, tw.t1, k);
       camera.lookAt(controls.target);
       if (tw.t >= tw.dur) { stage.tween = null; controls.enabled = true; tw.done?.(); }
-    } else controls.update();
+      dirty = true;
+    } else if (controls.update()) dirty = true;
     const v = stage.view;
+    if (v) dirty = true;                       // the atom view never stops moving
+    else {
+      const print = fingerprint();
+      if (print !== lastPrint) { lastPrint = print; dirty = true; }
+    }
+    if (!quality.frame(now, dirty)) return;
+    dirty = false;
     renderer.render(v?.scene || scene, v?.camera || camera);
   }
   raf = requestAnimationFrame(frame);
 
   stage.dispose = () => {
     cancelAnimationFrame(raf);
+    quality.dispose();
     ro.disconnect();
     controls.dispose();
     disposeObject(scene);

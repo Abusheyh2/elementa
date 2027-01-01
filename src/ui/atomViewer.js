@@ -5,6 +5,7 @@
 // Light on integrated GPUs: one small renderer, low-poly spheres, 3 instanced draws,
 // a few line loops, and one THREE.Points draw (<= ~21k points) for the cloud.
 import * as THREE from 'three';
+import { createAdaptive } from './quality.js';
 import { electronConfig, ORBITAL_COLORS, orbitalOcc } from './periodicTable.js';
 
 const MAX_NUCLEONS = 90;     // visible spheres; the cluster keeps growing for heavy atoms
@@ -243,7 +244,7 @@ export function createAtomViewer(parent, element, { locked = false, mode = 'bohr
     wrap.innerHTML = '<div class="placeholder" style="font-size:13px">3D view unavailable</div>';
     return { setElement() {}, setMode() {}, setOrbital() {}, getMode: () => mode, destroy() { wrap.remove(); } };
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const quality = createAdaptive(renderer);
   renderer.setClearColor(0x000000, 0);
   const canvas = renderer.domElement;
   canvas.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated;';
@@ -467,7 +468,7 @@ export function createAtomViewer(parent, element, { locked = false, mode = 'bohr
     time += dt;
     popT += dt;
     if (!dragging) yaw += dt * AUTO_SPIN;
-    renderOnce();
+    if (quality.frame(now)) renderOnce();
   }
 
   function shouldRun() { return inView && !document.hidden && w > 0 && h > 0; }
@@ -544,6 +545,7 @@ export function createAtomViewer(parent, element, { locked = false, mode = 'bohr
       destroyed = true;
       running = false;
       cancelAnimationFrame(raf);
+      quality.dispose();
       ro.disconnect();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVis);

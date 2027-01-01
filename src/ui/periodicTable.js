@@ -101,8 +101,8 @@ const CSS = `
 .pt-cell .pt-s { font-weight: 500; }
 .pt-full .pt-s { font-size: clamp(9px, 2.2cqi, 24px); }
 .pt-compact .pt-s { font-size: clamp(9px, 2.1cqi, 18px); }
-.pt-cell .pt-n { position: absolute; left: 8%; top: 6%; font-size: clamp(6px, .95cqi, 12px); opacity: .8; }
-.pt-cell.locked { background: #0e1322; color: #4b5578;
+.pt-cell .pt-n { position: absolute; left: 8%; top: 6%; font-size: clamp(6px, .95cqi, 12px); opacity: .92; }
+.pt-cell.locked { background: #0e1322; color: #7c86b3;
   box-shadow: inset 0 calc(var(--px) * -2) 0 var(--cat-dim), inset 0 0 0 var(--px) #1d2440; }
 .pt-cell.locked:hover { background: #182039; filter: none; color: var(--c-muted); }
 .pt-cell.locked .pt-n { opacity: 1; }

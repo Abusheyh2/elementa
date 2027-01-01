@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildModel } from './model.js';
+import { createAdaptive } from '../../../ui/quality.js';
 
 const FADED_OPACITY = 0.13;
 const SKIN_FOCUS_OPACITY = 0.14;
@@ -13,7 +14,7 @@ const VIEW_DIR = new THREE.Vector3(0.85, 0.42, 1).normalize();
  */
 export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const quality = createAdaptive(renderer);
   renderer.setClearColor('#0f1529');
   const canvas = renderer.domElement;
   canvas.className = 'bio-gl';
@@ -62,6 +63,7 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
   let t = 0;
   let last = performance.now();
   let destroyed = false;
+  let dirty = true;         // something changed that is not yet on screen
 
   // ------------------------------------------------------------ sizing
   let width = 1; let height = 1;
@@ -72,6 +74,7 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    dirty = true;
   }
   const ro = new ResizeObserver(resize);
   ro.observe(host);
@@ -100,11 +103,17 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
       ud.hi = hi;
       ud.effOpacity = op;
     }
+    redraw(true);
+  }
+
+  function redraw(resort = false) {
+    if (model.commit(hovered) || resort) model.sort(camera);
+    dirty = true;
   }
 
   function setOrganism(org) {
     if (model) { scene.remove(model.group); model.dispose(); model = null; }
-    hovered = null; highlight = null; anim = null;
+    hovered = null; highlight = null; anim = null; dirty = true;
     if (!org) return;
     model = buildModel(org);
     scene.add(model.group);
@@ -142,6 +151,8 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
       controls.target.copy(toTarget);
       camera.position.copy(toPos);
       controls.update();
+      model?.sort(camera);
+      dirty = true;
       return;
     }
     anim = { t0: t, dur: 0.75, fromT: controls.target.clone(), toT: toTarget, fromP: camera.position.clone(), toP: toPos };
@@ -188,7 +199,7 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
   }
   function onLeave() {
     pointer.inside = false;
-    if (hovered) { hovered = null; onHover(null); }
+    if (hovered) { hovered = null; onHover(null); if (model) redraw(); }
     canvas.style.cursor = '';
   }
   function onDown(e) { down = { x: e.clientX, y: e.clientY, b: e.button }; }
@@ -207,23 +218,24 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
   function updateHover() {
     if (!pointer.dirty || !pointer.inside) return;
     pointer.dirty = false;
-    if (pointer.buttons) { if (hovered) { hovered = null; onHover(null); } return; }
+    if (pointer.buttons) { if (hovered) { hovered = null; onHover(null); if (model) redraw(); } return; }
     const m = pickAt(pointer.x, pointer.y);
     if (m !== hovered) {
       hovered = m;
       canvas.style.cursor = m ? 'pointer' : '';
+      if (model) redraw();
     }
     onHover(infoOf(m), pointer.x, pointer.y);
   }
 
   // ------------------------------------------------------------ loop
-  const tmp = new THREE.Color();
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (paused || destroyed) return;
     t += dt;
+    const tweening = !!anim;
     if (anim) {
       const k = Math.min(1, (t - anim.t0) / anim.dur);
       const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -231,18 +243,17 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
       camera.position.lerpVectors(anim.fromP, anim.toP, e);
       if (k >= 1) anim = null;
     }
-    controls.update();
-    if (model) {
-      model.update(t);
-      const pulse = 0.22 + 0.2 * (0.5 + 0.5 * Math.sin(t * 4.2));
-      for (const mesh of model.meshes) {
-        const ud = mesh.userData; const m = mesh.material;
-        if (ud.hi) m.emissive.copy(m.color).multiplyScalar(pulse).add(ud.baseEmissive);
-        else m.emissive.copy(ud.baseEmissive);
-        if (mesh === hovered) m.emissive.add(tmp.setRGB(0.16, 0.16, 0.14));
-      }
-    }
+    const moved = controls.update() || tweening;
+    if (moved) dirty = true;
     updateHover();
+    // flow pulses and the highlight glow never stop; everything else is drawn only when it changes
+    if (!quality.frame(now, dirty || (!!model && (model.flowing() || !!highlight)))) return;
+    if (model) {
+      if (moved) model.sort(camera);
+      model.update(t);
+      model.setPulse(0.22 + 0.2 * (0.5 + 0.5 * Math.sin(t * 4.2)));
+    }
+    dirty = false;
     renderer.render(scene, camera);
   }
   raf = requestAnimationFrame(frame);
@@ -262,11 +273,12 @@ export function createViewer(host, { onHover = () => {}, onPick = () => {} } = {
       return matched;
     },
     resetView() { if (model) frameBox(boxOf(model.meshes), false, VIEW_DIR); },
-    pause(p) { paused = !!p; if (!p) last = performance.now(); },
+    pause(p) { paused = !!p; if (!p) { last = performance.now(); dirty = true; } },
     resize,
     dispose() {
       destroyed = true;
       cancelAnimationFrame(raf);
+      quality.dispose();
       ro.disconnect();
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);

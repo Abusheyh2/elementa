@@ -228,6 +228,8 @@ function mountSandbox(root, ctx, params) {
   const setBrush = (n) => { ui.brush = n; renderTools(); };
   const setView = (v) => { ui.view = v; worker.postMessage({ type: 'view', mode: v }); renderTools(); };
   const setPaused = (p) => { ui.paused = p; worker.postMessage({ type: 'pause', paused: p }); renderTools(); };
+  // nobody can see a hidden tab: stop the simulation from using the CPU (and from running ahead)
+  on(document, 'visibilitychange', () => worker.postMessage({ type: 'pause', paused: document.hidden || ui.paused }));
 
   on(wrap, 'click', (e) => {
     const b = e.target.closest('button, .tile');
@@ -349,7 +351,7 @@ function mountSandbox(root, ctx, params) {
     if (stroke && now - stroke.last >= BRUSH_MS) applyBrush();
     if (hoverDirty) updateHover();
     pumpCards(now);
-    view.frame();
+    view.frame(now);
   }
   raf = requestAnimationFrame(frame);
 

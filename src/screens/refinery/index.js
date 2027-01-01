@@ -15,6 +15,15 @@ const BEST_KEY = 'elementa.refinery.best.v1';
 const SCORE_NAMES = { heat: 'Furnace heat', pour: 'Pour', melt: 'Melting', current: 'Current', tap: 'Tap timing' };
 const CHECK_SVG = '<svg class="rf-check" viewBox="0 0 7 6" shape-rendering="crispEdges"><path fill="currentColor" d="M6 0h1v2H6zM5 2h1v1H5zM4 3h1v1H4zM3 4h1v1H3zM2 5h1v1H2zM1 4h1v1H1zM0 3h1v1H0z"/></svg>';
 
+const PHONE = '(max-width: 760px)';
+// symbol chips are tinted with the element color, so pick black or white lettering per chip
+function inkFor(hex) {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex);
+  if (!m) return '';
+  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.179 ? ';color:#000;text-shadow:none' : '';
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const closedGroups = new Set(['accelerator']);
 // Mining a gas (helium from natural gas) has no pick-and-pan scene: show its info card.
@@ -89,14 +98,24 @@ export default {
             : playable ? '<span class="st ready">ready</span>' : '<span class="st info">info</span>';
           const col = colorOr(e.color, '#5a6488');
           return `<div class="rf-item${S.el?.symbol === e.symbol ? ' on' : ''}" data-sym="${esc(e.symbol)}" title="${esc(e.name)}">
-            <span class="rf-sym" style="background:${esc(col)}">${esc(e.symbol)}</span>
+            <span class="rf-sym" style="background:${esc(col)}${inkFor(col)}">${esc(e.symbol)}</span>
             <span class="nm">${esc(e.name)}<small>${esc(e.ore || '')}</small></span>${st}</div>`;
         }).join('');
         return `<div class="rf-group${closedGroups.has(m) ? ' closed' : ''}" data-m="${m}">
           <button class="rf-group-hd" type="button"><span class="arrow">${closedGroups.has(m) ? '+' : '-'}</span>${esc(METHODS[m].label)}<span class="n">${done}/${items.length}</span></button>
           <div class="rf-items">${rows}</div></div>`;
       }).join('');
+      const x = listEl.scrollLeft;
       listEl.innerHTML = html || '<div class="muted">Element data is loading…</div>';
+      // phones show the list as a sideways strip: keep its place and the selected element in view
+      const on = listEl.querySelector('.rf-item.on');
+      if (matchMedia(PHONE).matches) {
+        listEl.scrollLeft = x;
+        if (on) {
+          const a = on.getBoundingClientRect(), b = listEl.getBoundingClientRect();
+          if (a.left < b.left || a.right > b.right) listEl.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+        }
+      }
     }
     listEl.addEventListener('click', (e) => {
       const hd = e.target.closest('.rf-group-hd');
@@ -143,7 +162,15 @@ export default {
       stage.camera.position.set(...scene.cam.pos);
       stage.controls.target.set(...scene.cam.target);
       stage.controls.update();
+      fitPortrait();
       return scene;
+    }
+
+    // dioramas are framed for a wide view; zoom out on a tall phone screen so the sides stay visible
+    function fitPortrait() {
+      const aspect = main.clientWidth / (main.clientHeight || 1);
+      stage.camera.zoom = matchMedia(PHONE).matches ? Math.min(1, Math.max(0.55, aspect)) : 1;
+      stage.camera.updateProjectionMatrix();
     }
 
     function showcase(el) {
@@ -155,6 +182,7 @@ export default {
       const lab = makeLabel(el.symbol, 0.7, '#ffd166'); lab.position.set(0, 3.2, 0); stage.world.add(lab);
       S.scene = { update(dt, t) { cube.rotation.y = t * 0.6; cube.position.y = 2 + Math.sin(t * 2) * 0.08; }, dispose() {} };
       stage.camera.position.set(5, 4.5, 7); stage.controls.target.set(0, 1.8, 0); stage.controls.update();
+      fitPortrait();
     }
 
     function select(sym) {

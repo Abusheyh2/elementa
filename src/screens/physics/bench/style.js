@@ -51,4 +51,17 @@ export const LAB_CSS = `
   .lab-side { grid-column: 2; }
   .lab-item canvas { display:none; }
 }
+/* phones: bench on top, parts as one scrolling strip, details below */
+@media (max-width: 560px) {
+  .lab { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto minmax(0, 28%); gap: 10px; padding: 8px; }
+  .lab-main { grid-row: 1; }
+  .lab-pal { grid-row: 2; flex-direction: row; align-items: center; overflow: auto hidden; gap: 8px; padding: 4px; scrollbar-width: none; }
+  .lab-pal > * { flex: none; }
+  .lab-pal .grp { display: flex; gap: 4px; }
+  .lab-pal .grp-hd { max-width: 76px; font-size: 10px; }
+  .lab-pal .foot { display: none; }
+  .lab-item { width: auto; white-space: nowrap; touch-action: pan-x; }
+  .lab-side { grid-column: 1; grid-row: 3; }
+  .lab-hint { display: none; }
+}
 `;

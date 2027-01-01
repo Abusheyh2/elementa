@@ -1,7 +1,7 @@
 // Liquid-air separation (method 'air-separation'): compress, cool to liquid, warm and tap at the boiling point.
 import * as THREE from 'three';
 import { lambert, basic, box, cyl, createParticles, makeLabel } from '../stage.js';
-import { platform } from '../kit.js';
+import { platform, bakeStatic } from '../kit.js';
 import { AIR_GASES } from '../data.js';
 import { clamp, smooth, colorOr, mixHex, boilingAt } from '../util.js';
 import { pipeBetween, createTimers, coldGaugeColor, fmtK } from './common.js';
@@ -223,6 +223,8 @@ export function buildAirSep(stage, el, { sfx }) {
     if (!myTap) return;
     for (let i = 0; i < n; i++) vapor.spawn({ x: myTap.x + 0.2, y: myTap.y, z: myTap.z, vx: 0.8 + Math.random(), vy: (Math.random() - 0.3) * 0.8, vz: (Math.random() - 0.5) * 0.8, drag: 1.5, life: 1.2, size: 0.1, grow: 1.5, color });
   }
+
+  bakeStatic(W, [frostMat, coilMat, piston, fly, liquid]);
 
   function update(dt, t) {
     timers.update(dt);

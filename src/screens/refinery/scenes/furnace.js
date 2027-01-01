@@ -1,7 +1,7 @@
 // Blast furnace diorama (method 'smelting'): load ore, add coke + limestone, heat, atom view, tap, skim, cool.
 import * as THREE from 'three';
 import { lambert, basic, box, cyl, createParticles, makeLabel } from '../stage.js';
-import { platform, pile, createThrower, cutawayShell, cutawayRing, arcGroup, moltenColors } from '../kit.js';
+import { platform, pile, createThrower, cutawayShell, cutawayRing, arcGroup, moltenColors, bakeStatic } from '../kit.js';
 import { createAtomView } from '../atomview.js';
 import {
   clamp, lerp, smooth, colorOr, mixHex, blackbodyHex, glowIntensity, targetTemp, createHeater, createBandScore, DRAPER_K,
@@ -484,6 +484,8 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
     for (let i = 0; i < 30; i++) sparks.spawn({ x: MX + (Math.random() - 0.5) * MW, y: 0.6, z: MZ + MD / 2, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 2, vz: 1 + Math.random(), gravity: 6, life: 1, size: 0.07, floor: 0.05, color: flame });
     sfx.boom();
   }
+
+  bakeStatic(W, [refractory, poolMat, flameMat, lid, bag, runner, fillLine, ingot, slag, stream]);
 
   // ---------------- per-frame ----------------
   let sparkT = 0; let smokeT = 0;

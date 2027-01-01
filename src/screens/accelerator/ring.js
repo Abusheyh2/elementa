@@ -1,6 +1,8 @@
 // Pixel-art accelerator ring on a low-res 2D canvas, scaled up with image-rendering: pixelated.
 // The owner drives it by calling tick(dt) from its own animation loop.
 
+import { getQuality } from '../../ui/quality.js';
+
 const TAU = Math.PI * 2;
 
 export function createRing(canvas, pix = 2) {
@@ -22,6 +24,10 @@ export function createRing(canvas, pix = 2) {
   let charge = 0;          // 0..1, drives particle speed and glow
   let stream = false;      // beam extracted down the spoke into the target
   let stars = [];
+  // Stars and beam pipe are thousands of 1px fills: draw them once and blit.
+  const back = document.createElement('canvas');
+  let backKey = '';
+  let owed = 0;            // time not yet drawn when capped to 30 fps
   const effects = [];      // { kind, color, t, life }
 
   canvas.style.imageRendering = 'pixelated';
@@ -35,15 +41,16 @@ export function createRing(canvas, pix = 2) {
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     stars = Array.from({ length: Math.floor((W * H) / 180) }, () => [Math.floor(rnd() * W), Math.floor(rnd() * H)]);
+    backKey = '';
   }
 
   const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
-  function circle(cx, cy, r, c) {
-    g.fillStyle = c;
+  function circle(cx, cy, r, c, to = g) {
+    to.fillStyle = c;
     const n = Math.max(24, Math.ceil(r * 7));
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
-      g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
+      to.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
     }
   }
   const step = (p, n) => Math.min(n - 1, Math.floor(p * n)) / (n - 1);   // stepped progress 0..1
@@ -54,10 +61,22 @@ export function createRing(canvas, pix = 2) {
     return { cx, cy, R };
   }
 
-  function drawRing(cx, cy, R) {
+  function drawBack(cx, cy, R) {
     const pipe = charge < 0.33 ? col.panel3 : charge < 0.75 ? '#2c4a6e' : '#3d78a8';
-    for (let r = R - 2; r <= R + 2; r++) circle(cx, cy, r, pipe);
-    circle(cx, cy, R - 3, col.dark); circle(cx, cy, R + 3, col.dark);
+    if (pipe !== backKey) {
+      backKey = pipe;
+      back.width = W; back.height = H;
+      const b = back.getContext('2d');
+      b.fillStyle = col.bg; b.fillRect(0, 0, W, H);
+      b.fillStyle = col.panel3;
+      for (const [x, y] of stars) b.fillRect(x, y, 1, 1);
+      for (let r = R - 2; r <= R + 2; r++) circle(cx, cy, r, pipe, b);
+      circle(cx, cy, R - 3, col.dark, b); circle(cx, cy, R + 3, col.dark, b);
+    }
+    g.drawImage(back, 0, 0);
+  }
+
+  function drawRing(cx, cy, R) {
     // magnet segments: alternating dipoles (red) and quadrupoles (blue); lit when a bunch passes
     for (let i = 0; i < MAGNETS; i++) {
       const a = (i / MAGNETS) * TAU + Math.PI / MAGNETS;
@@ -144,9 +163,13 @@ export function createRing(canvas, pix = 2) {
       effects[i].t += dt;
       if (effects[i].t >= effects[i].life) effects.splice(i, 1);
     }
+    if (getQuality() === 'low') {
+      owed += dt;
+      if (owed < 0.03) return;
+      owed = 0;
+    }
     const { cx, cy, R } = geometry();
-    rect(0, 0, W, H, col.bg);
-    for (const [x, y] of stars) rect(x, y, 1, 1, col.panel3);
+    drawBack(cx, cy, R);
     drawRing(cx, cy, R);
     drawChamber(cx, cy, R);
     drawParticles(cx, cy, R);

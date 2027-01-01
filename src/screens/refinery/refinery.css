@@ -105,3 +105,40 @@
   .rf-top { top: auto; bottom: 150px; }
   .rf-gauge { top: auto; bottom: 150px; transform: none; }
 }
+
+/* phones: the element list is a short sideways strip and the diorama gets the rest */
+@media (max-width: 760px) {
+  .rf-root { flex-direction: column; }
+  .rf-side { width: auto; margin: 6px 6px 4px; padding: 4px; flex-direction: row; overflow: hidden; }
+  .rf-side > .title, .rf-side .rf-sub { display: none; }
+  .rf-list { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .rf-group { display: flex; gap: 4px; margin: 0; flex: none; }
+  .rf-group.closed .rf-items { display: none; }
+  .rf-items { display: flex; gap: 4px; }
+  .rf-group-hd { width: 76px; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 4px; padding: 2px; text-align: center; background: var(--c-panel-2); }
+  .rf-group-hd .n { margin: 0; width: 100%; }
+  .rf-item { position: relative; flex-direction: column; justify-content: center; gap: 2px; width: 62px; flex: none; padding: 2px; }
+  .rf-item .nm { font-size: 11px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rf-item .st { display: none; }
+  .rf-item .st.ok { display: block; position: absolute; right: 0; top: 0; margin: 0; padding: 0 2px; font-size: 0; background: var(--c-panel); }
+  .rf-main { min-height: 0; }
+  .rf-hud { display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+  .rf-step { position: static; order: 2; width: auto; flex: 0 1 auto; max-height: 34%; min-height: 0; overflow: auto; padding: 8px 10px; }
+  .rf-step-title { font-size: 15px; margin: 4px 0; }
+  .rf-step-text { font-size: 13px; line-height: 1.4; }
+  .rf-status { font-size: 13px; margin-top: 4px; }
+  .rf-top { position: static; order: 1; align-self: flex-end; flex: none; padding: 2px; }
+  .rf-gauge { position: static; order: 3; align-self: flex-end; flex: none; margin-top: auto; transform: none; width: 124px; gap: 4px; padding: 6px; }
+  .rf-therm { height: min(140px, 18vh); }
+  .rf-actions { position: static; order: 4; transform: none; margin-top: auto; flex: none; min-width: 0; max-width: none; padding: 8px; gap: 8px; }
+  .rf-gauge:not([hidden]) ~ .rf-actions { margin-top: 0; }
+  .rf-buttons .btn { min-width: 96px; }
+  .rf-banner { bottom: 45%; max-width: calc(100% - 12px); white-space: normal; flex-wrap: wrap; justify-content: center; }
+  .rf-card { max-height: calc(100% - 12px); overflow-y: auto; }
+  .rf-actions, .rf-banner { animation-name: none; }
+  .rf-banner { animation: none; }
+}
+@media (pointer: coarse) {
+  .rf-group-hd { min-height: 40px; }
+  .rf-slider input { height: 40px; }
+}
