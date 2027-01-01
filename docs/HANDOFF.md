@@ -60,6 +60,9 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 - GitHub Pages skips files that start with `_` unless `.nojekyll` exists. Keep that file.
 - After publishing, compare the live files with the repository before saying it works; deployment can lag.
 
+- README images live in `docs/media/`. Retake them when a screen changes a lot.
+- A pressed button must never change size (`.btn:active` uses a transform): growing by 4 px moved the whole page.
+
 ## Not done yet, in the suggested order
 
 1. Watch classmates play without helping them, then fix what confuses them.
@@ -78,4 +81,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Readable fonts, journal, first quest, small achievements |
 | Jan 1, 2027 | Structure lab, speed work for old PCs, phone layout, contrast |
 | Jan 1, 2027 | 2D powder sandbox replaces the 3D one |
-| Jan 1, 2027 | In progress: interface shifts while a button is held (`.btn:active` changes padding, so the button grows); the Spark tool shows nothing |
+| Jan 1, 2027 | Buttons no longer shift the page while held; sparks are visible and a material of their own; README with images |
