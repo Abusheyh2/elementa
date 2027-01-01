@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ELEMENTS, bySymbol } from '../../../data/elements.js';
-import { buildCatalog, FAMILIES, familyFinds, microSources } from './catalog.js';
+import { buildCatalog, LABS, FAMILIES, familyFinds, microSources } from './catalog.js';
 import { describeEvent } from '../sandbox/discoveries.js';
 import { DISCOVERIES as OPTICS } from '../physics/bench/discoveries.js';
 import { DISCOVERIES as CIRCUITS } from '../physics/circuits/discoveries.js';
@@ -14,10 +14,12 @@ import manifest, { MICRO } from '../biology/data/manifest.js';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ctx = { ELEMENTS, bySymbol };
 const cat = buildCatalog(ctx);
-const all = [...cat.chemistry, ...cat.optics, ...cat.circuits, ...cat.structures];
+const all = [...cat.chemistry, ...cat.optics, ...cat.circuits, ...cat.structures, ...cat.labs.flatMap((l) => l.list)];
 
 for (const c of all) assert.ok(c.id && c.title && c.text && c.how && c.go, `complete entry: ${c.code}`);
 assert.equal(new Set(all.map((c) => c.id)).size, all.length, 'ids are unique');
+for (const l of cat.labs) for (const c of l.list) assert.ok(c.id.startsWith({ physics: 'phys-', bio: 'bio-', space: 'space-' }[l.tab]), `${c.id} is counted in the tab ${l.tab}`);
+for (const f of readdirSync(new URL('../', import.meta.url), { recursive: true })) if (/content\.js$/.test(f) && /CHALLENGES/.test(read(`../${f.replaceAll('\\', '/')}`))) { const { DISCOVERIES } = await import(`../${f.replaceAll('\\', '/')}`); assert.ok(LABS.some((l) => l[3] === DISCOVERIES), `the journal knows ${f}`); }
 
 // every sandbox event that makes a card is a single entry or a family, and the other way round
 const known = new Set([...cat.chemistry, ...FAMILIES].map((c) => c.code));

@@ -34,6 +34,13 @@ export const SECTIONS = [
       { id: 'explorer', name: 'Life explorer', load: () => import('./screens/biology/index.js') },
     ],
   },
+  {
+    id: 'space', name: 'Earth and space', color: '#b58cff',
+    blurb: 'Launch planets, make comets and throw asteroids out of a solar system, with real gravity.',
+    screens: [
+      { id: 'orbits', name: 'Orbit lab', load: () => import('./screens/space/orbits/index.js') },
+    ],
+  },
 ];
 
 const HUB = { id: 'hub', load: () => import('./screens/hub.js') };

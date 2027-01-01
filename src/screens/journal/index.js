@@ -1,5 +1,5 @@
 // Journal: every discovery from every science in one place, with a hint for what is left.
-// Route: journal. params: { tab: 'chem' | 'physics' | 'bio' }
+// Route: journal. params: { tab: 'chem' | 'physics' | 'bio' | 'space' }
 import { buildCatalog, FAMILIES, familyFinds, microSources } from './catalog.js';
 import { esc } from '../../ui/overlay.js';
 
@@ -39,9 +39,10 @@ let stop = null;
 
 function mount(root, ctx, params = {}) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const { chemistry, optics, circuits, structures } = buildCatalog(ctx);
+  const { chemistry, optics, circuits, structures, labs } = buildCatalog(ctx);
+  const TABS = [['chem', 'sbx-'], ['physics', 'phys-'], ['bio', 'bio-'], ['space', 'space-']];
   const colorOf = Object.fromEntries(ctx.SECTIONS.map((s) => [s.id, s.color]));
-  let tab = ['chem', 'physics', 'bio'].includes(params.tab) ? params.tab : 'chem';
+  let tab = TABS.some(([t]) => t === params.tab) ? params.tab : 'chem';
   let bio = null;          // { organisms, micro: [{ id, title, scale, caption, source }] } once loaded
   let bioFailed = false;
   let dead = false, closeCard = null;
@@ -93,8 +94,9 @@ function mount(root, ctx, params = {}) {
       <div class="jr-grid">${[...hit, ...fams.filter((x) => !x.finds.length)].map(famHtml).join('')}</div>`;
   }
 
-  const physicsHtml = (ids) => [['Light', optics], ['Circuits', circuits], ['Structures', structures]]
-    .map(([t, list]) => heading(t, list.filter((c) => ids.has(c.id)).length, list.length) + grid(list, ids)).join('');
+  const lists = (ids, all) => all.map(([t, list]) => heading(t, list.filter((c) => ids.has(c.id)).length, list.length) + grid(list, ids)).join('');
+  const labsHtml = (ids, t) => lists(ids, labs.filter((l) => l.tab === t).map((l) => [l.title, l.list]));
+  const physicsHtml = (ids) => lists(ids, [['Light', optics], ['Circuits', circuits], ['Structures', structures]]) + labsHtml(ids, 'physics');
 
   function bioHtml(ids) {
     if (bioFailed) return '<p class="muted">The living things could not be loaded. Reload the page to try again.</p>';
@@ -127,9 +129,9 @@ function mount(root, ctx, params = {}) {
   function render() {
     const ids = found();
     const count = (pre) => [...ids].filter((id) => id.startsWith(pre)).length;
-    tabsEl.innerHTML = [['chem', 'sbx-'], ['physics', 'phys-'], ['bio', 'bio-']].map(([id, pre]) =>
+    tabsEl.innerHTML = TABS.map(([id, pre]) =>
       `<button class="btn${tab === id ? ' active' : ''}" data-tab="${id}" aria-pressed="${tab === id}" style="--sec:${colorOf[id]}">${esc(ctx.SECTIONS.find((s) => s.id === id).name)}<span class="n">${count(pre)}</span></button>`).join('');
-    body.innerHTML = tab === 'chem' ? chemHtml(ids) : tab === 'physics' ? physicsHtml(ids) : bioHtml(ids);
+    body.innerHTML = tab === 'chem' ? chemHtml(ids) : tab === 'physics' ? physicsHtml(ids) : tab === 'bio' ? labsHtml(ids, 'bio') + bioHtml(ids) : labsHtml(ids, tab);
     if (tab === 'bio' && !bio && !bioFailed) loadBio();
   }
 

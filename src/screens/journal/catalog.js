@@ -4,6 +4,12 @@ import { describeEvent } from '../sandbox/discoveries.js';
 import { DISCOVERIES as OPTICS } from '../physics/bench/discoveries.js';
 import { DISCOVERIES as CIRCUITS } from '../physics/circuits/discoveries.js';
 import { DISCOVERIES as STRUCTURES } from '../physics/structures/content.js';
+import { DISCOVERIES as ORBITS } from '../space/orbits/content.js';
+
+// Labs built on src/ui/lab.js bring their hints along: [journal tab, heading, route, discoveries]. A new lab needs one line here.
+export const LABS = [
+  ['space', 'Orbits', 'space/orbits', ORBITS],
+];
 
 // ---------------------------------------------------------------- chemistry (sandbox)
 // Single discoveries: [event code, hint, example argument for cards that name an element]
@@ -122,8 +128,10 @@ const structures = () => Object.entries(STRUCTURES_HOW).map(([k, [how, mission]]
 const optics = () => Object.entries(OPTICS_HOW).map(([k, [how, experiment]]) => ({ ...OPTICS[k], code: k, how, go: 'physics/lab', params: { experiment } }));
 const circuits = () => Object.entries(CIRCUITS_HOW).map(([k, how]) => ({ ...CIRCUITS[k], code: k, how, go: 'physics/lab' }));
 
+const labs = () => LABS.map(([tab, title, go, list]) => ({ tab, title, list: Object.entries(list).map(([code, d]) => ({ ...d, code, go })) }));
+
 export function buildCatalog(ctx) {
-  return { chemistry: chemistry(ctx), optics: optics(), circuits: circuits(), structures: structures() };
+  return { labs: labs(), chemistry: chemistry(ctx), optics: optics(), circuits: circuits(), structures: structures() };
 }
 
 /** The first topic (and its organism) that opens each microscope scene. */
