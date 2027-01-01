@@ -4,28 +4,30 @@
 export const W = 320, H = 180, N = W * H;
 export const DEEP = 62.6, SHALLOW = 31.3;         // cm/s
 export const H_STEP = 1 / 120;                    // s; waves may not cross more than 0.7 points per step
-const RIM = 22;
+const RIM = 30;
 
-export function createTank({ closed = false } = {}) {
+export function createTank() {
   const u = new Float32Array(N), old = new Float32Array(N), next = new Float32Array(N), wall = new Uint8Array(N), low = new Uint8Array(N), keep = new Float32Array(N);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.min(x, y, W - 1 - x, H - 1 - y), f = closed ? 0 : Math.max(0, 1 - d / RIM); keep[y * W + x] = 1 - 0.0006 - 0.16 * f * f * f; }
-  return { u, old, next, wall, low, keep, closed, t: 0, sources: [], ear: null };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.min(x, y, W - 1 - x, H - 1 - y), f = Math.max(0, 1 - d / RIM); keep[y * W + x] = 1 - 0.0006 - 0.03 * f ** 1.5; }
+  return { u, old, next, wall, low, keep, t: 0, sources: [], ear: null };
 }
 /** A source: f in Hz, a = height, vx, vy = its own speed in cm/s, line = half length of a straight wave maker (0 = a point). */
 export const source = (x, y, o = {}) => ({ x, y, f: 3, a: 1, phase: 0, vx: 0, vy: 0, line: 0, on: true, turns: 0, ...o });
 const at = (x, y) => Math.max(0, Math.min(H - 1, Math.round(y))) * W + Math.max(0, Math.min(W - 1, Math.round(x)));
 
+/** How strongly each point pulls on its right and lower neighbour: (c·h)², and nothing through walls. Rebuilt after every change of walls or depth. */
+function couple(k) {
+  const { wall, low } = k, D = (DEEP * H_STEP) ** 2, S = (SHALLOW * H_STEP) ** 2, of = (i, j) => (wall[i] || wall[j] ? 0 : low[i] + low[j] === 0 ? D : low[i] + low[j] === 2 ? S : (D + S) / 2);
+  k.right = new Float32Array(N); k.down = new Float32Array(N); for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { if (x < W - 1) k.right[i] = of(i, i + 1); if (y < H - 1) k.down[i] = of(i, i + W); }
+}
 export function step(k) {
-  const { u, old, next, wall, low, keep } = k, h = H_STEP, D = (DEEP * h) ** 2, S = (SHALLOW * h) ** 2, M = (D + S) / 2;
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-    if (wall[i]) { next[i] = 0; continue; }
-    const a = u[i], l = low[i]; let f = 0, j;
-    if (x < W - 1 && !wall[j = i + 1]) f += (u[j] - a) * (l + low[j] === 0 ? D : l + low[j] === 2 ? S : M);
-    if (x > 0 && !wall[j = i - 1]) f += (u[j] - a) * (l + low[j] === 0 ? D : l + low[j] === 2 ? S : M);
-    if (y < H - 1 && !wall[j = i + W]) f += (u[j] - a) * (l + low[j] === 0 ? D : l + low[j] === 2 ? S : M);
-    if (y > 0 && !wall[j = i - W]) f += (u[j] - a) * (l + low[j] === 0 ? D : l + low[j] === 2 ? S : M);
-    next[i] = a + (a - old[i]) * keep[i] + f;
+  const { u, old, next, keep, wall } = k, h = H_STEP; if (!k.right) couple(k); const { right, down } = k;
+  for (let y = 1; y < H - 1; y++) for (let i = y * W + 1, end = i + W - 2; i < end; i++) {
+    const a = u[i]; next[i] = a + (a - old[i]) * keep[i] + right[i] * (u[i + 1] - a) + right[i - 1] * (u[i - 1] - a) + down[i] * (u[i + W] - a) + down[i - W] * (u[i - W] - a);
   }
+  // open edge (Mur): the outermost points repeat what just arrived next to them, so a wave walks out as if the water went on
+  const E = (DEEP * h - 1) / (DEEP * h + 1), edge = (o, n) => { next[o] = wall[o] ? 0 : u[n] + E * (next[n] - u[o]); };
+  for (let y = 1; y < H - 1; y++) { edge(y * W, y * W + 1); edge(y * W + W - 1, y * W + W - 2); } for (let x = 0; x < W; x++) { edge(x, x + W); edge((H - 1) * W + x, (H - 2) * W + x); }
   k.t += h;
   for (const s of k.sources) {
     s.x += s.vx * h; s.y += s.vy * h;
@@ -41,7 +43,7 @@ export function step(k) {
 export function tap(k, x, y, a = 1.6) { for (let b = -7; b <= 7; b++) for (let c = -7; c <= 7; c++) { const i = at(x + c, y + b); if (!k.wall[i] && x + c >= 0 && x + c < W && y + b >= 0 && y + b < H) { const q = a * Math.exp(-(b * b + c * c) / 9); k.u[i] += q; k.old[i] += q; } } }
 /** Draw with a round brush: what = 'wall' | 'low' | 'clear'. Returns how many points changed. */
 export function paint(k, x0, y0, x1, y1, r, what) {
-  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))); let changed = 0;
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))); let changed = 0; k.right = null;
   for (let q = 0; q <= n; q++) { const cx = Math.round(x0 + (x1 - x0) * q / n), cy = Math.round(y0 + (y1 - y0) * q / n);
     for (let b = -Math.ceil(r); b <= r; b++) for (let a = -Math.ceil(r); a <= r; a++) { if (a * a + b * b > r * r + 0.5) continue; const x = cx + a, y = cy + b; if (x < 0 || y < 0 || x >= W || y >= H) continue; const i = y * W + x, w = what === 'wall' ? 1 : 0, l = what === 'low' ? 1 : 0; if (k.wall[i] === w && k.low[i] === l) continue; changed++; k.wall[i] = w; k.low[i] = l; if (w) k.u[i] = k.old[i] = k.next[i] = 0; } }
   return changed;
@@ -59,7 +61,7 @@ function listen(k, e) {
 export function moveEar(k, x, y) { k.ear = ear(Math.max(3, Math.min(W - 4, x)), Math.max(3, Math.min(H - 4, y))); }
 
 // ---------------------------------------------------------------- tanks
-const bar = (k, x0, y0, x1, y1, what = 'wall') => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * W + x; if (i >= 0 && i < N && x >= 0 && x < W) { k.wall[i] = what === 'wall' ? 1 : 0; k.low[i] = what === 'low' ? 1 : 0; } } };
+const bar = (k, x0, y0, x1, y1, what = 'wall') => { k.right = null; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * W + x; if (i >= 0 && i < N && x >= 0 && x < W) { k.wall[i] = what === 'wall' ? 1 : 0; k.low[i] = what === 'low' ? 1 : 0; } } };
 const slits = (k, x, gaps) => { bar(k, x, 0, x + 3, H - 1); for (const [y, half] of gaps) for (let b = y - half; b <= y + half; b++) for (let a = x; a <= x + 3; a++) k.wall[b * W + a] = 0; };
 export const SCENES = [
   { id: 'two', name: 'Two sources', note: 'Where waves meet, they add up or cancel', make() { const k = createTank(); k.sources = [source(110, 68), source(110, 112)]; k.ear = ear(230, 90); return k; } },

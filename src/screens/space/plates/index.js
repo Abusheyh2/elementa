@@ -33,7 +33,9 @@ function mount(root, ctx, params = {}) {
   lab.listen(window, 'keydown', (e) => { if (e.key === ' ' && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); paused = !paused; renderFoot(); } });
 
   // ---------------------------------------------------------------- drawing: one point is one piece of a plate, 5 km wide
-  const P = (c, x, y, w = 1, h = 1) => { s.fillStyle = c; s.fillRect(Math.round(x), Math.round(y), w, h); };
+  // thousands of small rectangles per picture: written into memory, that is ten times faster than asking the canvas for each
+  let image = null, px = null; const inks = new Map(), ink = (c) => { let v = inks.get(c); if (v === undefined) { const n = parseInt(c.slice(1), 16); v = (255 << 24 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; inks.set(c, v); } return v; };
+  const P = (c, x, y, w = 1, h = 1) => { const W = small.width, x0 = Math.max(0, Math.round(x)), x1 = Math.min(W, Math.round(x) + Math.round(w)), y0 = Math.max(0, Math.round(y)), y1 = Math.min(small.height, Math.round(y) + Math.round(h)), v = ink(c); for (let b = y0; b < y1; b++) for (let a = b * W + x0, e = b * W + x1; a < e; a++) px[a] = v; };
   function picture() {
     const W = small.width, H = small.height, mid = M.N, sea = row(0), hot = ['#e8702a', '#d85a20', '#c6481a', '#b23a16', '#9c3014'];
     for (let i = 0; i < 6; i++) P(['#4f86c6', '#5f95cf', '#74a6d8', '#8ab8e2', '#a2c9ea', '#b9d8f0'][i], 0, Math.round(i * sea / 6), W, Math.ceil(sea / 6) + 1);
@@ -53,13 +55,13 @@ function mount(root, ctx, params = {}) {
     }
     if (k.slab && k.slab.length > 190) { const d = k.slab.side === 'L' ? 1 : -1, [sx, sy] = [d * 150, 105]; for (let n = 0; n < 9; n++) { const q = (n / 9 + t * 0.16) % 1; P(q > 0.7 ? '#ff5a1e' : '#ffa23c', mid + sx / M.DX + Math.sin(q * 9 + n) * 2, row(-sy + q * (sy - 6)), 2, 2); } }
     for (const [x, kind] of k.fires) { const p = M.at(k, x), h = M.height(p), px = mid + x / M.DX, y = row(h); if (kind === 'ridge') { P('#ffb043', px - 2, y, 4, 2); P('#ff6a1e', px - 1, y, 2, Math.max(2, row(h - 40) - y)); continue; } if (kind === 'plume' || p.lava > 1) { P('#ff6a1e', px - 1, y, 2, 4); if (!paused && hash(t * 13 + x) > 0.35) sparks.push({ x: px, y, vx: (Math.random() - 0.5) * 9, vy: -9 - Math.random() * 12, wet: h < 0, age: 0 }); } }
-    for (const q of k.quakes) { const x = mid + q.x / M.DX, y = row(-q.depth), r = 2 + q.old * 7; s.strokeStyle = `rgba(255,240,150,${0.7 * Math.max(0, 1 - q.old / 1.2)})`; s.lineWidth = 1; s.strokeRect(Math.round(x - r) + 0.5, Math.round(y - r) + 0.5, Math.round(2 * r), Math.round(2 * r)); P('#ffffff', x, y); }
+    for (const q of k.quakes) { const x = mid + q.x / M.DX, y = row(-q.depth), r = Math.round(2 + q.old * 7), c = q.old < 0.5 ? '#fff096' : '#c9b06a'; for (let a = -r; a <= r; a += q.old < 0.5 ? 1 : 2) { P(c, x + a, y - r); P(c, x + a, y + r); P(c, x - r, y + a); P(c, x + r, y + a); } P('#ffffff', x, y); }
     for (const q of sparks) P(q.wet ? '#dff2ff' : q.age < 0.35 ? '#ffe27a' : q.age < 0.8 ? '#ff7a1e' : '#6e6672', q.x, q.y, q.age > 0.8 ? 2 : 1, 1);
   }
   function draw(dt) {
-    const { g, W, H } = lab, h = Math.max(120, Math.round(H / (W / small.width))); if (small.height !== h) small.height = h;
+    const { g, W, H } = lab, h = Math.max(120, Math.round(H / (W / small.width))); if (small.height !== h || !px) { small.height = h; image = s.createImageData(small.width, h); px = new Uint32Array(image.data.buffer); }
     for (const q of sparks) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.wet ? -2 : 16) * dt; if (q.age > 0.8) { q.vy = -5; q.vx *= 0.97; } } sparks = sparks.filter((q) => q.age < (q.wet ? 0.7 : 1.7)).slice(-160);
-    picture(); g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, W, H); const z = W / small.width, X = (x) => W / 2 + x / M.DX * z, Y = (v) => row(v) * z, note = (text, x, v) => lab.text(text, Math.max(60, Math.min(W - 60, X(x))), Y(v), { size: 12 });
+    picture(); s.putImageData(image, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, W, H); const z = W / small.width, X = (x) => W / 2 + x / M.DX * z, Y = (v) => row(v) * z, note = (text, x, v) => lab.text(text, Math.max(60, Math.min(W - 60, X(x))), Y(v), { size: 12 });
     for (const v of [5, 0, -5]) lab.text(v ? `${v > 0 ? '' : '−'}${Math.abs(v)} km` : 'Sea level', 8, Y(v), { size: 11, align: 'left' }); for (const v of [-50, -100, -200]) if (row(v) < small.height - 4) lab.text(`−${-v} km`, 8, Y(v), { size: 11, align: 'left' });
     const w = M.ocean(k); if (k.speed < -0.3 && w > 60) note('Mid-ocean ridge', 0, -1.2); else if (k.slab && k.slab.length > 40) { note('Trench', 0, 1.6); if (k.slab.length > 200) note('Sinking plate', (k.slab.side === 'L' ? 1 : -1) * 205, -150); } else if (!k.slab && k.top > 3.2 && k.L[0].kind === 'land') note('Folded mountains', 0, Math.min(9, k.top + 1.6)); if (k.plume !== null) note('Hot spot', k.plume, -215);
     if (k.speed) for (const d of [-1, 1]) { const dir = -d * Math.sign(k.speed), x = X(d * 560), y = Y(-7.2), l = 16 + Math.abs(k.speed) * 4; g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - dir * l, y); g.lineTo(x + dir * l, y); g.moveTo(x + dir * (l - 10), y - 9); g.lineTo(x + dir * l, y); g.lineTo(x + dir * (l - 10), y + 9); g.stroke(); }

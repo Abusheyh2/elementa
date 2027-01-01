@@ -24,11 +24,15 @@ const loud = (k, x, y, warm = 4, s = 2) => { run(k, warm); M.moveEar(k, x, y); r
   const s = run(M.scene('still'), 1); assert.ok(s.u.every((v) => v === 0)); const long = run(M.scene('box'), 20); assert.ok(long.u.every((v) => Math.abs(v) < 30), 'stays finite');
 }
 
+{ // the edge swallows waves, or the patterns would be disturbed; and the two silent tones behind two gaps lie where geometry puts them
+  const k = M.createTank(), sum = () => { let q = 0; for (let y = 30; y < 150; y++) for (let x = 30; x < 290; x++) q += k.u[y * M.W + x] ** 2; return Math.sqrt(q); }; k.sources = [M.source(160, 90)]; run(k, 3); const full = sum(); k.sources = []; run(k, 3.5); assert.ok(sum() < 0.07 * full, `echo from the rim ${(100 * sum() / full).toFixed(0)}%`);
+  const diff = Math.hypot(104, 78) - Math.hypot(104, 38); for (const n of [0.5, 1.5]) { const f = n * M.DEEP / diff, at = (q) => { const t = M.scene('slits'); t.sources[0].f = q; M.moveEar(t, 215, 148); return run(t, 9).ear.loud; }; assert.ok(at(f) < 0.13 && at(f) < 0.5 * at(f + 0.7), `silent at ${f.toFixed(2)}: ${at(f)}`); }
+}
 const play = (id, act, s = 25) => { const c = CHALLENGES.find((x) => x.id === id), k = c.make(), run0 = {}, found = new Set(); let r = null, t = 0; for (; t < s / M.H_STEP && r !== 'won'; t++) { act?.(k, t); M.step(k); if (t % 6 === 0) { r = c.check(k, run0); for (const d of earned(k, { hands: true })) found.add(d); } } return [r, +(t * M.H_STEP).toFixed(1), [...found]]; };
 const at0 = (fn) => (k, t) => { if (!t) fn(k); };
 for (const id of ['quiet', 'harbor', 'focus']) near(run(CHALLENGES.find((c) => c.id === id).make(), 9).ear.loud, OPEN[id], 0.08, `undisturbed waves in ${id}`);
 const SOLVE = {
-  quiet: at0((k) => M.moveEar(k, 230, 114)),
+  quiet: at0((k) => M.moveEar(k, 230, 120)),
   harbor: at0((k) => { M.paint(k, 180, 45, 180, 135, 2, 'wall'); }),
   corner: at0((k) => { M.paint(k, 130, 36, 133, 50, 4, 'clear'); }),
   tune: at0((k) => { k.sources[0].f = 5; }),

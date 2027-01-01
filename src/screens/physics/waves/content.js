@@ -2,7 +2,7 @@
 import { scene, createTank, source, ear, paint, DEEP, W } from './model.js';
 
 // How strong the waves are at the ear of a challenge before the player does anything. Measured; the test checks them.
-export const OPEN = { quiet: 0.1, harbor: 2.58, focus: 1.62 };
+export const OPEN = { quiet: 0.152, harbor: 2.02, focus: 1.62 };
 
 /** True once fn has held for `s` seconds without a break. */
 const held = (k, run, ok, s) => { if (!ok) run.since = null; else run.since ??= k.t; return run.since != null && k.t - run.since >= s; };
