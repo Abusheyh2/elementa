@@ -6,6 +6,7 @@ import { getSim, advance, resetSim, computeWireCurrents, FAST_DT, FAST_N, SLOW_D
 import { drawPart, voltColor, PROBE_COLORS, INK, INK_DIM, SEL, circuitBounds } from './draw.js';
 import { EXAMPLES, compileProgram } from './chip.js';
 import { CSS } from './editor.css.js';
+import { FONT_BODY } from '../../../ui/fonts.js';
 
 const PREFIX = {
   battery: 'B', dcsource: 'PSU', acsource: 'AC', isource: 'I', solar: 'SC', resistor: 'R', potentiometer: 'RV', varres: 'VR',
@@ -934,7 +935,7 @@ export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange }
       g.fillStyle = SEL; g.fillRect(sx - 3, sy - 3, 6, 6);
     }
     if (!circuit.parts.length) {
-      g.fillStyle = INK_DIM; g.font = '16px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = INK_DIM; g.font = `16px ${FONT_BODY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('Empty board — pick a part on the left, or open Examples', W / 2, H / 2);
     }
   }

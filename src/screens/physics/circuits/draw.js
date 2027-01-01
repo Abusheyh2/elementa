@@ -1,6 +1,7 @@
 // Schematic symbol drawing (shared by the editor and the bench thumbnail). Canvas 2D, no DOM state.
 import { COMP_BY_TYPE, rotOffset, partBox, wavelengthCSS, wavelengthRGB, formatSI } from './components.js';
 import { getSim } from './solver.js';
+import { FONT_BODY } from '../../../ui/fonts.js';
 
 export const INK = '#d8deff';
 export const INK_DIM = '#6f7aa8';
@@ -355,7 +356,7 @@ export function drawPart(g, part, ox, oy, G, o = {}) {
     for (const [lx, ly, s, align = 'center', color = ink, small = false] of texts) {
       const [rx, ry] = rotOffset(lx, ly, part.rot || 0);
       g.fillStyle = color;
-      g.font = `${Math.round(G * (small ? 0.5 : 0.75))}px "Pixelify Sans", monospace`;
+      g.font = `${Math.round(G * (small ? 0.5 : 0.75))}px ${FONT_BODY}`;
       let al = align;
       if ((part.rot || 0) % 2 === 1 && align !== 'center') al = 'center';
       if ((part.rot || 0) === 2 && align !== 'center') al = align === 'left' ? 'right' : 'left';
@@ -366,7 +367,7 @@ export function drawPart(g, part, ox, oy, G, o = {}) {
   if (o.label && G >= 14) {
     const b = partBox(part);
     g.fillStyle = INK_DIM;
-    g.font = `${Math.round(G * 0.5)}px "Pixelify Sans", monospace`;
+    g.font = `${Math.round(G * 0.5)}px ${FONT_BODY}`;
     g.textAlign = 'left'; g.textBaseline = 'bottom';
     const lx = ox + (b[0] - part.x) * G, ly = oy + (b[1] - part.y) * G - 2;
     g.fillText(o.label, Math.round(lx), Math.round(ly));
@@ -396,7 +397,7 @@ export function drawCircuitThumbnail(g, circuit, x, y, w, h) {
   for (let gx = x + 4; gx < x + w; gx += 8) for (let gy = y + 4; gy < y + h; gy += 8) g.fillRect(gx, gy, 1, 1);
   const b = circuitBounds(circuit);
   if (!b) {
-    g.fillStyle = '#4f7a64'; g.font = '10px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#4f7a64'; g.font = `10px ${FONT_BODY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('empty', x + w / 2, y + h / 2);
     g.restore(); return;
   }
@@ -442,7 +443,7 @@ export function drawCircuitThumbnail(g, circuit, x, y, w, h) {
     }
   }
   if (sim.summary && sim.summary.short) {
-    g.fillStyle = '#ff5c5c'; g.font = '10px "Pixelify Sans", monospace'; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillStyle = '#ff5c5c'; g.font = `10px ${FONT_BODY}`; g.textAlign = 'left'; g.textBaseline = 'top';
     g.fillText('short!', x + 3, y + 2);
   }
   g.restore();

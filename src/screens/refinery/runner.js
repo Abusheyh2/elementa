@@ -39,7 +39,7 @@ export function createRunner(hud, { sfx, pitch = 600, onComplete }) {
     const band = cfg.band ? `<div class="rf-band" style="bottom:${pct(cfg.band[0])}%;height:${pct(cfg.band[1]) - pct(cfg.band[0])}%"></div>` : '';
     gaugeEl.innerHTML = `<div class="hd rf-g-title">${esc(cfg.label || 'Temp')}</div>
       <div class="rf-therm">${band}<div class="rf-fill"></div>${marks}</div>
-      <div class="rf-g-val hd">-</div>`;
+      <div class="rf-g-val">-</div>`;
     gaugeParts = { fill: gaugeEl.querySelector('.rf-fill'), val: gaugeEl.querySelector('.rf-g-val'), therm: gaugeEl.querySelector('.rf-therm') };
   }
   function setGauge(v) {
@@ -58,7 +58,7 @@ export function createRunner(hud, { sfx, pitch = 600, onComplete }) {
   function renderStepCard() {
     const chips = steps.map((s, i) => `<span class="rf-chip${i < idx ? ' done' : i === idx ? ' on' : ''}" title="${esc(s.title)}">${i + 1}</span>`).join('');
     stepEl.innerHTML = `<div class="rf-chips">${chips}${auto ? '<span class="rf-auto hd">Auto</span>' : ''}</div>
-      <div class="hd rf-step-title">${esc(step.title)}</div>
+      <div class="rf-step-title">${esc(step.title)}</div>
       <div class="rf-step-text"></div><div class="rf-status"></div>`;
     stepEl.classList.remove('pop'); void stepEl.offsetWidth; stepEl.classList.add('pop');
     setText(step.text);
@@ -208,7 +208,7 @@ export function createRunner(hud, { sfx, pitch = 600, onComplete }) {
       running = false; step = null; steps = [];
       buildGauge(null); api.banner(null);
       stepEl.hidden = false;
-      stepEl.innerHTML = `<div class="rf-kicker hd">${esc(kicker || '')}</div><div class="hd rf-step-title">${esc(title)}</div><div class="rf-step-text">${esc(text || '').replace(/\n/g, '<br>')}</div>`;
+      stepEl.innerHTML = `<div class="rf-kicker hd">${esc(kicker || '')}</div><div class="rf-step-title">${esc(title)}</div><div class="rf-step-text">${esc(text || '').replace(/\n/g, '<br>')}</div>`;
       stepEl.classList.remove('pop'); void stepEl.offsetWidth; stepEl.classList.add('pop');
       renderActions([], false);
       if (buttons.length) {

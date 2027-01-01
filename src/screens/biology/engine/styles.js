@@ -94,7 +94,7 @@ export const CSS = `
 .bio-scope-msg.show { display: flex; }
 .bio-scope-msg .btn { font-family: var(--font-body); }
 .bio-scope-scale { position: absolute; right: 8%; bottom: 9%; background: var(--c-line-dark); color: var(--c-gold); border: var(--px) solid var(--c-line);
-  font-size: 11px; padding: 3px 6px 4px; font-family: var(--font-hd); }
+  font-size: 12px; padding: 3px 6px 4px; }
 .bio-scope-scale::before { content: ''; display: block; height: 4px; width: 100%; min-width: 36px; background: var(--c-gold); margin-bottom: 3px;
   box-shadow: 0 0 0 var(--px) var(--c-line-dark); }
 .bio-scope-scale:empty { display: none; }

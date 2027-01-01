@@ -1,7 +1,13 @@
-/* pixel fonts, bundled locally (SIL Open Font License, see vendor/fonts) */
+/* fonts, bundled locally (SIL Open Font License, see vendor/fonts) */
 @font-face { font-family: 'Silkscreen'; src: url('vendor/fonts/silkscreen-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Pixelify Sans'; src: url('vendor/fonts/pixelify-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Pixelify Sans'; src: url('vendor/fonts/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+/* body text: a plain, legible face, because numbers, formulas and units must be unmistakable (5 vs S, B vs G, I vs l) */
+@font-face { font-family: 'IBM Plex Sans'; src: url('vendor/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2002, U+2009, U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+202F, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('vendor/fonts/ibm-plex-sans-extra-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+2070, U+2074-2079, U+2080-2089, U+2153-215E, U+2190, U+2192, U+2194-2199, U+2202, U+2206, U+2211, U+221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2713; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('vendor/fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2002, U+2009, U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+202F, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('vendor/fonts/ibm-plex-sans-extra-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; unicode-range: U+2070, U+2074-2079, U+2080-2089, U+2153-215E, U+2190, U+2192, U+2194-2199, U+2202, U+2206, U+2211, U+221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2713; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('vendor/fonts/ibm-plex-sans-greek-400-normal.woff2') format('woff2'); font-weight: 400 500; font-display: swap; unicode-range: U+384-38A, U+38C, U+38E-3A1, U+3A3-3CE; }
+/* only the characters Plex lacks: ion charges, minus exponents, letter subscripts */
+@font-face { font-family: 'Inter Symbols'; src: url('vendor/fonts/inter-extra-400-normal.woff2') format('woff2'); font-weight: 400 500; font-display: swap; unicode-range: U+207A-207B, U+2092, U+2095, U+209C, U+27F6; }
 
 :root {
   --c-bg: #0b0f1c;
@@ -20,8 +26,8 @@
   --c-blue: #7fd0ff;
   --c-purple: #b58cff;
   --px: 2px;              /* one UI "pixel" at 2x */
-  --font-hd: 'Silkscreen', monospace;
-  --font-body: 'Pixelify Sans', monospace;
+  --font-hd: 'Silkscreen', monospace;   /* capitals only: never for symbols, formulas or units */
+  --font-body: 'IBM Plex Sans', 'Inter Symbols', sans-serif;
   --topbar-h: 52px;
 }
 * { box-sizing: border-box; }

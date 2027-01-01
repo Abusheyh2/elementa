@@ -2,6 +2,7 @@ import { ELEMENTS, bySymbol, byZ } from '../data/elements.js';
 import { state } from './state.js';
 import { sfx } from './audio/sfx.js';
 import { showDiscovery, toast } from './ui/overlay.js';
+import { loadFonts } from './ui/fonts.js';
 
 // ---------------------------------------------------------------- sections + routes
 // Route ids are "section/screen" (e.g. "chem/sandbox") or "hub".
@@ -160,4 +161,5 @@ document.querySelector('#topbar .logo').addEventListener('click', () => sfx.clic
 // debug helpers for testing
 window.elementa = { state, ctx, go };
 
+switching = loadFonts();   // the first screen waits for the fonts, so canvas labels never use a fallback
 go(location.hash.slice(1) || 'hub', {}, { history: 'replace' });

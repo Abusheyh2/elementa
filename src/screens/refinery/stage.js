@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { smooth } from './util.js';
+import { FONT_BODY } from '../../ui/fonts.js';
 
 const BG = '#0d1222';
 
@@ -30,13 +31,13 @@ export function cyl(rTop, rBot, h, seg, mat, x = 0, y = 0, z = 0, open = false, 
 }
 
 const labelCache = new Map();
-/** Crisp pixel label texture (shared, cached for the session). */
+/** Crisp label texture (shared, cached for the session). */
 export function labelTexture(text, fg = '#ffffff', bg = null) {
   const key = `${text}|${fg}|${bg}`;
   if (labelCache.has(key)) return labelCache.get(key);
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const font = '28px "Silkscreen", "Pixelify Sans", monospace';
+  const font = `500 28px ${FONT_BODY}`;
   ctx.font = font;
   const w = Math.ceil(ctx.measureText(text).width) + 16;
   c.width = Math.max(32, w); c.height = 40;
@@ -51,7 +52,7 @@ export function labelTexture(text, fg = '#ffffff', bg = null) {
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.userData.aspect = c.width / c.height;
-  // only cache (and share) once the pixel font is ready, so early labels don't keep a fallback font
+  // only cache (and share) once the font is ready, so early labels don't keep a fallback font
   tex.userData.shared = document.fonts?.check?.(font) !== false;
   if (tex.userData.shared) labelCache.set(key, tex);
   return tex;

@@ -3,6 +3,7 @@
 import { localParts, paramsOf, lensFocal, BOARD_W, BOARD_H, prismVerts } from '../optics/elements.js';
 import { rayRGB, wavelengthToRGB, rgbCss } from '../optics/spectrum.js';
 import { piecePoints } from '../optics/geometry.js';
+import { FONT_BODY } from '../../../ui/fonts.js';
 
 const C = {
   bench: '#0d1324', gridMinor: 'rgba(58,69,102,0.22)', gridMajor: 'rgba(58,69,102,0.55)',
@@ -291,7 +292,7 @@ export function focalLabelPoints(obj) {
 }
 
 export function drawText(g, text, x, y, dpr, { color = C.text, size = 12, align = 'left', bg = 'rgba(11,15,28,0.8)' } = {}) {
-  g.font = `${Math.round(size * dpr)}px "Pixelify Sans", monospace`;
+  g.font = `${Math.round(size * dpr)}px ${FONT_BODY}`;
   g.textAlign = align; g.textBaseline = 'middle';
   const w = g.measureText(text).width;
   const pad = 3 * dpr, h = (size + 4) * dpr;

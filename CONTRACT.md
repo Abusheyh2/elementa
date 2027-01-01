@@ -18,7 +18,9 @@ Elementa is an educational 3D sandbox about the periodic table. Four screens:
   sequence, then miss-with-hint or success. On success the element tile flies into the periodic table.
 
 ## Visual rules (important)
-- **UI is pixel art at 2x**: fonts `Silkscreen` (headings) and `Pixelify Sans` (body), already loaded.
+- **UI is pixel art at 2x**: `Silkscreen` (`--font-hd`) for headings, `IBM Plex Sans` (`--font-body`) for all
+  other text, already loaded. Silkscreen has capitals only, so never use it for element symbols, formulas
+  or units (Co vs CO, µm vs µM). Canvas text uses `FONT_BODY` from `src/ui/fonts.js`.
   Hard edges, no border-radius, no blur, no soft shadows. Borders are multiples of 2px. Use the CSS
   variables and classes in `styles.css` (`.panel`, `.btn`, `.tile`, `.hd`, colors `--c-*`).
 - **3D views render sharp at 1x**: `renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))`.
