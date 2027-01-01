@@ -19,6 +19,7 @@ const solve = (id, bars, tweak) => {
 };
 
 assert.ok(!solve('square', []).ok); assert.ok(solve('square', [['wood', 0.15, [2, 0], [6, 4]]]).ok);
+assert.ok(solve('square', [['steel', MATERIALS.steel.size, [2, 0], [6, 4]]]).ok, 'the first idea works with the material that is selected at the start');
 
 assert.ok(!solve('bridge', [['deck', 0.3, [0, 0], [12, 0]]]).ok, 'bare deck is not enough');
 assert.ok(solve('bridge', [['deck', 0.3, [0, 0], [3, 0], [6, 0], [9, 0], [12, 0]], ['steel', 0.1, [0, 0], [3, 3], [6, 3], [9, 3], [12, 0]], ['steel', 0.06, [3, 0], [3, 3], [6, 0], [9, 3], [9, 0]], ['steel', 0.06, [6, 0], [6, 3]]]).ok);

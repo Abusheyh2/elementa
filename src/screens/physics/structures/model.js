@@ -132,7 +132,7 @@ const covers = (d, b, x) => { const p = nodeById(d, b.a), q = nodeById(d, b.b); 
 const supported = (d) => (d.bars.some((b) => !b.locked) ? null : 'Build something first. Draw bars from the ground up.');
 
 export const MISSIONS = [
-  { id: 'square', test: 'wind', settings: { wind: 25 }, budget: 400,
+  { id: 'square', test: 'wind', settings: { wind: 25 }, budget: 500,
     start: locked('flat', [[2, 0, 2, 4, 'wood', 0.15], [2, 4, 6, 4, 'wood', 0.15], [6, 4, 6, 0, 'wood', 0.15]]),
     goals: ['Keep the square standing in a 25 m/s wind', 'Its corners must stay pinned'],
     need: (d) => (d.nodes.some((n) => (n.weld || n.support === 'fixed') && touches(d, n)) ? 'The corners must stay pinned here. Click them with the Joint tool to undo the weld.' : null) },
