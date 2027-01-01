@@ -202,7 +202,10 @@ export function emitRays(obj) {
   switch (obj.type) {
     case 'laser': rays.push(mkRay(obj, 25.01, 0, 1, 0, p.wavelength, p.power / 1000, 'laser', false)); break;
     case 'port-out':
-      if (obj.emit && obj.emit.on && obj.emit.power > 0) rays.push(mkRay(obj, 15.01, 0, 1, 0, obj.emit.wavelength || 650, obj.emit.power, 'laser', false));
+      if (obj.emit && obj.emit.on && obj.emit.power > 0 && obj.emit.white) {
+        // a light bulb: white light, collimated into a narrow beam by the housing
+        for (const y of [-4, 0, 4]) rays.push(mkRay(obj, 15.01, y, 1, 0, 0, obj.emit.power / 3, 'flashlight', true));
+      } else if (obj.emit && obj.emit.on && obj.emit.power > 0) rays.push(mkRay(obj, 15.01, 0, 1, 0, obj.emit.wavelength || 650, obj.emit.power, 'laser', false));
       break;
     case 'flashlight': case 'sun': {
       const n = beamCount(p.width);

@@ -5,7 +5,7 @@ import { localParts, paramsOf, DEFAULTS, BOARD_W, BOARD_H } from '../optics/elem
 import { piecePoints } from '../optics/geometry.js';
 import { rgbCss, wavelengthToRGB, colorName } from '../optics/spectrum.js';
 import { CATALOG, GROUPS, facts, fmtPower } from './catalog.js';
-import { EXPERIMENTS } from './experiments.js';
+import { EXPERIMENTS, ALL_BENCHES } from './experiments.js';
 import * as D from './draw.js';
 import { LAB_CSS } from './style.js';
 import { DISCOVERIES } from './discoveries.js';
@@ -86,7 +86,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
     let circuit;
     try { circuit = circuits.createCircuit(circuitJson ? clone(circuitJson) : preset ? clone(preset.circuit) : undefined); }
     catch (err) { console.error(err); ctx.toast('Could not create that circuit'); return null; }
-    const o = { id: 'o' + nextId++, type: 'board', x, y, angle, params: {}, circuit, name: preset ? preset.name : 'Circuit board' };
+    const o = { id: 'o' + nextId++, type: 'board', x, y, angle, params: {}, circuit, name: preset ? preset.name : circuitJson?.name || 'Circuit board' };
     objects.push(o);
     syncPorts(o);
     return o;
@@ -221,9 +221,9 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
       for (const d of devs) {
         if (d.type !== 'port-out') continue;
         const p = res && res.ports && res.ports[d.portId];
-        const em = { on: !!(p && p.on && p.power > 0), power: (p && p.power) || 0, wavelength: (p && p.wavelength) || 650 };
+        const em = { on: !!(p && p.on && p.power > 0), power: (p && p.power) || 0, wavelength: (p && p.wavelength) || 650, white: !!(p && p.white) };
         const old = d.emit;
-        if (!old || old.on !== em.on || Math.abs(old.power - em.power) > Math.max(1e-5, 0.02 * old.power) || Math.abs(old.wavelength - em.wavelength) > 0.5) {
+        if (!old || old.on !== em.on || old.white !== em.white || Math.abs(old.power - em.power) > Math.max(1e-5, 0.02 * old.power) || Math.abs(old.wavelength - em.wavelength) > 0.5) {
           d.emit = em; dirty = true;
         }
       }
@@ -305,6 +305,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
       if (o.type === 'port-out' && o.emit && o.emit.on) ev.circuitLight = true;
     }
     if (!touched) return;
+    if (ev.rainbow) ctx.state.signal('rainbow', { bench: ALL_BENCHES[expIndex]?.id });
     for (const k in ev) {
       if (seen.has(k) || !DISCOVERIES[k]) continue;
       seen.add(k);
@@ -538,7 +539,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
   function renderPanel() {
     const o = byId(selId);
     if (!o) {
-      const ex = EXPERIMENTS[expIndex];
+      const ex = ALL_BENCHES[expIndex];
       side.innerHTML = `
         <div class="nm">${esc(ex ? ex.name : 'Engineering lab')}</div>
         <p>${esc(ex ? ex.text : '')}</p>
@@ -590,7 +591,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
       html = `${hits.length} ray${hits.length === 1 ? '' : 's'} landing, ${fmtPower(hits.reduce((a, h) => a + h.p, 0))}`;
     } else if (o.type === 'port-out') {
       const em = o.emit;
-      html = em && em.on ? `<span class="sw" style="background:${rgbCss(wavelengthToRGB(em.wavelength))}"></span> Shining: ${fmtPower(em.power)} at ${Math.round(em.wavelength)} nm` : 'Off (the circuit is not driving it)';
+      html = em && em.on ? `<span class="sw" style="background:${em.white ? '#fff6d8' : rgbCss(wavelengthToRGB(em.wavelength))}"></span> Shining: ${fmtPower(em.power)} ${em.white ? 'of white light' : `at ${Math.round(em.wavelength)} nm`}` : 'Off (the circuit is not driving it)';
     } else if (o.type === 'board') {
       const rt = boardRT.get(o.id);
       const st = boardStatus(o);
@@ -713,7 +714,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
   }
 
   async function loadExperiment(i, initial = false) {
-    const ex = EXPERIMENTS[i];
+    const ex = ALL_BENCHES[i];
     if (!ex) return;
     if (ex.needsCircuits && !circuits && circuitsState === 'loading') {
       ctx.toast('Loading circuit boards…');
@@ -727,6 +728,7 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
     const api = {
       add: (type, x, y, a, p) => addObj(type, x, y, a * DEG, p),
       board: (matchers, x, y) => (circuits ? addBoard(pickPreset(matchers), x, y) : null),
+      circuit: (json, x, y) => (circuits ? addBoard(null, x, y, 0, json) : null),
       ports: (b) => ({ ins: devicesOf(b).filter((d) => d.type === 'port-in'), outs: devicesOf(b).filter((d) => d.type === 'port-out') }),
       move: (d, x, y, a) => { d.x = x; d.y = y; d.angle = a * DEG; },
     };
@@ -739,6 +741,8 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
     dirty = true;
     renderPanel();
     if (!initial) ctx.toast(ex.name);
+    const board = ex.openCircuit && objects.find((o) => o.type === 'board');
+    if (board) openEditor(board);
   }
 
   function buildMenu() {
@@ -982,8 +986,8 @@ export function createBench(root, ctx, { circuitsPromise, params = {} } = {}) {
   buildMenu();
   let startExp = 0;
   if (params && params.experiment != null) {
-    const i = typeof params.experiment === 'number' ? params.experiment : EXPERIMENTS.findIndex((x) => x.id === params.experiment);
-    if (i >= 0 && i < EXPERIMENTS.length) startExp = i;
+    const i = typeof params.experiment === 'number' ? params.experiment : ALL_BENCHES.findIndex((x) => x.id === params.experiment);
+    if (i >= 0 && i < ALL_BENCHES.length) startExp = i;
   }
   loadExperiment(startExp, true);
   hint.textContent = 'Drag empty space to pan · wheel zoom · R rotate · Del delete · Ctrl+Z undo';

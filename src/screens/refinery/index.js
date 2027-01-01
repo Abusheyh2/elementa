@@ -192,11 +192,12 @@ export default {
 
     function complete(el, result) {
       const newly = ctx.state.unlock(el.symbol, 'refinery');
+      ctx.state.signal('refined', { symbol: el.symbol, auto: result.auto });
       const prev = best[el.symbol] || 0;
       if (!result.auto && result.purity > prev) { best[el.symbol] = result.purity; saveBest(best); }
       if (newly) {
         ctx.sfx.unlock();
-        ctx.showDiscovery({ tag: 'Element extracted', title: el.name, subtitle: `${el.symbol} · #${el.z}`, text: el.fact, equation: el.equation, color: colorOr(el.color, '#7ee0a8') });
+        ctx.showDiscovery({ symbol: el.symbol, tag: 'Element extracted', title: el.name, subtitle: `${el.symbol} · #${el.z}`, text: el.fact, equation: el.equation, color: colorOr(el.color, '#7ee0a8') });
       } else {
         [0, 4, 7, 12].forEach((s, i) => setTimeout(() => ctx.sfx.blip(pitchForMass(el.mass) * Math.pow(2, s / 12)), i * 90));
       }
@@ -277,7 +278,7 @@ export default {
         msg.textContent = `${el.name} extracted.`;
         if (ctx.state.unlock(el.symbol, 'refinery')) {
           ctx.sfx.unlock();
-          ctx.showDiscovery({ tag: 'Element extracted', title: el.name, subtitle: `${el.symbol} · #${el.z}`, text: el.fact, equation: el.equation, color: colorOr(el.color, '#7ee0a8') });
+          ctx.showDiscovery({ symbol: el.symbol, tag: 'Element extracted', title: el.name, subtitle: `${el.symbol} · #${el.z}`, text: el.fact, equation: el.equation, color: colorOr(el.color, '#7ee0a8') });
         }
         btn.textContent = 'Already extracted';
         renderList();

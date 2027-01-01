@@ -1,8 +1,9 @@
 import { ELEMENTS, bySymbol, byZ } from '../data/elements.js';
 import { state } from './state.js';
 import { sfx } from './audio/sfx.js';
-import { showDiscovery, toast } from './ui/overlay.js';
+import { showDiscovery, showCard, toast } from './ui/overlay.js';
 import { loadFonts } from './ui/fonts.js';
+import { createQuests } from './quests/runner.js';
 
 // ---------------------------------------------------------------- sections + routes
 // Route ids are "section/screen" (e.g. "chem/sandbox") or "hub".
@@ -59,9 +60,11 @@ let current = null;   // { route, mod, root }
 let switching = Promise.resolve();
 
 const ctx = {
-  ELEMENTS, bySymbol, byZ, state, sfx, showDiscovery, toast, SECTIONS,
+  ELEMENTS, bySymbol, byZ, state, sfx, showCard, toast, SECTIONS,
+  showDiscovery: (card) => showDiscovery({ section: current?.route.split('/')[0], ...card }),
   go: (route, params) => go(route, params),
 };
+ctx.quests = createQuests(ctx, document.getElementById('quest'));
 
 // history: 'push' adds a Back/Forward entry (normal navigation); 'replace' is for the first load
 // and for hash changes the browser already recorded (Back/Forward, typed URLs, alias normalization).

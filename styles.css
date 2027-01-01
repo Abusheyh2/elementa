@@ -82,14 +82,26 @@ input[type=range] { accent-color: var(--c-gold); }
 /* overlays */
 #overlay { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
 .discovery { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); width: min(420px, calc(100vw - 32px));
-  pointer-events: auto; animation: pop-in .36s steps(4) both; cursor: pointer; }
+  pointer-events: auto; animation: pop-in .36s steps(4) both; }
 .discovery .tag { font-family: var(--font-hd); font-size: 12px; color: var(--c-green); }
 .discovery .big { font-size: 26px; margin: 4px 0 2px; }
 .discovery .sub { font-size: 14px; color: var(--c-muted); }
 .discovery .txt { font-size: 14px; color: var(--c-soft); line-height: 1.5; margin-top: 8px; }
 .discovery .eq { font-size: 15px; color: var(--c-gold); margin-top: 8px; }
 .discovery .bar { height: calc(var(--px) * 3); margin: -12px -14px 10px; }
-.discovery.out { animation: pop-out .24s steps(3) both; }
+/* achievements: slide in from the right, never take clicks */
+.achievements { position: absolute; top: 4px; right: 4px; width: min(300px, calc(100vw - 8px)); display: flex; flex-direction: column; gap: 4px; overflow: hidden; pointer-events: none; }
+.achievement { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--c-panel); border: calc(var(--px) * 2) solid var(--c-line); animation: ach-in .32s steps(8) both; }
+.achievement.out { animation: ach-out .32s steps(8) both; }
+.achievement .ic { flex: none; width: 36px; height: 36px; display: flex; }
+.achievement .ic svg { width: 36px; height: 36px; }
+.achievement .ic b { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 18px; color: #0b0f1c; border: var(--px) solid var(--c-line-dark); }
+.achievement .tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.achievement .tag { font-size: 13px; color: var(--c-gold); }
+.achievement .nm { font-size: 15px; line-height: 1.25; }
+@keyframes ach-in { from { transform: translateX(105%); } to { transform: none; } }
+@keyframes ach-out { from { transform: none; } to { transform: translateX(105%); } }
+@media (prefers-reduced-motion: reduce) { .achievement, .achievement.out { animation: none; } }
 .toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); pointer-events: none; animation: pop-in .2s steps(3) both; font-size: 14px; padding: 8px 14px; }
 @keyframes pop-in { from { opacity: 0; transform: translate(-50%, 12px) scale(.9); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 @keyframes pop-out { to { opacity: 0; transform: translate(-50%, -12px) scale(.95); } }

@@ -1022,6 +1022,7 @@ export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange }
   }
 
   // ------------------------------------------------------------------ events -> sounds + discoveries
+  let litName = null;
   function handleEvents(now) {
     const evs = sim.events.splice(0);
     for (const ev of evs) {
@@ -1036,6 +1037,11 @@ export function openCircuitEditor(host, circuit, ctx = {}, { onClose, onChange }
         const st = sim.states.get(p.id);
         if (st && st.P > 0.3 * (+p.params.ratedW || 1)) { discover('lit'); break; }
       }
+    }
+    // tell quests about a lit bulb, once per circuit name (loading an example changes the name)
+    if (litName !== circuit.name && circuit.parts.some((p) => p.type === 'bulb' && (sim.states.get(p.id)?.P || 0) > 0.3 * (+p.params.ratedW || 1))) {
+      litName = circuit.name;
+      ctx.state?.signal?.('bulb-lit', { circuit: circuit.name });
     }
     // buzzer
     if (now - lastBuzz > 260) {

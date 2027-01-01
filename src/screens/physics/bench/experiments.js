@@ -105,3 +105,38 @@ export const EXPERIMENTS = [
     },
   },
 ];
+
+// ---------------------------------------------------------------- quest benches (not in the Experiments menu)
+const copperCircuit = (closed) => ({
+  name: 'Copper circuit', nextId: 10,
+  parts: [
+    { id: 'p1', type: 'battery', x: 10, y: 10, rot: 1, params: { emf: 6, r: 0.5 } },
+    { id: 'p2', type: 'bulb', x: 20, y: 10, rot: 1, params: { ratedV: 6, ratedW: 1.8 } },
+  ],
+  wires: [
+    { id: 'w3', x1: 10, y1: 8, x2: 10, y2: 6 }, { id: 'w4', x1: 10, y1: 6, x2: 20, y2: 6 }, { id: 'w5', x1: 20, y1: 6, x2: 20, y2: 8 },
+    ...(closed ? [{ id: 'w6', x1: 20, y1: 12, x2: 10, y2: 12 }] : []),
+  ],
+});
+
+export const QUEST_BENCHES = [
+  {
+    id: 'quest-circuit', name: 'Copper circuit', needsCircuits: true, openCircuit: true,
+    text: 'A battery and a bulb joined by one copper wire. Double-click the board and add the wire that is missing.',
+    build(api) {
+      const b = api.circuit(copperCircuit(false), -120, 0);
+      if (b) api.ports(b).outs.forEach((d) => api.move(d, 20, 0, 0));
+    },
+  },
+  {
+    id: 'quest-prism', name: 'Light from your circuit', needsCircuits: true,
+    text: 'Your copper circuit powers a bulb, and its housing sends out a narrow beam of white light. Drag the prism into the beam.',
+    build(api) {
+      const b = api.circuit(copperCircuit(true), -330, 0);
+      if (b) api.ports(b).outs.forEach((d) => api.move(d, -190, 0, 0));
+      api.add('prism', -20, 130, 30, { apex: 60, size: 110, material: 'flint' });
+      api.add('screen', 300, 330, 48, { length: 240 });   // far away, so the colors spread out
+    },
+  },
+];
+export const ALL_BENCHES = [...EXPERIMENTS, ...QUEST_BENCHES];

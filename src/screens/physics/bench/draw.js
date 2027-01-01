@@ -241,7 +241,7 @@ export function drawObject(g, obj, px, opt = {}) {
     }
     case 'port-out': {
       const on = obj.emit && obj.emit.on;
-      const col = rgbCss(wavelengthToRGB((obj.emit && obj.emit.wavelength) || 650));
+      const col = obj.emit && obj.emit.white ? '#fff6d8' : rgbCss(wavelengthToRGB((obj.emit && obj.emit.wavelength) || 650));
       rect(g, -15, -7, 30, 14, C.body, '#ff8a5c', lw);
       rect(g, 10, -4, 5, 8, on ? col : '#3a2020');
       rect(g, -11, -2, 16, 4, C.dark);

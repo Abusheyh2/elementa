@@ -52,6 +52,7 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
   const name = el.name || el.symbol;
   const lname = name.toLowerCase();
   const ore = shortOre(el);
+  const sulfide = /^\d*[A-Z][a-z]?[₀-₉]*S[₀-₉]* \+/.test(el.equation || '');   // Cu₂S, HgS, PbS, Sb₂S₃: no oxygen to steal
   const metalDensity = Number(el.density) || 7;
   const slagOnTop = metalDensity > SLAG_DENSITY;
   const liquidAtRoom = meltK < 295;
@@ -277,13 +278,14 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
   const steps = [
     quotaStep({
       title: 'Load the ore',
-      text: `Drop ${el.ore ? el.ore.toLowerCase() : 'ore'} into the throat at the top of the furnace. This ore holds the ${lname}, locked up with oxygen.`,
+      text: `Drop ${el.ore ? el.ore.toLowerCase() : 'ore'} into the throat at the top of the furnace. This ore holds the ${lname}, locked up with ${sulfide ? 'sulfur' : 'oxygen'}.`,
       items: [{ id: 'ore', label: `Drop ${ore}`, quota: 4, pile: 'ore' }],
     }),
     quotaStep({
       title: displacement ? `Add ${reducer} + flux` : 'Add coke + limestone',
       text: displacement
         ? `${reducer[0].toUpperCase() + reducer.slice(1)} is more reactive than ${lname}, so it grabs the oxygen or halogen and leaves ${lname} behind. The flux melts the waste into slag.`
+        : sulfide ? 'Coke (nearly pure carbon) is the fuel. Limestone grabs sand and rock and turns it into slag.'
         : 'Coke (nearly pure carbon) is the fuel and makes the carbon monoxide that steals oxygen. Limestone grabs sand and rock and turns it into slag.',
       items: [
         { id: 'coke', label: `Add ${reducer}`, quota: 3, pile: 'coke' },
@@ -322,7 +324,8 @@ export function buildFurnace(stage, el, { lookup, sfx }) {
     },
     {
       title: 'Reaction: atom view',
-      text: atom ? 'Zooming into the furnace to watch the atoms swap partners.' : `Carbon monoxide pulls the oxygen out of the ${ore}; liquid ${lname} trickles down into the hearth.`,
+      text: atom ? 'Zooming into the furnace to watch the atoms swap partners.' : sulfide ? `${/SO₂/.test(el.equation) ? 'Oxygen in the air blast carries the sulfur away as sulfur dioxide gas' : 'Added iron takes the sulfur'}; liquid ${lname} trickles down into the hearth.`
+        : `Carbon monoxide pulls the oxygen out of the ${ore}; liquid ${lname} trickles down into the hearth.`,
       gauge,
       controls: atom ? [{ id: 'skip', label: 'Skip' }] : [],
       enter(api) {

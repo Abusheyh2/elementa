@@ -44,7 +44,7 @@ function mount(root, ctx, params = {}) {
   let tab = ['chem', 'physics', 'bio'].includes(params.tab) ? params.tab : 'chem';
   let bio = null;          // { organisms, micro: [{ id, title, scale, caption, source }] } once loaded
   let bioFailed = false;
-  let dead = false;
+  let dead = false, closeCard = null;
   const cards = new Map(); // id -> card, for family chips
 
   root.innerHTML = `<div class="jr"><div class="jr-in">
@@ -139,10 +139,10 @@ function mount(root, ctx, params = {}) {
     ctx.sfx.click();
     if (b.dataset.tab) { tab = b.dataset.tab; render(); tabsEl.querySelector(`[data-tab="${tab}"]`).focus(); }
     else if (b.dataset.go) ctx.go(b.dataset.go, JSON.parse(b.dataset.params));
-    else ctx.showDiscovery({ tag: 'From your journal', ...cards.get(b.dataset.card), duration: 60000 });
+    else closeCard = ctx.showCard({ tag: 'From your journal', ...cards.get(b.dataset.card) });
   });
   render();
-  stop = () => { dead = true; style.remove(); };
+  stop = () => { dead = true; closeCard?.(); style.remove(); };
 }
 
 export default {

@@ -381,7 +381,8 @@ function mount(root, ctx, params = {}) {
     const name = elData?.name || recipe.name;
     const isotope = iso(recipe.A, recipe.product);
     showResult(isNew ? `Created: ${name}` : `Made again: ${name}`, 'var(--c-green)',
-      `${equationOf(recipe)}. Superheavy nuclei live only briefly. Watch it decay:`);
+      `${equationOf(recipe)}. Superheavy nuclei live only briefly. Watch it decay:`,
+      `First made: ${recipe.lab}, ${recipe.year}. ${recipe.note}`);
     const chainEl = document.createElement('div');
     chainEl.className = 'acc-chain';
     resultEl.querySelector('.acc-res').appendChild(chainEl);
@@ -400,7 +401,7 @@ function mount(root, ctx, params = {}) {
     }, 300 + i * 650));
     if (isNew) {
       later(() => ctx.showDiscovery({
-        tag: 'Element created',
+        symbol: sym, tag: 'Element created',
         title: name,
         subtitle: `Z ${recipe.z} · ${isotope}`,
         text: `${recipe.lab}, ${recipe.year}. ${recipe.note}`,

@@ -1,3 +1,5 @@
+import { QUESTS } from '../quests/quests.js';
+
 // Home hub: every science as a card. Live sections open their tools;
 // future sections are listed so the roadmap is visible ("to be expanded").
 
@@ -35,6 +37,11 @@ const CSS = `
 .hub-card.soon .nm { padding-right: 112px; }
 .hub-card.soon ul { margin: 0; padding-left: 18px; color: var(--c-muted); font-size: 13px; line-height: 1.6; }
 .hub-start { margin: 0 0 22px; }
+.hub-quest { margin:0 0 22px; display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; border-color:var(--c-gold); }
+.hub-quest div { flex:1 1 300px; }
+.hub-quest h3 { margin:0 0 4px; }
+.hub-quest .q { font-size:20px; font-weight:500; }
+.hub-quest p { margin:4px 0 0; color:var(--c-soft); line-height:1.5; }
 .hub-start .steps { display:grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
 .hub-start .step { text-align:left; display:flex; gap:10px; align-items:flex-start; padding: 10px 12px 12px; }
 .hub-start .step .n { font-family: var(--font-hd); color: var(--c-gold); font-size: 18px; line-height: 1; }
@@ -44,7 +51,7 @@ const CSS = `
   border: var(--px) solid var(--c-line); padding: 2px 6px; }
 `;
 
-let styleEl = null;
+let styleEl = null, unsub = null;
 
 export default {
   id: 'hub',
@@ -68,8 +75,9 @@ export default {
       <div class="hub"><div class="hub-in">
         <h1>Elementa</h1>
         <p class="lead">A visual lab for every science. Pick a field and start experimenting.</p>
+        <div class="quests"></div>
         <div class="panel hub-start">
-          <h3>Start here: your first 5 discoveries</h3>
+          <h3>Or jump straight in</h3>
           <div class="steps">${START.map((s, i) => `
             <button class="btn step" data-go="${s.go}" data-params='${JSON.stringify(s.params || {})}'>
               <span class="n">${i + 1}</span><span class="t">${s.title}<small>${s.hint}</small></span>
@@ -79,7 +87,20 @@ export default {
         <h2>To be expanded</h2>
         <div class="hub-grid">${soon}</div>
       </div></div>`;
+    const drawQuests = () => {
+      const p = ctx.quests.progress();
+      root.querySelector('.quests').innerHTML = QUESTS.map((q) => {
+        const on = p?.id === q.id, done = ctx.state.questDone(q.id);
+        return `<div class="panel hub-quest"><div><h3>${on ? `Quest: step ${p.step + 1} of ${q.steps.length}` : done ? 'Quest: completed' : 'Start here: quest'}</h3>
+          <span class="q">${q.title}</span><p>${q.blurb}</p></div>
+          <button class="btn primary" data-quest="${q.id}">${on ? 'Continue' : done ? 'Play again' : 'Start the quest'}</button></div>`;
+      }).join('');
+    };
+    drawQuests();
+    unsub = ctx.state.on('quest', drawQuests);
     root.addEventListener('click', (e) => {
+      const quest = e.target.closest('[data-quest]');
+      if (quest) { ctx.sfx.click(); ctx.quests.play(quest.dataset.quest); return; }
       const b = e.target.closest('[data-go]');
       if (b) {
         let params = {};
@@ -88,5 +109,5 @@ export default {
       }
     });
   },
-  unmount() { styleEl?.remove(); styleEl = null; },
+  unmount() { styleEl?.remove(); styleEl = null; unsub?.(); unsub = null; },
 };

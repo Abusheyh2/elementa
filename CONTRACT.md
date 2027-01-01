@@ -68,7 +68,8 @@ ctx.byZ(z)          // -> element or undefined
 ctx.state           // see state API
 ctx.sfx             // see sound API
 ctx.go(screenId, params)  // switch screen, e.g. ctx.go('elements', { symbol: 'Fe' })
-ctx.showDiscovery({ title, subtitle, text, equation, color })  // pixel discovery card popup
+ctx.showDiscovery({ title, subtitle, text, equation, color })  // small achievement, top-right; optional symbol/tag
+ctx.showCard({ ...same fields })  // full card, only when the player asks to read it
 ctx.toast(text)     // small transient message
 ```
 
@@ -151,6 +152,10 @@ The app is a hub (`src/screens/hub.js`) with sections. Routes are `section/scree
 `ctx.go()` accepts full routes or the old single words (`'elements'` → `chem/elements`). `ctx.SECTIONS` lists sections.
 Screen modules keep the same API (`default { mount(root, ctx, params), unmount() }`).
 New entry files: `src/screens/physics/index.js` and `src/screens/biology/index.js`.
+
+**Quests** (`src/quests/`): `quests.js` holds the content and pure progress logic, `runner.js` the strip and dialogs.
+Every step is predict, do, compare. Labs report what the player did with `ctx.state.signal(name, data)`; current
+signals are `refined {symbol, auto}`, `bulb-lit {circuit}` and `rainbow {bench}`.
 
 ## Updated file ownership (v2)
 | Area | Owner | Files |

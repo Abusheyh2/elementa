@@ -93,7 +93,7 @@ export const CATALOG = {
     info: 'Linked to a circuit board. The light power hitting its front face is sent into the circuit every frame. Drag it anywhere and rotate it to face the light.',
     formula: 'solar cell: P_electric ≈ η · P_light' },
   'port-out': { name: 'Light emitter', group: null, fields: [],
-    info: 'Linked to a circuit board. It shines when the circuit powers its laser diode or LED. Drag and rotate it to aim the beam.',
+    info: 'Linked to a circuit board. It shines when the circuit powers its bulb, LED or laser diode. A bulb gives white light, the others a single color. Drag and rotate it to aim the beam.',
     formula: 'E = hc/λ' },
 };
 
