@@ -5,11 +5,13 @@ import { DISCOVERIES as OPTICS } from '../physics/bench/discoveries.js';
 import { DISCOVERIES as CIRCUITS } from '../physics/circuits/discoveries.js';
 import { DISCOVERIES as STRUCTURES } from '../physics/structures/content.js';
 import { DISCOVERIES as WAVES } from '../physics/waves/content.js';
+import { DISCOVERIES as ECOLOGY } from '../biology/ecology/content.js';
 import { DISCOVERIES as ORBITS } from '../space/orbits/content.js';
 
 // Labs built on src/ui/lab.js bring their hints along: [journal tab, heading, route, discoveries]. A new lab needs one line here.
 export const LABS = [
   ['physics', 'Waves', 'physics/waves', WAVES],
+  ['bio', 'The island', 'bio/ecology', ECOLOGY],
   ['space', 'Orbits', 'space/orbits', ORBITS],
 ];
 

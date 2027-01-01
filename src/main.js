@@ -30,9 +30,10 @@ export const SECTIONS = [
   },
   {
     id: 'bio', name: 'Biology', color: '#7ee0a8',
-    blurb: 'Explore living things in 3D, from whole bodies down to cells and molecules.',
+    blurb: 'Explore living things in 3D, down to cells and molecules, and run an island with rabbits and foxes.',
     screens: [
       { id: 'explorer', name: 'Life explorer', load: () => import('./screens/biology/index.js') },
+      { id: 'ecology', name: 'Ecosystem', load: () => import('./screens/biology/ecology/index.js') },
     ],
   },
   {

@@ -8,7 +8,6 @@ import { nextFrame, cancelFrame } from '../ui/frames.js';
 const COMING = [
   { name: 'Earth science', color: '#c99a5b', topics: ['Rock cycle', 'Plate tectonics', 'Volcanoes', 'Weather and climate'] },
   { name: 'Genetics', color: '#ff8ab3', topics: ['DNA and RNA', 'Inheritance', 'Mutations', 'Gene editing'] },
-  { name: 'Ecology', color: '#9bd36a', topics: ['Food webs', 'Ecosystems', 'Carbon cycle', 'Biodiversity'] },
   { name: 'Mechanics', color: '#ff8a5c', topics: ['Forces and motion', 'Springs and pendulums', 'Simple machines', 'Fluids'] },
 ];
 
