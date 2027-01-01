@@ -14,7 +14,7 @@ export function createAir(AW, AH) {
   const m = new Float64Array(N), e = new Float64Array(N), o = new Float64Array(N);
   const p = new Float32Array(N), t = new Float32Array(N), u = new Float32Array(N), v = new Float32Array(N), u2 = new Float32Array(N), v2 = new Float32Array(N);
   const shutR = new Uint8Array(N), shutD = new Uint8Array(N);   // faces (to the right, downwards) closed by solid dots on the cell borders
-  const block = new Uint8Array(N), gas = new Uint8Array(N);   // gas: loose gas dots per cell; they take part in the pressure
+  const block = new Uint8Array(N), gas = new Float32Array(N);   // gas: loose gas dots around each cell, smoothed; they take part in the pressure
   const air = { AW, AH, N, m, e, o, p, t, u, v, block, shutR, shutD, gas, calm: true, mean: 0, tick: 0 };
 
   /** Work out temperature and pressure from what the cells hold. */
@@ -42,11 +42,13 @@ export function createAir(AW, AH) {
     for (let i = 0; i < N; i++) { if (block[i]) continue; const a = Math.abs(p[i] - air.mean) + Math.abs(u[i]) + Math.abs(v[i]); if (a > big) big = a; if (t[i] > hot) hot = t[i]; if (t[i] < cold) cold = t[i]; mean += m[i]; n++; }
     air.calm = big < 0.03 && hot - cold < 2; if (air.calm || !n) { u.fill(0); v.fill(0); return; }
     mean /= n;
+    // (dense air is harder to move, and hot air is slowed down: dividing by amount x temperature keeps every pressure wave
+    // slower than one cell per tick. Without it, squeezed air overshoots and the pressure turns into a checkerboard.)
     // pressure differences and weight set the air in motion; nothing passes walls or solid blocks
     for (let y = 0; y < AH; y++) for (let x = 0, i = y * AW; x < AW; x++, i++) {
       const r = i + 1, d = i + AW;
-      u[i] = x === AW - 1 || block[i] || block[r] || shutR[i] ? 0 : clamp((u[i] + (p[i] - p[r]) * WAVE / Math.max(1, (t[i] + t[r]) / 2 / ROOM)) * V_LOSS, MAX_V);
-      v[i] = y === AH - 1 || block[i] || block[d] || shutD[i] ? 0 : clamp((v[i] + (p[i] - p[d]) * WAVE / Math.max(1, (t[i] + t[d]) / 2 / ROOM) + clamp((m[i] + m[d]) / 2 - mean, 1) * LIFT) * V_LOSS, MAX_V);
+      u[i] = x === AW - 1 || block[i] || block[r] || shutR[i] ? 0 : clamp((u[i] + (p[i] - p[r]) * WAVE / Math.max(1, (e[i] + e[r]) / 2 / ROOM)) * V_LOSS, MAX_V);
+      v[i] = y === AH - 1 || block[i] || block[d] || shutD[i] ? 0 : clamp((v[i] + (p[i] - p[d]) * WAVE / Math.max(1, (e[i] + e[d]) / 2 / ROOM) + clamp((m[i] + m[d]) / 2 - mean, 1) * LIFT) * V_LOSS, MAX_V);
     }
     // the flow carries its own momentum
     for (let y = 0; y < AH; y++) for (let x = 0, i = y * AW; x < AW; x++, i++) {

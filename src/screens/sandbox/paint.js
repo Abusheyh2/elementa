@@ -35,10 +35,18 @@ export function createPainter(M, sim) {
   // Faint streaks drift with the air, so you can see what gases and liquids are following.
   const calmP = new Float32Array(AW * AH), TINT = new Uint32Array(401), edge = new Float32Array(AW), STREAKS = 420, sx = new Float32Array(STREAKS), sy = new Float32Array(STREAKS), age = new Uint8Array(STREAKS);
   for (let q = 0; q <= 400; q++) { const d = (q - 200) / 40, a = Math.max(0, Math.abs(d) - 0.06), f = a / (a + 0.8); TINT[q] = d > 0 ? pack(10 + 4 * f, 13 + 66 * f, 24 + 20 * f) : pack(10 + 10 * f, 13 + 26 * f, 24 + 92 * f); }
-  let any = false;
+  const raw = new Float32Array(AW * AH); let any = false, span = 1;
+  /** Smoothed in time and over the neighbours. The color range follows the pressure: a small draft and a big blast both show as soft zones. */
   function pressure() {
-    let big = 0; for (let a = 0; a < calmP.length; a++) { calmP[a] += ((air.block[a] ? 0 : air.p[a] - air.mean) - calmP[a]) * 0.25; const q = Math.abs(calmP[a]); if (q > big) big = q; }
-    any = big > 0.07;
+    for (let a = 0; a < raw.length; a++) raw[a] += ((air.block[a] ? 0 : air.p[a] - air.mean) - raw[a]) * 0.2;
+    let big = 0, sum = 0;
+    for (let y = 0, a = 0; y < AH; y++) for (let x = 0; x < AW; x++, a++) {
+      let q = 0, w = 0;
+      for (let dy = y ? -1 : 0; dy <= (y < AH - 1 ? 1 : 0); dy++) for (let dx = x ? -1 : 0; dx <= (x < AW - 1 ? 1 : 0); dx++) { const k = a + dy * AW + dx; if (air.block[k]) continue; const f = (dx ? 1 : 2) * (dy ? 1 : 2); q += raw[k] * f; w += f; }
+      calmP[a] = w ? q / w : 0; const z = Math.abs(calmP[a]); if (z > big) big = z; sum += z * z;
+    }
+    any = big > 0.07; span += (Math.max(1, Math.sqrt(sum / raw.length) * 1.6) - span) * 0.06;
+    for (let a = 0; a < raw.length; a++) calmP[a] /= span;
   }
   /** Background of one pixel row, smoothly blended between the air cells. */
   function backdrop(out, y) {

@@ -34,7 +34,7 @@ test('water levels out, oil ends on top, sand sinks', () => {
   assert.ok(mean(o.map((p) => p[1])) < mean(w.map((p) => p[1])) - 8, 'oil above water'); assert.ok(mean(where(s, id('sand')).map((p) => p[1])) > 215, 'sand on the bottom');
 });
 test('hot air rises and wind pushes sand', () => {
-  const s = world(); for (let i = 0; i < 20; i++) { s.air.heat(40 * s.air.AW + 50, 2000); s.step(); } assert.ok(s.air.v[38 * s.air.AW + 50] < -0.05, 'updraft');
+  const s = world(); for (let i = 0; i < 240; i++) { s.air.heat(40 * s.air.AW + 50, 100); s.step(); } assert.ok(s.air.v[38 * s.air.AW + 50] < -0.15, `updraft ${s.air.v[38 * s.air.AW + 50]}`); assert.ok(s.air.t[36 * s.air.AW + 50] > s.air.t[44 * s.air.AW + 50] + 10, 'the heat goes up');
   const a = world(), b = world(); for (const q of [a, b]) box(q, 100, 50, 110, 60, id('sand')); for (let i = 0; i < 90; i++) { b.brush('wind', 105, 60 + i, 12, { dx: 8, dy: 0 }); a.step(); b.step(); }
   assert.ok(mean(where(b, id('sand')).map((p) => p[0])) > mean(where(a, id('sand')).map((p) => p[0])) + 20, 'blown to the right');
 });
@@ -133,6 +133,11 @@ test('fire uses up the oxygen and goes out in a small closed room', () => {
   const s = world(); box(s, 100, 150, 160, 210, id('wall')); box(s, 104, 154, 156, 206, 0); box(s, 104, 200, 156, 206, id('oil')); for (let i = 0; i < 40; i++) s.brush('heat', 130, 200, 4); const ev = run(s, 1500);
   assert.ok(ev.has('oil-fire') && ev.has('no-oxygen')); assert.ok(s.counts[id('oil')] > 200, `oil left ${s.counts[id('oil')]}`); let o = 0, m = 0; for (let y = 39; y < 49; y++) for (let x = 27; x < 39; x++) { o += s.air.o[y * 100 + x]; m += s.air.m[y * 100 + x]; } assert.ok(o / m < 0.165, `oxygen inside ${o / m}`); assert.ok(s.air.o[10 * 100 + 10] / s.air.m[10 * 100 + 10] > 0.2, 'fresh air outside');
   const q = s.air.totals().heat; s.freshAir(); assert.ok(Math.abs(s.air.totals().heat) < 1 && q > 1000); assert.ok(leak(s) < 1e-4);
+});
+test('after a big blast the pressure settles smoothly, without a checkerboard', () => {
+  const s = world(4); box(s, 150, 180, 250, 223, id('tnt')); s.brush('spark', 200, 200, 3); run(s, 420); assert.ok(s.air.totals().atm > 1.5, 'a strong blast in a closed box');
+  const p = s.air.p; let sum = 0, n = 0; for (let y = 1; y < 55; y++) for (let x = 1; x < 99; x++) { const i = y * 100 + x, d = p[i] - (p[i - 1] + p[i + 1] + p[i - 100] + p[i + 100]) / 4; sum += d * d; n++; }
+  assert.ok(Math.sqrt(sum / n) < 0.1, `roughness ${Math.sqrt(sum / n)}`); assert.ok(leak(s) < 1e-4);
 });
 test('fill, undo and saves', () => {
   const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 0, 'an open basin is not filled'); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);

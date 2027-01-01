@@ -570,7 +570,11 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
 
   function step() {
     tick++; ticking = true;
-    if (tick % 6 === 0) { walls(); for (let a = 0; a < air.N; a++) { const n = Math.min(32, gasCount[a] / 6); if (n !== air.gas[a]) { if (Math.abs(n - air.gas[a]) > 1) air.calm = false; air.gas[a] = n; } } gasCount.fill(0); }
+    if (tick % 6 === 0) { walls(); for (let a = 0; a < air.N; a++) { // how crowded it is with gas: averaged over the neighbours and over time, because single dots jump about
+      if (air.block[a]) { air.gas[a] = 0; continue; }
+      let n = gasCount[a] * 2, w = 2; for (const [k, ok] of [[a - 1, a % AW > 0], [a + 1, a % AW < AW - 1], [a - AW, a >= AW], [a + AW, a < air.N - AW]]) if (ok && !air.block[k]) { n += gasCount[k]; w++; }
+      const d = Math.min(32, n / w / 6) - air.gas[a]; if (Math.abs(d) > 0.02) { if (Math.abs(d) > 1) air.calm = false; air.gas[a] += d * 0.3; } else air.gas[a] += d;
+    } gasCount.fill(0); }
     air.step();
     electricity();
     if (tick & 1) for (let i = 0; i < top; i++) { if (mat[i]) update(i); } else for (let i = top - 1; i >= 0; i--) if (mat[i]) update(i);
