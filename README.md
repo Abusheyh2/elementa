@@ -128,7 +128,8 @@ flat cut. Dragons are not real, but their genes work like yours. Found a mistake
 ## Thanks
 
 [three.js](https://threejs.org) (MIT), and the fonts Silkscreen, IBM Plex Sans and Inter (SIL Open Font License) and the formula fonts of
-[KaTeX](https://katex.org) (MIT); their
+[KaTeX](https://katex.org) (MIT); the voice of the classes
+was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0); their
 licenses are in `vendor/`. The Sandbox was inspired by [Powder Game 2](https://dan-ball.jp/en/javagame/dust2/) and
 [Sandboxels](https://neal.fun/sandboxels/). No code or art was taken from either.
 

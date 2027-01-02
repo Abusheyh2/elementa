@@ -1,6 +1,7 @@
 // Classes: short animated films, drawn live. The list, and the player with voice, captions, a bar to jump, and questions that wait for a guess.
 import { PARTS, CLASSES } from './list.js';
 import { stage, clock, length, W, H, C } from './stage.js';
+import { LINES } from './voice/lines.js';
 import { nextFrame, cancelFrame } from '../../../ui/frames.js';
 import { note } from '../../../lessons.js';
 
@@ -19,10 +20,6 @@ const CSS = `
 .clp-bar { display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--c-panel); border-top:calc(var(--px) * 2) solid var(--c-line); } .clp-bar .play { width:84px; } .clp-bar .time { color:var(--c-muted); font-size:14px; width:88px; text-align:right; font-variant-numeric:tabular-nums; }
 .clp-track { flex:1; height:30px; position:relative; cursor:pointer; touch-action:none; } .clp-track i { position:absolute; top:11px; height:8px; left:0; background:var(--c-gold); } .clp-track b { position:absolute; top:11px; height:8px; background:var(--c-panel-3); box-sizing:border-box; border-right:var(--px) solid var(--c-panel); } .clp-track b.q { box-shadow:inset 0 2px 0 var(--c-green); }
 @media (max-width:760px) { .clp-bar { flex-wrap:wrap; } .clp-track { flex-basis:100%; order:-1; } .clp-say { height:104px; font-size:16px; } }`;
-
-// ---------------------------------------------------------------- the voice of the computer: the most natural English one it has
-const talk = globalThis.speechSynthesis;
-function voice() { const rank = (v) => (/natural|neural|premium|enhanced|siri/i.test(v.name) ? 4 : /google us|google uk|samantha|daniel/i.test(v.name) ? 3 : 1) + (/en.US/i.test(v.lang) ? 0.5 : 0); return (talk?.getVoices() || []).filter((v) => /^en/i.test(v.lang)).sort((a, b) => rank(b) - rank(a))[0]; }
 
 let raf = 0, stop = null, style = null;
 const fonts = () => Promise.all([document.fonts.load('40px ClassMain', 'a1'), document.fonts.load('40px ClassMath', 'aμ')]).catch(() => 0);
@@ -44,9 +41,10 @@ function play(root, ctx, id) {
     <div class="clp-bar"><button class="btn" data-do="list">All classes</button><button class="btn primary play" data-do="play">Pause</button><button class="btn" data-do="prev" aria-label="Previous step">◀</button><button class="btn" data-do="next" aria-label="Next step">▶</button>
       <div class="clp-track" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0" aria-valuemax="${Math.round(end)}">${durs.map((d, i) => `<b class="${c.beats[i].ask ? 'q' : ''}" style="left:${starts[i] / end * 100}%;width:${d / end * 100}%"></b>`).join('')}<i></i></div><span class="time"></span><button class="btn" data-do="voice" aria-pressed="true">Voice</button></div></div>`;
   const $ = (s) => root.querySelector(s), cv = $('canvas'), g = cv.getContext('2d'), S = stage(g), ask = $('.clp-ask'), track = $('.clp-track');
-  let t = 0, last = 0, on = true, beat = -1, said = true, late = 0, loud = read().voice !== false && !!talk, answered = new Set(), over = false, utter = null;
-  const at = () => clock(durs, t).b, hush = () => { if (utter) { utter.onend = utter.onerror = null; utter = null; } talk?.cancel(); said = true; };
-  const speak = () => { hush(); late = 0; const v = loud && !ctx.sfx.muted && voice(); if (!v) return; said = false; utter = new SpeechSynthesisUtterance(c.beats[beat].say); utter.voice = v; utter.lang = v.lang; utter.rate = 0.98; utter.onend = utter.onerror = () => { said = true; }; talk.speak(utter); };
+  let t = 0, last = 0, on = true, beat = -1, loud = read().voice !== false, answered = new Set(), over = false;
+  const at = () => clock(durs, t).b, tapes = c.beats.map((b) => { const a = new Audio(); a.preload = 'none'; a.src = new URL(`./voice/${LINES[b.say]?.[0]}.mp3`, import.meta.url).href; return a; }), hush = () => tapes.forEach((a) => a.pause());
+  /** The recorded sentence of this step, from where the picture is. The next one is already loading. */
+  const speak = () => { hush(); tapes.slice(beat, beat + 2).forEach((a) => { a.preload = 'auto'; }); if (!loud) return; const a = tapes[beat], from = t - starts[beat]; if (from >= (LINES[c.beats[beat].say]?.[1] ?? 0)) return; if (Math.abs(a.currentTime - from) > 0.5) a.currentTime = from; a.play().catch(() => 0); };      // no sound: the captions carry on alone
   const paint = () => { const box = $('.clp-board').getBoundingClientRect(), w = Math.max(1, Math.floor(Math.min(box.width, box.height * W / H))), q = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(w * q)) { cv.width = Math.round(w * q); cv.height = Math.round(w * q * H / W); cv.style.width = `${w}px`; cv.style.height = `${w * H / W}px`; } g.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0); S.clear(); S.text(c.title, 50, 54, { size: 32, color: C.dim, align: 'left' }); c.draw(S, clock(durs, t)); $('.clp-track i').style.width = `${t / end * 100}%`; track.setAttribute('aria-valuenow', Math.round(t)); track.setAttribute('aria-valuetext', `${mmss(t)} of ${mmss(end)}`); $('.time').textContent = `${mmss(t)} / ${mmss(end)}`; };
   const buttons = (html) => { ask.innerHTML = html; };
   /** A new step begins: its words, its voice, its question. */
@@ -55,21 +53,20 @@ function play(root, ctx, id) {
   const go = () => { cancelFrame(raf); last = 0; if (on) raf = nextFrame(tick); };
   const finish = () => { over = true; on = false; hush(); const seen = read().seen || []; if (!seen.includes(id)) write({ seen: [...seen, id] }); label(); buttons(`<button class="btn primary" data-try>${esc(c.next.label)}</button>${c.source ? `<a class="btn" href="${c.source.url}" target="_blank" rel="noopener">${esc(c.source.label)} (free to read)</a>` : ''}${next ? `<button class="btn" data-class="${next.id}">Next class: ${esc(next.title)}</button>` : ''}`); };
   function tick(now) {
-    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now; const stopAt = starts[beat] + durs[beat], q = c.beats[beat].ask; t = Math.min(stopAt - 1e-4, t + dt);
-    if (t >= stopAt - 1e-3) {      // the picture waits for the voice (but not for ever), and for the answer
-      late += dt; if ((said || late > 9) && !(q && !answered.has(beat))) { if (beat === durs.length - 1) { paint(); finish(); return; } t = starts[beat + 1]; enter(beat + 1, true); }
+    tapes[beat].muted = ctx.sfx.muted; const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now; const stopAt = starts[beat] + durs[beat], q = c.beats[beat].ask; t = Math.min(stopAt - 1e-4, t + dt);
+    if (t >= stopAt - 1e-3) {      // the picture waits for the answer, and for a voice that started late
+      const a = tapes[beat]; if ((a.paused || a.ended || a.readyState < 3) && !(q && !answered.has(beat))) { if (beat === durs.length - 1) { paint(); finish(); return; } t = starts[beat + 1]; enter(beat + 1, true); }
     }
     paint(); raf = nextFrame(tick);
   }
-  /** Jump. With the voice on, always to the start of a sentence. */
-  const seek = (to, run = on || over) => { over = false; on = run; t = Math.max(0, Math.min(end - 1e-3, to)); const i = at(); if (on && loud && talk) t = starts[i]; hush(); enter(i, on); paint(); label(); go(); };
+  const seek = (to, run = on || over) => { over = false; on = run; t = Math.max(0, Math.min(end - 1e-3, to)); hush(); enter(at(), on); paint(); label(); go(); };
   const toggle = () => { if (over) seek(0, true); else if (on) { on = false; hush(); cancelFrame(raf); label(); } else seek(t, true); };
   const step = (d) => { const i = at(); seek(starts[Math.max(0, Math.min(durs.length - 1, d < 0 && t - starts[i] > 1.5 ? i : i + d))]); };
   const leave = () => { hush(); cancelFrame(raf); sizes.disconnect(); window.removeEventListener('keydown', key); document.removeEventListener('visibilitychange', away); };
   const key = (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === ' ' && !e.target.closest?.('button, a')) { e.preventDefault(); toggle(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } }, away = () => { if (document.hidden && on) toggle(); };
   root.onclick = (e) => {
     const b = e.target.closest('button, canvas'); if (!b) return; if (b === cv) { toggle(); return; } ctx.sfx.click();
-    if (b.dataset.do === 'list') { leave(); list(root, ctx); } else if (b.dataset.do === 'play') toggle(); else if (b.dataset.do === 'prev') step(-1); else if (b.dataset.do === 'next') step(1); else if (b.dataset.do === 'voice') { loud = !loud; write({ voice: loud }); if (loud && !voice()) ctx.toast('This browser has no English voice, so please read along below.'); label(); if (on) { if (loud) seek(t); else hush(); } }
+    if (b.dataset.do === 'list') { leave(); list(root, ctx); } else if (b.dataset.do === 'play') toggle(); else if (b.dataset.do === 'prev') step(-1); else if (b.dataset.do === 'next') step(1); else if (b.dataset.do === 'voice') { loud = !loud; write({ voice: loud }); label(); if (on) speak(); }
     else if (b.dataset.class) { leave(); play(root, ctx, b.dataset.class); } else if (b.dataset.try !== undefined) ctx.go(c.next.go, c.next.params);
     else if (b.dataset.answer !== undefined && !answered.has(beat)) { const q = c.beats[beat].ask, n = +b.dataset.answer, i = beat; answered.add(i); ask.querySelectorAll('button').forEach((x, m) => { x.disabled = true; if (m === q.right) x.classList.add('good'); else if (m === n) x.classList.add('bad'); }); if (n === q.right) ctx.sfx.unlock(); note({ at: Date.now(), lesson: `Class: ${c.title}`, level: '', ask: c.beats[i].say, guess: q.options[n], answer: q.options[q.right], right: n === q.right, learn: c.beats[i + 1].say }); hush(); if (!on) { on = true; over = false; label(); go(); } t = Math.max(t, starts[i] + durs[i] - 1.3); }
   };
@@ -80,6 +77,6 @@ function play(root, ctx, id) {
 
 export default {
   id: 'classes',
-  mount(root, ctx, params) { style = document.createElement('style'); style.textContent = CSS; document.head.append(style); talk?.getVoices(); if (CLASSES.some((c) => c.id === params?.class)) play(root, ctx, params.class); else list(root, ctx); },
+  mount(root, ctx, params) { style = document.createElement('style'); style.textContent = CSS; document.head.append(style); if (CLASSES.some((c) => c.id === params?.class)) play(root, ctx, params.class); else list(root, ctx); },
   unmount() { stop?.(); stop = null; cancelFrame(raf); style?.remove(); style = null; },
 };

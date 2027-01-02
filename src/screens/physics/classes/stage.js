@@ -1,14 +1,15 @@
 // The stage of the animated classes: a 1600 x 900 board with calm shapes, arrows, graphs and typeset formulas. Every picture is a pure
 // function of time, so a class can be paused, scrubbed and tested. The context can be a real canvas or the recorder of classes.test.mjs.
+import { LINES } from './voice/lines.js';
+
 export const W = 1600, H = 900;
 export const C = { bg: '#0c1124', ink: '#eceffc', dim: '#8a93c4', bar: '#3b4075', edge: '#6a72b4', orange: '#ff8c66', blue: '#7fb2ff', yellow: '#ffd166', green: '#74dba8', purple: '#bb9dff', red: '#ff6b7d' };
 const clamp = (v) => Math.max(0, Math.min(1, v));
 export const ease = (v) => { const t = clamp(v); return t * t * t * (t * (6 * t - 15) + 10); }, mix = (a, b, t) => a + (b - a) * t;
 
 // ---------------------------------------------------------------- time
-const words = (s) => s.trim().split(/\s+/).length;
-/** Seconds of a beat: long enough to say it slowly, and at least b.secs. */
-export const length = (b) => Math.max(b.secs || 0, words(b.say) / 2.45 + 0.9);
+/** Seconds of a beat: as long as the recorded voice needs, and at least b.secs. */
+export const length = (b) => Math.max(b.secs || 0, (LINES[b.say]?.[1] ?? b.say.split(' ').length / 2.45) + 0.7);
 /** The clock that a class draws with. durs: seconds of every beat, t: time since the start. */
 export function clock(durs, t) {
   const at = [0]; for (const d of durs) at.push(at.at(-1) + d); let b = 0; while (b < durs.length - 1 && t >= at[b + 1] - 1e-9) b++;

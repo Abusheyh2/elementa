@@ -75,7 +75,7 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - Plate lab: plates move only toward or away from each other, lava and erosion rates are chosen for a good picture, and heights are drawn 13 times larger than depths.
 - Genetics lab: the enzyme for green skin is made up, but its gene is read with the real genetic code.
 - Classes (`src/screens/physics/classes/`): `stage.js` draws (shapes, arrows, formulas, clock), `basics.js`, `advanced.js` and `feynman.js` hold the films, `list.js` the order, `index.js` the list and the player. A class is `{ id, title, lead, cover, beats: [{ say, secs, ask }], facts, next, source, draw(S, k) }`; `draw` is a pure function of time, so it can be scrubbed and tested. `classes.test.mjs` works out every number again and finds words that overlap, leave the board or flash by. It cannot see shapes, so look at pictures of every step, too.
-- Classes: the voice is the browser's own (`speechSynthesis`), so it sounds different on every computer; without an English voice there are only captions. The picture waits for the voice.
+- Classes: the voice is recorded with Kokoro, an open-source voice model (`tools/record-voice.py`; the owner asked for a warm female voice). After changing a sentence run it again, or the test fails. Steps last as long as their recording.
 - Feynman's lectures are under copyright: take the ideas, never his text or drawings, and link to the chapter.
 - Motion lab forces are measured, not calculated: every contact, rope and pulley notes its push in `step`, and `forces()` is the mean of the last picture. Blocks are balls that do not roll (`flat`), a rope over a pulley has a fixed length and no mass.
 - Motion lab: "No heat loss" makes every contact elastic and lets balls roll without slipping; rounding errors are corrected in every step.
@@ -104,7 +104,7 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 From the feedback of Jan 2, 2027 (the owner agreed to this plan; fixes, first lessons and mechanics are done):
 
 1. Mechanics in the Motion lab is done. Left over: dragging along the graph to go back in time, pulleys that save force (several wheels).
-2. More classes, if the owner likes the first 14: waves, electricity, heat, and then chemistry and biology. Recorded voices would sound better than the browser's.
+2. More classes, if the owner likes the first 14: waves, electricity, heat, and then chemistry and biology.
 3. Particle lab: pressure, heat, melting and boiling. Later the same particles can show what happens inside the Sandbox.
 4. Chemistry: molecule builder, titration, lessons for the Sandbox.
 5. Biology: tree of life as the way in, the human body running and eating in X-ray, photosynthesis, flowers, an aquarium.
@@ -150,3 +150,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 2, 2027 | After feedback from two friends of the owner (fun, but it does not teach; hard to find the way): three lessons with three levels, guesses and a notebook, Learn and Play on the main page. Smooth animal bodies. Orbit lab: no more impossible speeds near black holes, torn planets, masses to change, reasons and arrows |
 | Jan 2, 2027 | Motion lab becomes a mechanics lab: blocks, sandpaper, pulleys, direction of throws, forces as arrows and numbers, live graph, pause, path of the last run; 4 scenes, 2 challenges, lesson "Forces at work" |
 | Jan 2, 2027 | Classes: 14 animated films with voice, captions and questions (6 basics, 5 advanced, 3 after Feynman), reached from Physics and from the main page; the test checks every number and every label |
+| Jan 2, 2027 | Classes speak with a recorded, warm female voice (Kokoro) instead of the browser's robot voice; `tools/record-voice.py` makes it |

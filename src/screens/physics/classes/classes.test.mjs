@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { CLASSES } from './list.js';
 import { SCENES, CHALLENGES } from '../motion/content.js';
 import { LESSONS } from '../motion/lessons.js';
+import { existsSync, statSync } from 'node:fs';
+import { LINES } from './voice/lines.js';
 import { stage, clock, length, bead, W, H } from './stage.js';
 
 const wide = (s, size) => [...s].reduce((a, c) => a + (/[ilj.,:;'’!|]/.test(c) ? 0.28 : /[mwMW—]/.test(c) ? 0.83 : /[A-Z]/.test(c) ? 0.72 : c === ' ' ? 0.3 : 0.5), 0) * size;
@@ -15,7 +17,7 @@ for (const { id, next: { go, params: p } } of CLASSES) { if (go !== 'physics/mot
 assert.equal(new Set(CLASSES.map((c) => c.id)).size, CLASSES.length); const problems = []; let total = 0;
 for (const c of CLASSES) {
   assert.ok(c.id && c.title && c.lead && c.next?.go && c.beats.length >= 6, c.id); for (const [what, got, want, tol = 1e-9] of c.facts()) assert.ok(Math.abs(got - want) <= tol * Math.max(1, Math.abs(want)), `${c.id}, ${what}: ${got}, not ${want}`); assert.ok(c.facts().length >= 2, `${c.id} proves its numbers`);
-  for (const b of c.beats) { assert.ok(b.say.split(' ').length < 42, `${c.id}: too long to follow: ${b.say}`); assert.ok(!/—|&/.test(b.say)); if (b.ask) assert.ok(b.ask.options[b.ask.right] && b.ask.options.length > 1 && c.beats.indexOf(b) < c.beats.length - 1, `${c.id}: a question needs an answer`); }
+  for (const b of c.beats) { assert.ok(b.say.split(' ').length < 42, `${c.id}: too long to follow: ${b.say}`); assert.ok(!/—|&/.test(b.say)); const [file, secs] = LINES[b.say] || [], mp3 = new URL(`./voice/${file}.mp3`, import.meta.url); assert.ok(file === `${c.id}-${c.beats.indexOf(b)}` && existsSync(mp3), `no voice for "${b.say}": run tools/record-voice.py`); assert.ok(Math.abs(statSync(mp3).size / 7000 - secs) < 0.5 && secs > b.say.length / 28 && secs < b.say.length / 8, `${file}: ${secs} s is a strange length`); if (b.ask) assert.ok(b.ask.options[b.ask.right] && b.ask.options.length > 1 && c.beats.indexOf(b) < c.beats.length - 1, `${c.id}: a question needs an answer`); }
   const durs = c.beats.map(length), end = durs.reduce((a, b) => a + b, 0), [g] = recorder(), S = stage(g); total += end; let words = []; S.saw = (s, x, y, w, h, a) => { if (a > 0.5 && s.trim()) words.push({ s, x, y, w, h }); }; const seen = new Map();
   for (let t = 0; t <= end; t += 0.1) {
     words = []; S.clear(); try { c.draw(S, clock(durs, t)); } catch (e) { throw new Error(`${c.id} at ${t.toFixed(1)} s: ${e.message}`); } const b = clock(durs, t).b;
