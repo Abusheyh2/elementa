@@ -32,6 +32,7 @@ export const GROUPS = [
 // burn: { at: ignition K, ticks: how long a dot burns, T: flame K, catch: chance per touch, boom: pressure when it goes, out: [[key, chance], ...] }
 // o2: oxygen one dot uses while it burns (a cell of fresh air holds 0.21); the heat follows from it, see HEAT_PER_O2.
 // q: heat of fuels that bring their own oxygen.
+// freeze, boil: kelvin below which a liquid without a `lo` gets solid, and a gas liquid. It keeps its name.
 // elec: conducts current. tough: air pressure that shatters it (0 = never), rubble: what it shatters into.
 const COMPOUNDS = [
   // ---- powders
@@ -51,23 +52,23 @@ const COMPOUNDS = [
   // ---- liquids
   { key: 'water', g: 'liquid', name: 'Water', kind: K.LIQUID, color: '#3f7fe6', density: 1.0, swell: 4, k: 0.6, hc: 4.2, lo: [273.15, 'ice', 'water-freeze', 334], hi: [373.15, 'steam', 'water-boil', 2257] },
   { key: 'saltwater', g: 'liquid', name: 'Salt water', kind: K.LIQUID, color: '#4f9bc4', density: 1.03, swell: 4.5, k: 0.6, hc: 4.0, rc: RC.BRINE, elec: 1, hi: [374.8, 'steam', 'brine-evaporate', 2257] },
-  { key: 'oil', g: 'liquid', name: 'Oil', kind: K.LIQUID, color: '#9a6a1e', density: 0.85, swell: 7, k: 0.15, hc: 1.7, visc: 0.6, rc: RC.OIL,
+  { key: 'oil', freeze: 240, g: 'liquid', name: 'Oil', kind: K.LIQUID, color: '#9a6a1e', density: 0.85, swell: 7, k: 0.15, hc: 1.7, visc: 0.6, rc: RC.OIL,
     burn: { at: 530, o2: 0.2, ticks: 90, T: 1250, catch: 0.2, out: [['smoke', 0.3]] } },
-  { key: 'acid', g: 'liquid', name: 'Acid (HCl)', kind: K.LIQUID, color: '#b8f040', density: 1.18, swell: 4.5, k: 0.5, hc: 3.6, rc: RC.ACID, elec: 1, hi: [383, 'steam', 'acid-boil', 2257] },
-  { key: 'lye', g: 'liquid', name: 'Lye (NaOH)', kind: K.LIQUID, color: '#a9b6ff', density: 1.2, swell: 4.5, k: 0.6, hc: 4.0, rc: RC.LYE, elec: 1, hi: [391, 'steam', 'acid-boil', 2257] },
-  { key: 'vinegar', g: 'liquid', name: 'Vinegar', kind: K.LIQUID, color: '#f0e3b0', density: 1.01, swell: 4, k: 0.55, hc: 4.2, hi: [373.6, 'steam', 'acid-boil', 2257] },
-  { key: 'soap', g: 'liquid', name: 'Soapy water', kind: K.LIQUID, color: '#9fd8ff', density: 1.0, swell: 4, k: 0.6, hc: 4.2, rc: RC.SOAP, hi: [373.15, 'steam', 'water-boil', 2257] },
-  { key: 'indicator', g: 'liquid', name: 'pH indicator', kind: K.LIQUID, color: '#3fbf5f', density: 1.0, swell: 4, k: 0.6, hc: 4.2, rc: RC.INDICATOR, hi: [373.15, 'steam', 'acid-boil', 2257] },
-  { key: 'mud', g: 'life', name: 'Mud', kind: K.LIQUID, color: '#4b3221', density: 1.7, k: 1, hc: 3.0, visc: 0.04, rc: RC.MUD },
+  { key: 'acid', freeze: 235, g: 'liquid', name: 'Acid (HCl)', kind: K.LIQUID, color: '#b8f040', density: 1.18, swell: 4.5, k: 0.5, hc: 3.6, rc: RC.ACID, elec: 1, hi: [383, 'steam', 'acid-boil', 2257] },
+  { key: 'lye', freeze: 255, g: 'liquid', name: 'Lye (NaOH)', kind: K.LIQUID, color: '#a9b6ff', density: 1.2, swell: 4.5, k: 0.6, hc: 4.0, rc: RC.LYE, elec: 1, hi: [391, 'steam', 'acid-boil', 2257] },
+  { key: 'vinegar', freeze: 271, g: 'liquid', name: 'Vinegar', kind: K.LIQUID, color: '#f0e3b0', density: 1.01, swell: 4, k: 0.55, hc: 4.2, hi: [373.6, 'steam', 'acid-boil', 2257] },
+  { key: 'soap', freeze: 273, g: 'liquid', name: 'Soapy water', kind: K.LIQUID, color: '#9fd8ff', density: 1.0, swell: 4, k: 0.6, hc: 4.2, rc: RC.SOAP, hi: [373.15, 'steam', 'water-boil', 2257] },
+  { key: 'indicator', freeze: 273, g: 'liquid', name: 'pH indicator', kind: K.LIQUID, color: '#3fbf5f', density: 1.0, swell: 4, k: 0.6, hc: 4.2, rc: RC.INDICATOR, hi: [373.15, 'steam', 'acid-boil', 2257] },
+  { key: 'mud', freeze: 272, g: 'life', name: 'Mud', kind: K.LIQUID, color: '#4b3221', density: 1.7, k: 1, hc: 3.0, visc: 0.04, rc: RC.MUD },
   // lava itself conducts 1.5, but flowing lava grows a skin that keeps the heat in
   { key: 'lava', g: 'energy', name: 'Lava', kind: K.LIQUID, color: '#ff5a14', density: 2.6, swell: 1, k: 0.1, hc: 2.7, placeT: 1500, glow: true, visc: 0.25, rc: RC.LAVA, lo: [1000, 'stone', 'lava-cool', 1040] },
-  { key: 'cuso4', name: 'Copper sulfate solution', kind: K.LIQUID, color: '#1f8fe0', density: 1.1, swell: 4, k: 0.58, hc: 4.0, rc: RC.CUSO4, elec: 1, hi: [375, 'bluestone', 'acid-boil', 2257] },
+  { key: 'cuso4', freeze: 271, name: 'Copper sulfate solution', kind: K.LIQUID, color: '#1f8fe0', density: 1.1, swell: 4, k: 0.58, hc: 4.0, rc: RC.CUSO4, elec: 1, hi: [375, 'bluestone', 'acid-boil', 2257] },
   // ---- gases
   // real steam conducts 0.025, but it gives up its heat very well where it condenses
   { key: 'steam', g: 'gas', name: 'Steam', kind: K.GAS, color: '#c9d6e6', molar: 18.02, k: 1, hc: 0.6, placeT: 420, lo: [373.15, 'water', 'steam-condense', 2257] },
   { key: 'smoke', g: 'gas', name: 'Smoke', kind: K.GAS, color: '#5a5a66', molar: 27, k: 0.03, hc: 0.5, placeT: 420, rc: RC.SMOKE },
   { key: 'co2', g: 'gas', name: 'Carbon dioxide', kind: K.GAS, color: '#7f93a8', molar: 44.01, k: 0.017, hc: 0.8, rc: RC.CO2, lo: [194.7, 'dryice', 'co2-freeze', 890] },
-  { key: 'methane', g: 'gas', name: 'Methane', kind: K.GAS, color: '#b98f8f', molar: 16.04, k: 0.034, hc: 0.8,
+  { key: 'methane', g: 'gas', name: 'Methane', kind: K.GAS, color: '#b98f8f', molar: 16.04, density: 0.42, freeze: 90.7, boil: 111.7, k: 0.034, hc: 0.8,
     burn: { at: 810, o2: 0.03, ticks: 4, T: 2000, catch: 0.5, boom: 1.1, out: [['co2', 0.3], ['steam', 0.4]] } },
   // ---- solids
   { key: 'stone', g: 'solid', name: 'Stone', kind: K.SOLID, color: '#7d818c', density: 2.7, k: 2.5, hc: 2.2, tough: 14, rubble: 'rubble', hi: [1500, 'lava', 'rock-melt', 1040] },
@@ -180,7 +181,7 @@ export function buildMaterials(elements = []) {
     T.density[id] = c.density ?? 0; T.liqDensity[id] = c.density ?? 0; T.molar[id] = c.molar ?? 0;
     T.k[id] = c.k ?? 0; T.cond[id] = c.cond ?? condOf(c.k); T.sqrtCond[id] = Math.sqrt(T.cond[id]); T.hc[id] = c.hc; T.swell[id] = c.swell ?? 0;
     T.elec[id] = c.elec ?? 0; T.tough[id] = c.tough ?? 0; T.drag[id] = c.drag ?? 0; T.slip[id] = c.slip ?? 0.8; T.group[id] = c.g || null; T.placeT[id] = c.placeT ?? AMBIENT; T.visc[id] = c.visc ?? 1;
-    T.rc[id] = c.rc ?? RC.NONE;
+    T.rc[id] = c.rc ?? RC.NONE; T.meltK[id] = c.freeze ?? 0; T.boilK[id] = c.boil ?? 0;
     T.glows[id] = c.glow ? 1 : 0;
     T.buoyant[id] = c.buoyant ? 1 : 0;
     setRgb(T.rgb, id, c.color); setRgb(T.glowRgb, id, c.color);
@@ -259,7 +260,7 @@ export function buildMaterials(elements = []) {
   /** Behaviour kind of material m at temperature t (kelvin). */
   T.kindOf = function kindOf(m, t) {
     const k = kind[m];
-    if (k !== K.DYN) return k;
+    if (k !== K.DYN) return k === K.LIQUID && t < meltK[m] ? K.SOLID : k === K.GAS && t < boilK[m] ? (t < meltK[m] ? K.SOLID : K.LIQUID) : k;
     const b = boilK[m], mk = meltK[m];
     if (b > 0 && t >= b) return K.GAS;
     if (mk > 0 && t >= mk) return K.LIQUID;
@@ -278,7 +279,7 @@ export function buildMaterials(elements = []) {
   T.nameAt = function nameAt(m, t) {
     if (m === 0) return 'Air';
     const d = defs[m]; if (!d) return 'Unknown';
-    if (!d.element) return d.name;
+    if (!d.element) { const k = T.kindOf(m, t); return k === kind[m] ? d.name : `${d.name} (${k === K.SOLID ? 'frozen' : 'liquid'})`; }
     const k = T.kindOf(m, t);
     return `${d.name} (${k === K.GAS ? 'gas' : k === K.LIQUID ? 'liquid' : 'solid'})`;
   };

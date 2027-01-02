@@ -13,9 +13,9 @@ import { esc } from '../../ui/overlay.js';
 
 const W = 400, H = 224, KEY = 'elementa.sandbox.v1';
 const TOOLS = [
-  ['place', 'Draw', 'B', 'Draw with the material of the button you press'], ['line', 'Line', 'L', 'Draw a straight line'], ['fill', 'Fill', 'F', 'Fill a closed space'],
+  ['place', 'Draw', 'B', 'Draw with the material of the button you press'], ['line', 'Line', 'L', 'Draw a straight line'], ['fill', 'Fill', 'F', 'Fill an empty space. In the open it fills up to the height where you click'],
   ['erase', 'Erase', 'E', 'Remove dots'], ['wind', 'Wind', 'W', 'Drag to blow the air along'], ['drag', 'Grab', 'D', 'Drag loose dots around'], ['mix', 'Mix', 'M', 'Stir dots together'],
-  ['heat', 'Heat', 'H', 'Warm things up'], ['cool', 'Cool', 'C', 'Cool things down'], ['incinerate', 'Incinerate', 'I', 'Burn, melt or boil whatever is there'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
+  ['heat', 'Heat', 'H', '25 degrees warmer with every step. With Shift 75'], ['cool', 'Cool', 'C', 'Cool things down. With Shift everything freezes at once, to -270 °C'], ['incinerate', 'Incinerate', 'I', 'A million degrees at a time. Keep your distance'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
 ];
 const MAX_SIZE = 80, SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
 const SFX_GAP = { boom: 300, fizz: 240, blip: 260, place: 110 };
@@ -63,7 +63,7 @@ function mount(root, ctx, params = {}) {
       const now = performance.now(); if (now - probedAt > 120) { probedAt = now; renderProbe(); }      // new text makes the browser lay out the page again: not on every frame
     } else if (d.type === 'pixels') dots.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(d.pixels), W, H), 0, 0);
     else if (d.type === 'ready') wrap.dataset.drawnBy = d.gpu ? 'gpu' : 'cpu'; else if (d.type === 'failed') failed(d.why);
-    else if (d.type === 'filled') { if (d.n) { ctx.sfx.place(); } else ctx.toast('Fill needs a closed empty space'); }
+    else if (d.type === 'filled') { if (d.n) { ctx.sfx.place(); } else ctx.toast('Click on an empty place to fill it'); }
     else if (d.type === 'saved') { store.slots[d.slot] = { json: d.json, dots: d.dots, when: new Date().toLocaleDateString() }; if (persist()) ctx.toast('World saved'); else { store.slots[d.slot] = null; ctx.toast('No room left in this browser to save'); } renderPop(); }
     else if (d.type === 'loaded') ctx.toast(d.ok ? 'World loaded' : 'This save could not be opened');
     else if (d.type === 'left') ACT.leave();

@@ -23,10 +23,12 @@ const ALK_P = [0.02, 0.05, 0.12, 0.3, 0.6], ALK_HEAT = [40, 120, 260, 500, 800];
 const SMOTHER = 0.14;                         // below this share of oxygen ordinary fires go out
 const BLAST = ROOM / ATM * AIR_CAP;           // heat that raises the pressure of one air cell by 1
 const VENT_UNIT = 100, VENT_FULL = 30000;     // a lava vent holds a limited amount of heat
+const WARMER = 25, COLDEST = 3.15;            // degrees per step of the Heat tool; -270 °C
 const DROP = 0.2;                             // air cells in one dot of liquid air. Real air shrinks 700 times, which would be too little to see
 const MIN_AIR = 0.1;                          // this much of the air always stays a gas
 const ARGON = 0.012;                          // share of argon in the air that is not oxygen
 const BLADE = 24, WORK = 60;                  // how thick a turbine may be, and the heat it turns into one pulse of current
+const CLOSED = 20000;                         // a bigger empty space counts as open
 const PULSE = 16, BATTERY_EVERY = 24, WIRE_SPEED = 6;
 
 export function createSim(M, { seed = 0x9e3779b9 } = {}) {
@@ -93,9 +95,10 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     return i;
   }
   /** Make a flame, spark or smoke out of the air at (x, y). The heat comes from that air, or from `why`. */
+  const thin = (c, m) => air.m[c] * 0.2 < hc[m] / AIR_CAP;      // too little air for a flame: it would hold more heat than its air, and leave it behind
   function spawnAir(x, y, m, t, why = '') {
-    if (!inside(x, y) || map[y * W + x]) return -1;
-    const c = airAt(x, y), i = spawn(x, y, m, t, 'reactions'); if (i < 0) return -1;
+    if (!inside(x, y) || map[y * W + x]) return -1; const c = airAt(x, y); if (why !== 'tools' && thin(c, m)) return -1;
+    const i = spawn(x, y, m, t, 'reactions'); if (i < 0) return -1;
     const q = heatOf(i), need = q - air.take(c, hc[m]); fuel[i] = Math.round(air.taken * 1e6); ph[i] = air.share > 0.998 ? 0 : Math.max(1, Math.round(air.share * 255));      // a flame gives back the oxygen (in millionths) and the air (0 = all of it) that it took
     ledger.reactions -= q;
     if (why) book(why, need); else { const d = -air.heat(c, -need); if (d < need) temp[i] -= (need - d) / hc[m]; }
@@ -255,7 +258,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   }
   function updateFire(i, x, y) {
     const c = airAt(x, y); let t = temp[i], l = life[i] || 24;
-    { const q = (t - air.t[c]) * hc[FIRE_M] * 0.04; t = temp[i] = t - air.heat(c, q) / hc[FIRE_M]; air.calm = false; }
+    { const q = (t - air.t[c]) * Math.min(hc[FIRE_M] * 0.04, air.m[c] * AIR_CAP / 16); t = temp[i] = t - air.heat(c, q) / hc[FIRE_M]; air.calm = false; }
     const j = near(x, y);
     if (j >= 0) {
       const n = mat[j];
@@ -455,6 +458,12 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   /** Describe the world for the painters: fills mem.pic and mem.tint. k60: time since the last picture, in 60ths of a second. */
   const picture = (view, k60 = 1) => engine.picture(VIEW[view], k60, 1 - 0.8 ** k60, 1 - 0.94 ** k60);
 
+  /** Turn dot j into its frozen self at -270 °C, whatever latent heat that takes. */
+  function freezeNow(j, x, y) {
+    if (airy[mat[j]]) { kill(j); return; } let m = mat[j] === BRINE ? ICE : mat[j]; while (loTo[m] && M.loK[m] > COLDEST) m = loTo[m];
+    if (m === mat[j]) { warm(j, (COLDEST - temp[j]) * hc[m], 'tools'); return; } const e = loEv[mat[j]]; kill(j); spawn(x, y, m, COLDEST, 'tools'); if (e) emit(e);
+  }
+
   // ---------------------------------------------------------------- tools
   /** Every dot of a square brush, n = 2r + 1 dots wide. r may end in .5: an even square reaches one dot further right and down. */
   const square = (x, y, r, fn) => { const lo = -Math.floor(r), hi = Math.ceil(r); for (let b = lo; b <= hi; b++) for (let a = lo; a <= hi; a++) if (inside(x + a, y + b)) fn(x + a, y + b); };
@@ -473,23 +482,25 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       });
       if (inert[m]) emit('noble', defs[m].sym);
     } else if (tool === 'erase') square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) kill(j); });
-    else if (tool === 'heat' || tool === 'cool') {
-      const d = tool === 'heat' ? 1 : -1, n = strong ? 6 : 1, grow = 1.02 ** n, shrink = 0.97 ** n;
-      square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) warm(j, ((d > 0 ? Math.min(6000, temp[j] * grow + 12 * n) : Math.max(3, temp[j] * shrink - 4 * n)) - temp[j]) * hc[mat[j]], 'tools'); mark(a, b); });
-      const cells = new Set(); square(x, y, r, (a, b) => cells.add(cellAt(a, b)));
-      for (const c of cells) if (d > 0 ? air.t[c] < 2500 : air.t[c] > 20) book('tools', air.heat(c, d * 250 * n));
+    else if (tool === 'cool' && strong) {      // at once: everything under the brush is at -270 °C, and frozen
+      const cells = new Set(); square(x, y, r, (a, b) => { cells.add(cellAt(a, b)); const j = at(a, b); if (j >= 0) freezeNow(j, a, b); mark(a, b); });
+      for (const c of cells) book('tools', air.heat(c, (COLDEST - air.e[c] / air.m[c]) * air.m[c] * AIR_CAP));
+    } else if (tool === 'heat' || tool === 'cool') {
+      const up = tool === 'heat', step = strong ? 3 * WARMER : WARMER, cells = new Set();
+      square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) warm(j, ((up ? Math.max(temp[j], Math.min(6000, temp[j] + step)) : Math.max(3, temp[j] * 0.97 - 4)) - temp[j]) * hc[mat[j]], 'tools'); mark(a, b); cells.add(cellAt(a, b)); });
+      for (const c of cells) if (up ? air.t[c] < 6000 : air.t[c] > 20) book('tools', air.heat(c, (up ? step : -WARMER) * air.m[c] * AIR_CAP));
     } else if (tool === 'incinerate') {
-      // towards 3000 °C, or 5700 °C when strong: fuels burn up on the spot, rock melts, water flashes to steam. Walls and machines stay.
-      const goal = strong ? 6000 : 3300, pull = strong ? 0.5 : 0.18, cells = new Set();
+      // a million degrees at a time: fuels burn up on the spot, rock melts, metal boils, and the heat eats its way through the whole sealed world. Walls and machines stay.
+      const most = strong ? 100e6 : 15e6, step = strong ? 3e6 : 1e6, cells = new Set();      // 15 million °C is the middle of the Sun
       square(x, y, r, (a, b) => {
         cells.add(cellAt(a, b)); const j = at(a, b);
-        if (j < 0) { if (rnd() < (strong ? 0.1 : 0.04)) { const f = spawnAir(a, b, FIRE_M, 1800, 'tools'); if (f >= 0) life[f] = 8 + rnd() * 20; } return; }
+        if (j < 0) { if (rnd() < (strong ? 0.1 : 0.04) && !thin(airAt(a, b), FIRE_M)) { const f = spawnAir(a, b, FIRE_M, 1800, 'tools'); if (f >= 0) life[f] = 8 + rnd() * 20; } return; }
         const m = mat[j], f = burn[m]; if (machine[m]) return;
-        if (temp[j] < goal) warm(j, (goal - temp[j]) * pull * hc[m], 'tools'); mark(a, b);
-        if (!f || temp[j] < f.at) return;
-        if (f.boom || f.spread || f.event === 'thermite') ignite(j, a, b); else { ignite(j, a, b); if (rnd() < pull * 0.6) finish(j, f); }
+        if (temp[j] < most) warm(j, step * hc[m], 'tools'); mark(a, b);
+        if (!f) return;
+        if (f.boom || f.spread || f.event === 'thermite') ignite(j, a, b); else { ignite(j, a, b); if (rnd() < 0.5) finish(j, f); }
       });
-      for (const c of cells) if (air.t[c] < (strong ? 3500 : 2000)) book('tools', air.heat(c, strong ? 4000 : 1500));
+      for (const c of cells) if (air.t[c] < most) book('tools', air.heat(c, step * air.m[c] * AIR_CAP));
     } else if (tool === 'wind') {
       const q = Math.ceil((r + 2) / AC), push = strong ? 1.2 : 0.35, cx = (x / AC) | 0, cy = (y / AC) | 0; air.calm = false;
       for (let b = cy - q; b <= cy + q; b++) for (let a = cx - q; a <= cx + q; a++) if (a >= 0 && b >= 0 && a < AW && b < air.AH) { const c = b * AW + a; air.u[c] = Math.max(-7, Math.min(7, air.u[c] + (o.dx || 0) * push)); air.v[c] = Math.max(-7, Math.min(7, air.v[c] + (o.dy || 0) * push)); }
@@ -504,11 +515,11 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) { if (conducts(j)) pulse(j); else zap(j, a, b); } });
     }
   }
-  /** Fill the closed empty area around a point. Refuses areas that are too big. */
-  function fill(x, y, m, t = placeT[m], max = 20000) {
+  /** Fill the empty space around a point. A closed space is filled completely. In the open, gases spread everywhere, and everything else fills up to the height of the point. */
+  function fill(x, y, m, t = placeT[m]) {
     if (!inside(x, y) || map[y * W + x]) return 0;
-    const seen = new Uint8Array(CAP), list = [y * W + x]; seen[list[0]] = 1;
-    for (let q = 0; q < list.length; q++) { const c = list[q], a = c % W, b = (c / W) | 0; for (let d = 0; d < 8; d += 2) { const nx = a + NX[d], ny = b + NY[d]; if (!inside(nx, ny)) continue; const e = ny * W + nx; if (!seen[e] && !map[e]) { seen[e] = 1; list.push(e); } } if (list.length > max) return 0; }
+    const flood = (top, max) => { const seen = new Uint8Array(CAP), list = [y * W + x]; seen[list[0]] = 1; for (let q = 0; q < list.length && list.length <= max; q++) { const c = list[q], a = c % W, b = (c / W) | 0; for (let d = 0; d < 8; d += 2) { const nx = a + NX[d], ny = b + NY[d]; if (!inside(nx, ny) || ny < top) continue; const e = ny * W + nx; if (!seen[e] && !map[e]) { seen[e] = 1; list.push(e); } } } return list; };
+    let list = flood(0, CLOSED); if (list.length > CLOSED) { const k = kindOf(m, t); list = flood(k === GAS || k === FIRE ? 0 : y, CAP); }
     for (const c of list) create(c % W, (c / W) | 0, m, t);
     return list.length;
   }

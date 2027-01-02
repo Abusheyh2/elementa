@@ -67,7 +67,8 @@ static inline bool inside(int x, int y) { return x >= 0 && y >= 0 && x < W && y 
 static inline int cellAt(int x, int y) { return (y / AC) * AW + x / AC; }
 
 static inline int kindOf(int m, double t) {
-  int k = kind[m]; if (k != DYN) return k;
+  int k = kind[m];
+  if (k != DYN) return k == LIQUID && t < meltK[m] ? SOLID : k == GAS && t < boilK[m] ? (t < meltK[m] ? SOLID : LIQUID) : k;      // compounds that freeze or condense without changing their name
   double b = boilK[m], mk = meltK[m];
   if (b > 0 && t >= b) return GAS;
   if (mk > 0 && t >= mk) return LIQUID;
@@ -371,7 +372,8 @@ static inline void update(int i) {
     int c = airAt(bare % W, bare / W); double da = at_[c] - t;
     if (da > 0.5 || da < -0.5) {
       double k = t / 1000, more = t > 600 ? maxd(1, 0.35 + 0.35 * k * k * k) : kindOf(m, t) == GAS ? 60 : 1;      // gases mix with the air, so they trade heat faster
-      t = t - heat(c, -da * mind(mind(0.2, 0.2 * h), 0.02 * sqrtCond[m] * I[RATE] * more)) / h; temp[i] = t; if (da > 40 || da < -40) mark(x, y);
+      t = t - heat(c, -da * mind(mind(mind(0.2, 0.2 * h), am[c] * HEAT / 16), 0.02 * sqrtCond[m] * I[RATE] * more)) / h;      // 16 dots touch one cell: thin air must not get hotter than they are
+      temp[i] = t; if (da > 40 || da < -40) mark(x, y);
     }
   }
   int k = kindOf(m, t);

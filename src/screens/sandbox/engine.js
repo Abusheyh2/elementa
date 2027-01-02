@@ -15,7 +15,7 @@ export const TOP = 0, TICK = 1, CALM = 2, RATE = 3, RANDOM = 4;       // places 
 export const VIEW = { normal: 0, heat: 1, air: 2 };
 export const LOOK = { PLAIN: 1, FIRE: 2, SPARK: 3, LAMP: 4, PLANT: 5, PH: 6, INERT: 7 };
 
-const BUILT = '9861955b9b1f';      // stamp of engine.cpp, written by tools/build-engine.sh; also keeps browsers from mixing an old .wasm with new code
+const BUILT = 'f7a704197241';      // stamp of engine.cpp, written by tools/build-engine.sh; also keeps browsers from mixing an old .wasm with new code
 let compiled = null;
 /** Must have finished before createSim(). Works in the browser, in workers and in node. */
 export async function loadEngine() {

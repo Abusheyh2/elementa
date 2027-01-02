@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ELEMENTS } from '../../../data/elements.js';
-import { buildMaterials, GROUPS, EL_BASE } from './materials.js';
+import { buildMaterials, GROUPS, EL_BASE, KIND } from './materials.js';
 import { createSim, loadEngine, W, H } from './sim.js';
 
 await loadEngine();
@@ -197,11 +197,22 @@ test('filling with smoke and opening a save make no new air', () => {
   for (const w of [s, t]) { run(w, 300); const a = w.air.totals(); assert.equal(w.counts[id('smoke')], 0); assert.ok(Math.abs(a.amount - 1) < 2e-3 && Math.abs(a.oxygen - 0.2095) < 1e-3, `air ${a.amount}, oxygen ${a.oxygen}`); assert.ok(leak(w) < 1e-4); }
 });
 test('boost makes tools stronger', () => {
-  const heat = (strong) => { const s = world(); box(s, 200, 220, 204, 223, el('Fe')); s.brush('heat', 202, 221, 3, { strong }); return mean(where(s, el('Fe')).map(([x, y]) => s.A.temp[s.at(x, y)])) - 298; }; assert.ok(heat(true) > heat(false) * 4);
+  const heat = (strong) => { const s = world(); box(s, 200, 220, 204, 223, el('Fe')); s.brush('heat', 202, 221, 3, { strong }); return mean(where(s, el('Fe')).map(([x, y]) => s.A.temp[s.at(x, y)])) - 298; }; assert.ok(Math.abs(heat(false) - 25) < 1 && Math.abs(heat(true) - 75) < 1, `${heat(false)} and ${heat(true)} degrees`);
   const pour = (strong) => { const s = world(); s.brush('place', 200, 100, 9.5, { mat: id('sand'), strong }); return s.live; }; assert.equal(pour(true), 400); assert.ok(pour(false) < 200);
 });
+test('strong cooling freezes everything at once', () => {
+  for (const d of M.defs) {
+    if (!d || d.id === M.id('wall')) continue; const s = world(5); box(s, 200, 200, 209, 209, d.id); if (!s.live) continue; s.brush('cool', 205, 205, 20, { strong: true });
+    for (let i = 0; i < s.top; i++) if (s.A.mat[i]) { assert.ok(Math.abs(s.A.temp[i] - 3.15) < 0.01, `${d.name} is at ${s.A.temp[i]} K`); const k = M.kindOf(s.A.mat[i], s.A.temp[i]); assert.ok(k !== KIND.LIQUID && k !== KIND.GAS || d.sym === 'He', `${d.name} is not frozen`); }
+    assert.ok(leak(s) < 1e-4, `${d.name}: leak ${leak(s)}`);
+  }
+});
+test('incinerate heats by millions of degrees, and nothing breaks', () => {
+  for (const strong of [false, true]) { const s = world(7); box(s, 150, 200, 250, 223, el('Fe')); box(s, 100, 200, 140, 223, id('water')); s.brush('incinerate', 200, 210, 9.5, { strong }); const hot = Math.max(...Array.from(s.A.temp.slice(0, s.top))); assert.ok(hot > (strong ? 2.9e6 : 0.9e6), `${hot} K after one step`); for (let i = 0; i < 60; i++) { s.brush('incinerate', 200, 210, 9.5, { strong }); s.step(); s.drainEvents(); } run(s, 300); sane(s); assert.ok(leak(s) < 1e-3, `leak ${leak(s)}`); for (let c = 0; c < s.air.N; c++) assert.ok(Number.isFinite(s.air.t[c]) && s.air.m[c] > 0, 'the air is sound'); }
+  const s = world(5); let most = 0; for (let i = 0; i < 120; i++) { s.brush('incinerate', 200, 120, 9.5); s.step(); s.drainEvents(); } for (let c = 0; c < s.air.N; c++) most = Math.max(most, s.air.t[c]); assert.ok(most > 10e6 && most < 17e6, `thin air gets no hotter than the tool: ${most} K`);
+});
 test('fill, undo and saves', () => {
-  const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 0, 'an open basin is not filled'); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);
+  const s = world(); basin(s, 100, 119, 200); assert.equal(s.fill(110, 210, id('water')), 240, 'an open basin fills up to the click'); s.brush('erase', 110, 210, 30); basin(s, 100, 119, 200); box(s, 98, 198, 121, 199, id('wall')); assert.equal(s.fill(110, 210, id('water')), 440);
   const snap = s.snapshot(); s.brush('erase', 110, 210, 30); assert.equal(s.counts[id('water')], 0); s.restore(snap); assert.equal(s.counts[id('water')], 440); sane(s); run(s, 50); sane(s);
   s.set(10, 10, id('fan')); s.A.aux[s.at(10, 10)] = 2; const json = s.save(), t = world(); assert.ok(t.load(json)); assert.deepEqual([...t.counts], [...s.counts]); assert.equal(t.A.aux[t.at(10, 10)], 2); sane(t); assert.equal(t.load('{"v":9}'), false); assert.ok(json.length < 20000);
 });
