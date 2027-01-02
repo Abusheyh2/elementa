@@ -14,7 +14,7 @@ const PLAY = {
   'space/orbits': [ORBITS, (r) => r.make(), (w) => fly(w, w.rate / 60, 1e5), 25],
   'space/plates': [PLATES, (r) => { const k = r.make(); k.speed = k.go; return k; }, (k) => { for (let n = Math.ceil(k.rate / 60 / 0.02), i = 0; i < n; i++) drift(k, k.rate / 60 / n); }, 40],
 };
-assert.deepEqual(LIST.map((l) => l.go), Object.keys(PLAY)); const asked = new Set(); let rounds = 0;
+assert.deepEqual(LIST.map((l) => l.id).sort(), Object.values(PLAY).flatMap(([all]) => all.map((l) => l.id)).sort()); const asked = new Set(); let rounds = 0;
 for (const l of LIST) {
   const [all, make, frame, limit] = PLAY[l.go], lesson = all.find((x) => x.id === l.id); assert.ok(lesson, l.id); assert.equal(lesson.levels.length, l.levels); assert.equal(lesson.title, l.title);
   for (const level of lesson.levels) for (const r of level.rounds) {

@@ -44,7 +44,7 @@ export function buildModel(org) {
       case 'box': return { geo: cached('box', () => new THREE.BoxGeometry(1, 1, 1)), scale: [s[0], s[1], s[2]] };
       case 'ellipsoid': return { geo: cached('sph', () => new THREE.SphereGeometry(0.5, 14, 10)), scale: [s[0], s[1], s[2]] };
       case 'sphere': return { geo: cached('sph', () => new THREE.SphereGeometry(0.5, 14, 10)), scale: [s[0], s[0], s[0]] };
-      case 'cylinder': return { geo: cached('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 12, 1)), scale: [s[0], s[1], s[0]] };
+      case 'cylinder': return { geo: cached('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 12, 5)), scale: [s[0], s[1], s[0]] };
       case 'cone': return { geo: cached('cone', () => new THREE.ConeGeometry(1, 1, 12, 1)), scale: [s[0], s[1], s[0]] };
       // capsule [radius, length]: length = total end-to-end length incl. the round caps (like cylinder height)
       case 'capsule': return { geo: cached(`cap${k(s[0])}_${k(s[1])}`, () => new THREE.CapsuleGeometry(s[0], Math.max(0, s[1] - 2 * s[0]), 4, 12)), scale: [1, 1, 1] };

@@ -64,10 +64,11 @@ export function fuseSkin(solids) {
   for (const a of shapes) join(a, Math.max(1.5 * e, Math.min(0.75 * a.slim, 6 * e)));
   /** Push a point that is not deep enough back below the skin. */
   const near = (p) => { const f = field(p); return f > 4 * e ? exact(p) : f; };      // the grid only knows the surroundings of the skin
-  out.depth = near; out.cell = e; out.tuck = (p, more = 0) => { for (let n = 0; n < 8; n++) { const f = near(p) + 0.9 * e + more; if (f <= 0) return p; const g = slope(near, p); p = p.map((v, i) => v - g[i] * f * 0.9); } return p; };
+  out.depth = near; out.cell = e; out.tuck = (p, more = 0) => { for (let n = 0; n < 8; n++) { const f = near(p) + 0.9 * e + more; if (f <= 0 || (n > 2 && f < 0.65 * e + more)) return p;      // thin fins have no room for more
+      const g = slope(near, p); p = p.map((v, i) => v - g[i] * f * 0.9); } return p; };
   /** Eyes that float above the head come down to it, and pupils with their eye. */
-  const eyes = solids.filter((s) => s.part.shape === 'sphere' && /eye|turret/.test(s.part.id) && !/pupil/.test(s.part.id)).map((s) => { const d = near(s.pos), r = s.part.size[0] / 2, g = slope(near, s.pos); return { at: s.pos, by: d > 0.2 * r ? g.map((v) => -v * (d - 0.1 * r)) : [0, 0, 0] }; });
-  out.settle = (part, pos) => { if (part.shape !== 'sphere' || !/eye|pupil|turret/.test(part.id) || !eyes.length) return pos; const b = eyes.reduce((a, c) => (len(...c.at.map((v, i) => v - pos[i])) < len(...a.at.map((v, i) => v - pos[i])) ? c : a)); return pos.map((v, i) => v + b.by[i]); };
+  const eyes = solids.filter((s) => (s.part.shape === 'sphere' && /eye|turret/.test(s.part.id) && !/pupil/.test(s.part.id)) || s.part.id === 'blowhole').map((s) => { const d = near(s.pos), r = s.part.size[0] / 2, g = slope(near, s.pos); return { at: s.pos, by: d > 0.2 * r ? g.map((v) => -v * (d - 0.1 * r)) : [0, 0, 0] }; });
+  out.settle = (part, pos) => { if (!(part.shape === 'sphere' && /eye|pupil|turret/.test(part.id)) && part.id !== 'blowhole') return pos; if (!eyes.length) return pos; const b = eyes.reduce((a, c) => (len(...c.at.map((v, i) => v - pos[i])) < len(...a.at.map((v, i) => v - pos[i])) ? c : a)); return pos.map((v, i) => v + b.by[i]); };
   out.keeps = (part) => KEEP.test(part.id);
 
   // the surface (naive surface nets): one point for every cell that the surface passes, one square for every edge it cuts

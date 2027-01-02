@@ -1,11 +1,16 @@
 // Scenes, challenges and discoveries of the Motion lab. check(k, d, run) looks at a running design: 'won', a reason why it is lost, or null.
-import { ball, track, spring, rope, arc, onTrack, period } from './model.js';
+import { ball, track, spring, rope, pulley, arc, onTrack, period, HALF, WHEEL, BALLS } from './model.js';
 
 export const slope = (from, to, x0, x1, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, s = t * t * (3 - 2 * t); return [x0 + (x1 - x0) * t, from + (to - from) * s]; });      // a hill that starts and ends level
 const inside = (b, [x0, y0, x1, y1]) => b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1, basket = (x, y = 0, w = 1.1, h = 0.9) => [x, y, x + w, y + h];
 const walls = ([x0, y0, x1, y1]) => [track([[x0, y1], [x0, y0], [x1, y0], [x1, y1]], 'wood', { lock: true, basket: true })];
 const rest = (k, b) => k.t > 1 && Math.hypot(b.vx, b.vy) < 0.05;
 export const loopTrack = (x, R) => [...slope(6.2, 0.02, 0.4, x), ...arc(x, 0.02 + R, R, -0.25, 0.75).map(([a, b], i, all) => [a + 0.45 * i / all.length, b]), [x + 4, 0.02]];
+
+/** A straight slope, angle in degrees, that ends in a gentle curve on a level part. height: of the level part. */
+export const chute = (x, top, angle, height = 1, to = 11.8, R = 1.5) => { const a = angle * Math.PI / 180, drop = R * (1 - Math.cos(a)), x1 = x + (top - height - drop) / Math.tan(a), c = [x1 + R * Math.sin(a), height + R]; return [[x, top], ...Array.from({ length: 13 }, (_, i) => { const q = a * (1 - i / 12); return [c[0] - R * Math.sin(q), c[1] - R * Math.cos(q)]; }), [to, height]]; };
+/** Something on a slope that goes up to the right, a rope along the slope, a wheel at the upper end, and a weight that hangs behind it. */
+export const tug = (kind, weight, angle, surface) => { const a = angle * Math.PI / 180, p = [1, 1.2], e = [p[0] + 6 * Math.cos(a), p[1] + 6 * Math.sin(a)], r = BALLS[kind].r + HALF + 0.002, at = (d, h) => [p[0] + d * Math.cos(a) - h * Math.sin(a), p[1] + d * Math.sin(a) + h * Math.cos(a)], top = at(6.35, r); return [track([p, e], surface), ball(kind, ...at(3, r)), ball(weight, top[0] + 2 * WHEEL, top[1] - 1.3), pulley(top[0] + WHEEL, top[1], 1, 2)]; };
 
 export const SCENES = [
   { id: 'hills', name: 'Hills', note: 'Press Run and watch the energy change its form', make: () => { const hills = [...slope(5, 2.8, 0.4, 3.4), ...slope(2.8, 4.1, 3.4, 6.2).slice(1), ...slope(4.1, 2.4, 6.2, 9.2).slice(1), ...slope(2.4, 5.8, 9.2, 11.8).slice(1)]; return { gravity: 'earth', pieces: [track(hills), onTrack('heavy', hills, 0.9)] }; } },
@@ -14,6 +19,10 @@ export const SCENES = [
   { id: 'cradle', name: 'Cradle', note: 'One ball in, one ball out', make: () => { const r = 0.2, p = [0, 1, 2, 3, 4].map((i) => ball('heavy', 5.2 + i * 2 * r + 0.002 * i, 2)); p[0] = ball('heavy', 5.2 - 2.2, 2 + 3 - Math.sqrt(9 - 2.2 ** 2)); return { gravity: 'earth', pieces: [...p, ...[0, 1, 2, 3, 4].map((i) => rope(5.2 + i * 2 * r + 0.002 * i, 5, i))] }; } },
   { id: 'bounce', name: 'Bouncing', note: 'Rubber gives back most of the energy, other balls turn it into heat', make: () => ({ gravity: 'earth', pieces: [ball('light', 3, 5.5), ball('rubber', 6, 5.5), ball('heavy', 9, 5.5)] }) },
   { id: 'springs', name: 'Springs', note: 'Stored energy, let go at once', make: () => ({ gravity: 'earth', pieces: [spring(1.2, 0.5, 1.0, 0.45), ball('light', 1.2, 2.4), track([[7, 0], [7, 2.4]])] }) },
+  { id: 'ramp', name: 'Ramps', note: 'The same slope three times. Who holds, who slides, who rolls?', make: () => ({ gravity: 'earth', pieces: [track([[0.4, 6.6], [4.2, 4.4]], 'rough'), onTrack('block', [[0.4, 6.6], [4.2, 4.4]], 1), track([[3.4, 3.9], [7.4, 1.6]]), onTrack('block', [[3.4, 3.9], [7.4, 1.6]], 4), track([[7.4, 5.4], [11.4, 3.1]]), onTrack('light', [[7.4, 5.4], [11.4, 3.1]], 8)] }) },
+  { id: 'pulley', name: 'Pulley', note: 'Two weights on one rope. How fast does the heavy one fall?', make: () => ({ gravity: 'earth', pieces: [ball('light', 6 - WHEEL, 1), ball('heavy', 6 + WHEEL, 4.6), pulley(6, 6, 0, 1)] }) },
+  { id: 'tug', name: 'Pull it up', note: 'A hanging weight pulls a block up the slope', make: () => ({ gravity: 'earth', pieces: tug('block', 'heavy', 30, 'wood') }) },
+  { id: 'throw', name: 'Throw', note: 'Click the spring and change its direction. The last path stays visible', make: () => ({ gravity: 'earth', pieces: [spring(1, 0.45, Math.PI / 4, 0.4), ball('light', 1.13, 0.6)] }) },
 ];
 export const CHALLENGES = [
   { id: 'basket', title: 'Into the basket', goal: 'The ball must come to rest in the basket. You may add 2 tracks, and the ball stays where it is.', most: { track: 2 }, tools: ['line', 'free', 'erase'], goalBox: basket(9.4, 0, 1.5),
@@ -40,6 +49,14 @@ export const CHALLENGES = [
     make: () => ({ gravity: 'earth', pieces: [track([...slope(5.4, 0.02, 0.4, 5), [12, 0.02]], 'ice', { lock: true }), ball('light', 7, 0.232, { lock: true })] }), hint: 'What happens when something heavy hits something light? Start at about 1.2 m.',
     why: 'In a good collision both momentum and energy stay the same. When a heavy ball hits a light one, the light one leaves almost twice as fast as the heavy one came. That is why a golf club is much heavier than the ball.',
     check(k, d, run) { const [t, a] = [k.balls.find((b) => b.piece.lock), k.balls.find((b) => !b.piece.lock)]; if (!a) return 'Put a ball on the slope first.'; if (!k.clash) run.top = Math.max(run.top || 0, Math.hypot(a.vx, a.vy)); if (run.top > 5) return `Too fast: it reached ${run.top.toFixed(1)} m/s before the hit.`; const v = Math.hypot(t.vx, t.vy); return k.clash && v > 6.5 ? 'won' : k.clash && k.t - k.clash.t > 0.4 ? `The ball left with only ${v.toFixed(1)} m/s.` : k.t > 15 ? 'They never met.' : null; } },
+  { id: 'wall', title: 'Over the wall', goal: 'Get the ball over the wall and into the basket. Change the direction and the push of the spring.', tools: [], moves: [], tune: true, aim: true, goalBox: basket(7.2, 0, 1.5),
+    make: () => ({ gravity: 'earth', pieces: [spring(1, 0.45, 0.6, 0.35, { lock: true }), ball('light', 1.13, 0.6, { lock: true }), track([[5.6, 0], [5.6, 3]], 'wood', { lock: true }), ...walls(basket(7.2, 0, 1.5))] }), hint: 'Steeper than 45 degrees. Then it needs a little more push to get as far.',
+    why: 'In the air nothing pushes the ball sideways, so it keeps its sideways speed, while gravity changes only the up and down. Both together make a parabola. Without air, 45 degrees goes farthest, and 30 and 60 degrees land at the same place.',
+    check: (k) => (inside(k.balls[0], basket(7.2, 0, 1.5)) && k.balls[0].y < 0.7 ? 'won' : k.t > 7 ? 'Not in the basket. Was it too flat, too short or too far?' : null) },
+  { id: 'brake', title: 'Stop in the zone', goal: 'The block slides down and rubs until it stands still. Move only the block, so that it stops in the green zone.', tools: [], moves: ['ball'], goalBox: [7.5, 1, 8.3, 1.6],
+    make: () => ({ gravity: 'earth', pieces: [track(chute(0.5, 5.6, 40), 'wood', { lock: true }), onTrack('block', chute(0.5, 5.6, 40), 4)] }), hint: 'From twice the height it slides twice as far. Count from the place where it starts.',
+    why: 'Friction takes away the energy that the height gave: m·g·h = μ·m·g·s. So the way s is always the height divided by μ, here 0.45, no matter how steep the slope is or how heavy the block. That is how the police can tell from skid marks how fast a car was.',
+    check: (k) => { const b = k.balls[0]; return k.t > 1 && Math.hypot(b.vx, b.vy) < 0.01 ? (b.x > 7.5 && b.x < 8.3 ? 'won' : b.x <= 7.5 ? 'It stopped too early.' : 'It slid too far.') : k.t > 15 ? 'It did not stop in the zone.' : null; } },
 ];
 
 const O = '#ff8a5c';
@@ -48,11 +65,14 @@ export const DISCOVERIES = {
   loop: { id: 'phys-move-loop', title: 'Upside down', subtitle: 'Centripetal force', color: '#b58cff', equation: 'v² ≥ g·r', how: 'Send a ball through a loop.', text: 'At the top of the loop the ball falls like everything else. But it is so fast that the track curves away under it even quicker, so it stays pressed on.' },
   swing: { id: 'phys-move-pendulum', title: 'The pendulum does not care', subtitle: 'Period of a swing', color: '#7fd0ff', equation: 'T = 2π·√(l / g)', how: 'Let a pendulum of your own length swing twice.', text: 'The weight of the ball does not matter, and the width hardly does. Only the length and gravity decide. Galileo is said to have noticed it in the cathedral of Pisa, watching a lamp.' },
   clash: { id: 'phys-move-momentum', title: 'Passing it on', subtitle: 'Momentum', color: '#7ee0a8', equation: 'm₁·v₁ + m₂·v₂ = constant', how: 'Let two balls of your choice hit each other.', text: 'In every collision the sum of mass times speed stays the same. With equal balls the first one stops and the second one takes over its whole speed.' },
+  friction: { id: 'phys-move-friction', title: 'Held in place', subtitle: 'Static friction', color: '#e2aa68', equation: 'tan α ≤ μ', how: 'Put a block on a slope where it does not slide.', text: 'Friction pulls back exactly as hard as needed, up to a limit. If the slope gets steeper than that limit, the block starts to slide. The angle depends only on the two surfaces, not on the weight.' },
+  pulley: { id: 'phys-move-pulley', title: 'The same rope, the same pull', subtitle: 'Pulley', color: '#c9b48a', equation: 'a = g·(m₁ − m₂) / (m₁ + m₂)', how: 'Connect two balls of different weight with a pulley.', text: 'The rope pulls equally hard on both sides. The heavy side wins, but it has to move both weights, so it falls more slowly than on its own. Elevators use this: a counterweight does most of the work.' },
   moon: { id: 'phys-move-gravity', title: 'Other worlds', subtitle: 'Gravity', color: '#dfe6ff', equation: 'g = G·M / r²', how: 'Run the same track on the Moon and on Jupiter.', text: 'The Moon pulls with a sixth of the force of Earth, Jupiter with two and a half times as much. A ball needs 2.5 times as long to fall on the Moon, but a heavy and a light ball still land together.' },
 };
 /** What this run has shown. o: { hands: the player built or moved something, worlds: Set of gravities tried } */
 export function earned(k, o) {
   const out = []; if (!o.hands) return out;
   for (const b of k.balls) { const y0 = b.trail[0][1], T = b.trail; if (T.length > 60) { let low = 1e9; for (const [, y] of T) { low = Math.min(low, y); if (low < y0 - 1.5 && y > low + 0.62 * (y0 - low) && b.on && b.on !== 'ground' && b.on !== 'side') { out.push('energy'); break; } } } }
-  if (k.looped) out.push('loop'); if (k.ropes.some((s) => period(s))) out.push('swing'); if (k.clash && !k.ropes.length) out.push('clash'); if (o.worlds?.size > 2) out.push('moon'); return out;
+  if (k.looped) out.push('loop'); if (k.ropes.some((s) => period(s))) out.push('swing'); if (k.clash && !k.ropes.length) out.push('clash'); if (k.pulleys.some((s) => s.a.m !== s.b.m && Math.abs(s.turn) > 2)) out.push('pulley');
+  if (k.t > 1.5 && k.balls.some((b) => b.flat && b.on?.type === 'track' && Math.hypot(b.vx, b.vy) < 0.01 && Math.abs(Math.sin(b.a)) > 0.12 && !k.pulleys.some((s) => s.a === b || s.b === b))) out.push('friction'); if (o.worlds?.size > 2) out.push('moon'); return out;
 }

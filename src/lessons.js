@@ -3,6 +3,7 @@
 //   make() the situation, still at rest; until(world) the moment to stop at; tell(world) explains it with the numbers of this very run.
 export const LESSONS = [
   { id: 'speed', title: 'Speed and momentum', lead: 'What makes things fast, and what happens when they collide', go: 'physics/motion', key: 'elementa.motion.v1', levels: 3 },
+  { id: 'forces', title: 'Forces at work', lead: 'What holds, pulls and pushes things, measured in newtons', go: 'physics/motion', key: 'elementa.motion.v1', levels: 3 },
   { id: 'fall', title: 'Why planets do not fall', lead: 'They do. They just keep missing', go: 'space/orbits', key: 'elementa.orbits.v1', levels: 3 },
   { id: 'volcano', title: 'Why volcanoes stand where they do', lead: 'Plates, hot spots and the birth of mountains', go: 'space/plates', key: 'elementa.plates.v1', levels: 3 },
 ];

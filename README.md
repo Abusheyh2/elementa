@@ -30,8 +30,8 @@ Nothing to install, no account, and it is made to run on old computers.
       <b>🏗️ Structure lab</b><br>Draw bridges and towers like in CAD, then test them with a truck, wind, snow or an earthquake. Bars bend, buckle and snap. Ten bridge levels to beat.</td>
   </tr>
   <tr>
-    <td><img src="docs/media/motion.webp" alt="Motion lab: a ball in a loop, next to a chart of its energy"><br>
-      <b>🎢 Motion lab</b><br>Draw tracks by hand, add balls, springs and pendulums, and let go. A chart shows how height turns into motion, spin and heat, and that nothing is ever lost.</td>
+    <td><img src="docs/media/motion.webp" alt="Motion lab: a weight pulls a block up a ramp over a pulley, with forces as arrows"><br>
+      <b>🎢 Motion lab</b><br>Draw tracks by hand, add balls, blocks, springs, pendulums and pulleys, and let go. Arrows show every force in newtons, a live graph draws speed and height, and a chart shows where the energy goes.</td>
     <td><img src="docs/media/waves.webp" alt="Wave tank: waves pass two gaps and make a striped pattern"><br>
       <b>🌊 Wave tank</b><br>Make waves, block them, bend them, and listen with the ear. Interference, the Doppler effect, sonic booms and resonance, from one equation.</td>
   </tr>
@@ -100,7 +100,7 @@ The engines are written from scratch and checked against textbook results:
 | Engineering lab | circuits, and light rays through real glass types | Ohm's law, Snell's law, focal lengths |
 | Sandbox | moving dots, heat, air pressure, reactions | melting and boiling points, density, reactivity, conservation of heat |
 | Accelerator | nuclear reactions and energies | published experiments |
-| Motion lab | rolling, collisions, springs, pendulums | 5/7 g on a slope, momentum, T = 2π√(l/g), conservation of energy |
+| Motion lab | rolling, sliding, collisions, springs, pendulums, pulleys | 5/7 g on a slope, friction μ·N, momentum, two weights on a pulley, T = 2π√(l/g), conservation of energy |
 | Wave tank | the wave equation on 57 600 points | speed, wavelength, Doppler formula, silent angles behind two gaps |
 | Ecosystem | every animal on its own | swings of hunters and prey, carrying capacity, selection, alloys, trade and eras |
 | Genetics lab | inheritance and the standard genetic code | 3 : 1, 9 : 3 : 3 : 1, codon table |
