@@ -27,6 +27,14 @@ const energy = (w) => { let E = 0; w.bodies.forEach((a, i) => { E += a.mass * (a
   const s = M.scene('moon'); s.px = px; M.run(s, 0.5, 1e5); assert.equal(s.bodies.length, 2, 'the Moon itself stays safe'); const big = M.scene('outer'); big.px = 33 / 260; M.run(big, 3, 1e5); assert.equal(big.bodies.length, 9, 'and so do planets whose pictures overlap');
 }
 
+{ // close to a black hole: no body ever gets faster than gravity allows, and planets are torn apart
+  let torn = 0; for (const kind of ['planet', 'asteroid', 'star', 'giant']) for (const miss of [0.0005, 0.003, 0.01, 0.03, 0.1, 0.3]) {
+    const w = M.createWorld(), h = M.add(w, M.fromKind('hole', 0, 0, 0, 0)), b = M.add(w, { ...M.fromKind(kind, 1, miss, -5, 0) }); h.mine = b.mine = false; const E = (q) => 0.5 * ((q.vx - h.vx) ** 2 + (q.vy - h.vy) ** 2) - M.G * (h.mass + q.mass) / Math.hypot(q.x - h.x, q.y - h.y), e0 = E(b);
+    for (let i = 0; i < 300; i++) { M.run(w, 0.001, 1e5); for (const q of w.bodies) if (q === b) { const d = Math.hypot(q.x - h.x, q.y - h.y); assert.ok(d < 1.6, `${kind} aimed ${miss} AU past the hole is thrown ${d.toFixed(1)} AU away`); } } if (w.bodies.includes(b)) assert.ok(Math.abs(E(b) / e0 - 1) < 0.03, `${kind} ${miss}: energy ${E(b) / e0}`); torn += w.hits.filter((q) => q.torn).length;
+  } assert.ok(torn >= 6, `torn ${torn}`);
+  const w = M.scene('inner'), mars = w.bodies.find((b) => b.name === 'Mars'), list = M.pulls(w, mars); assert.equal(list[0].o.name, 'Sun'); assert.ok(list[0].part > 0.999 && Math.abs(list.reduce((a, q) => a + q.part, 0) - 1) < 1e-9); M.setMass(w, mars, 0.3); assert.equal(mars.kind, 'star'); M.setMass(w, mars, M.EARTH); assert.equal(mars.kind, 'planet'); assert.ok(M.SCENES.every((s) => s.about));
+}
+
 /** Launch one body and watch it like the screen does. */
 function play(make, launches, years, check) {
   const w = make(), log = {}; for (const [kind, x, y, vx, vy] of launches) { const b = M.add(w, M.fromKind(kind, x, y, vx, vy)), c = M.centerOf(w, b); b.from = Math.hypot(x - c.x, y - c.y); b.speed = Math.hypot(vx - c.vx, vy - c.vy) * M.KMS; b.startEnergy = M.orbit(b, c).energy; b.star = c; }

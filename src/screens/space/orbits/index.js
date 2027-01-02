@@ -6,6 +6,7 @@ import { CHALLENGES, DISCOVERIES, FACTS, earned } from './content.js';
 const TRAIL = 700, LY = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(4));
 const years = (t) => (t === Infinity ? 'never comes back' : t < 2 ? `${Math.round(t * 365.25)} days` : `${t.toFixed(t < 20 ? 1 : 0)} years`);
 const perSecond = (r) => (r * 365.25 < 1.5 ? `${(r * 365.25 * 24).toFixed(0)} hours/s` : r < 0.9 ? `${(r * 365.25).toFixed(0)} days/s` : `${r.toFixed(1)} years/s`);
+const the = (b) => (/^(Sun|Moon|Comet|Black hole|Planet|Giant|Star|Asteroid)$/.test(b.name) ? `the ${b.name === 'Sun' || b.name === 'Moon' ? b.name : b.name.toLowerCase()}` : b.name);
 let lab = null, kept = null, leave = null;      // kept: what the player left behind, until they come back
 
 function mount(root, ctx, params = {}) {
@@ -21,7 +22,7 @@ function mount(root, ctx, params = {}) {
       areas: () => { areas = !areas; renderFoot(); if (areas && !picked) { const e = (b) => { const c = M.centerOf(w, b), o = c && M.orbit(b, c); return o?.bound ? o.e : -1; }; picked = w.bodies.filter((b) => e(b) >= 0).sort((a, b) => e(b) - e(a))[0] || null; side(true); } if (areas) lab.say('Every slice took the same time, and every slice has the same area.'); }, again: () => (lab.challenge ? lab.openChallenge(lab.challenge.id) : start(M.scene(sceneId), M.SCENES.find((s) => s.id === sceneId))),
       zoom: (v) => zoom(+v), follow: () => { follow = follow === picked ? null : picked; side(true); }, remove: () => { w.bodies = w.bodies.filter((b) => b !== picked); w.stamp++; if (follow === picked) follow = null; picked = null; side(true); },
     },
-    slide: { rate: (v) => { rate = 10 ** v; } },
+    slide: { rate: (v) => { rate = 10 ** v; }, mass: (v) => { if (picked && w.bodies.includes(picked)) { M.setMass(w, picked, 10 ** v); side(true); } } },
   });
 
   function start(world, s) {
@@ -36,7 +37,7 @@ function mount(root, ctx, params = {}) {
   }
   lab.listen(root, 'change', (e) => { if (e.target.matches('select')) { sceneId = e.target.value; start(M.scene(sceneId), M.SCENES.find((s) => s.id === sceneId)); } });
   function renderFoot() {
-    lab.foot(`<div class="row">${lab.button('pause', '', paused ? 'Play' : 'Pause', paused)}${lab.button('zoom', 0.8, '+', undefined, 'Closer (mouse wheel)')}${lab.button('zoom', 1.25, '−', undefined, 'Farther away (mouse wheel)')}${lab.button('areas', '', 'Equal areas', areas, 'Shade what the line to the star sweeps over in equal times')}</div>${lab.slider('rate', 'Time', -2.6, 1.3, 0.02, Math.log10(rate), (v) => perSecond(10 ** v))}`);
+    lab.foot(`<div class="row">${lab.button('pause', '', paused ? 'Play' : 'Pause', paused)}${lab.button('zoom', 0.8, '+', undefined, 'Closer (mouse wheel)')}${lab.button('zoom', 1.25, '−', undefined, 'Farther away (mouse wheel)')}${lab.button('areas', '', 'Equal areas', areas, 'Shade what the line to the star sweeps over in equal times')}</div>${lab.slider('rate', 'Time', -2.6, 1.3, 0.02, Math.log10(rate), (v) => perSecond(10 ** v))}${lab.slider('mass', 'Mass', -8, 1.7, 0.02, Math.log10(Math.max(1e-8, (picked && w.bodies.includes(picked) ? picked : w.bodies[0])?.mass || 1e-8)), (v) => (picked && w.bodies.includes(picked) ? heavy(10 ** v) : 'select a body')).replace('<input', picked && w.bodies.includes(picked) ? '<input' : '<input disabled')}`);
   }
   const scale = () => Math.min(lab.W, lab.H) / 2 / view * 0.92, X = (x) => lab.W / 2 + (x - cam[0]) * scale(), Y = (y) => lab.H / 2 - (y - cam[1]) * scale(), back = ([a, b]) => [(a - lab.W / 2) / scale() + cam[0], (lab.H / 2 - b) / scale() + cam[1]];
   function zoom(f, at) { const before = at && back(at); view = Math.max(0.001, Math.min(80, view * f)); if (at && !follow) { const now = back(at); cam = [cam[0] + before[0] - now[0], cam[1] + before[1] - now[1]]; } }
@@ -60,7 +61,7 @@ function mount(root, ctx, params = {}) {
   lab.listen(lab.canvas, 'pointermove', (e) => { const p = lab.pos(e); if (pan) cam = [pan.cam[0] - (p[0] - pan.p[0]) / scale(), pan.cam[1] + (p[1] - pan.p[1]) / scale()]; else if (drag) drag.to = p; });
   lab.listen(lab.canvas, 'pointerup', () => {
     pan = null; if (!drag) return; const { b, c, r, v } = shot(); drag = null;
-    if (w.bodies.length > 60) { lab.say('That is enough bodies for one system. Start again, or remove some.', 'bad'); return; }
+    if (w.bodies.filter((q) => !q.debris).length > 60) { lab.say('That is enough bodies for one system. Start again, or remove some.', 'bad'); return; }
     M.add(w, b); b.from = r; picked = w.bodies[w.bodies.length - 1]; Object.assign(picked, { from: r, speed: v * M.KMS, startEnergy: c ? M.orbit(picked, c).energy : 0, star: c }); ctx.sfx.place(); lab.say(''); side(true);
   });
   lab.listen(lab.canvas, 'pointercancel', () => { drag = pan = null; }); lab.listen(lab.canvas, 'contextmenu', (e) => e.preventDefault());
@@ -68,13 +69,15 @@ function mount(root, ctx, params = {}) {
   lab.listen(window, 'keydown', (e) => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); paused = !paused; renderFoot(); } else if (e.key === 'Delete' && picked) { w.bodies = w.bodies.filter((b) => b !== picked); w.stamp++; picked = follow = null; side(true); } });
 
   // ---------------------------------------------------------------- the panel
+  const heavy = (m) => { const many = (n, s) => `${n.toLocaleString('en-US')} ${s}${n === 1 ? '' : 's'}`, r = (x) => +x.toPrecision(3); return m > 0.05 ? many(r(m), 'Sun') : m > 1e-4 ? many(r(m / M.JUPITER), 'Jupiter') : m ? many(r(m / M.EARTH), 'Earth') : 'almost nothing'; };
+  let shown = null;
   function side(now) {
-    if (!now && ++age % 12) return;
+    if (!now && ++age % 12) return; const sel = picked && w.bodies.includes(picked) ? picked : null; if (sel !== shown) { shown = sel; renderFoot(); }
     if (drag) { const s = shot(); const f = s.v / s.round; lab.side(`<section><h3>Launch</h3><div class="ti">${M.KINDS[kind].name}</div><dl><dt>Distance</dt><dd>${LY(s.r)} AU</dd><dt>Speed</dt><dd>${(s.v * M.KMS).toFixed(2)} km/s</dd><dt>A circle needs</dt><dd>${(s.round * M.KMS).toFixed(2)} km/s</dd><dt>Escape needs</dt><dd>${(s.round * Math.SQRT2 * M.KMS).toFixed(2)} km/s</dd></dl><p>${f < 0.05 ? 'Without speed it falls straight in.' : f < 0.97 ? 'Too slow for a circle: it will dip closer.' : f < 1.03 ? 'Just right for a circle, if you aim sideways.' : f < Math.SQRT2 ? 'Faster than a circle: it will swing out farther.' : 'Fast enough to leave for good.'}</p></section>`); return; }
-    const b = picked && w.bodies.includes(picked) ? picked : null, c = b && M.centerOf(w, b), o = c && M.orbit(b, c), many = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`, heavy = (m) => (m > 0.05 ? many(+m.toFixed(2), 'Sun') : m > 1e-4 ? many(+(m / M.JUPITER).toFixed(2), 'Jupiter') : m ? many(+(m / M.EARTH).toFixed(3), 'Earth') : 'almost nothing');
+    const b = picked && w.bodies.includes(picked) ? picked : null, c = b && M.centerOf(w, b), o = c && M.orbit(b, c), who = b ? M.pulls(w, b).slice(0, 3) : [];
     lab.side(b ? `<section><h3>Selected</h3><div class="ti">${b.name}</div><dl><dt>Mass</dt><dd>${heavy(b.mass)}</dd>${o ? `<dt>Goes around</dt><dd>${c.name}</dd><dt>Distance</dt><dd>${LY(o.r)} AU</dd><dt>Speed</dt><dd>${(o.v * M.KMS).toFixed(2)} km/s</dd><dt>One round</dt><dd>${years(o.period)}</dd><dt>Nearest</dt><dd>${LY(o.near)} AU</dd><dt>Farthest</dt><dd>${o.bound ? `${LY(o.far)} AU` : 'no limit'}</dd><dt>Eccentricity</dt><dd>${o.e.toFixed(3)}</dd>` : ''}</dl>
-        ${o ? `<p>${!o.bound ? 'Faster than the escape speed.' : o.e < 0.05 ? 'Almost a circle.' : o.e < 0.5 ? 'An ellipse.' : 'A long, thin ellipse, like that of a comet.'}</p>` : ''}<div class="row">${lab.button('follow', '', 'Follow', follow === b)}${lab.button('remove', '', 'Remove')}</div></section>`
-      : `<section><h3>How it works</h3><p>Every body pulls on every other one. Drag to launch: the longer the arrow, the faster. The dotted line shows where it will go.</p><p>Click a body to see its orbit in numbers. Drag with the right mouse button to move the view, and turn the wheel to zoom.</p></section>`);
+        ${o ? `<p>${!o.bound ? 'Faster than the escape speed.' : o.e < 0.05 ? 'Almost a circle.' : o.e < 0.5 ? 'An ellipse.' : 'A long, thin ellipse, like that of a comet.'}</p>` : ''}<div class="row">${lab.button('follow', '', 'Follow', follow === b)}${lab.button('remove', '', 'Remove')}</div></section>${who.length ? `<section><h3>Why it moves like this</h3><p>${!o ? 'It is the heaviest body here, so the others hardly move it.' : o.bound && o.near * 149597870 < c.km + b.km ? `${b.name} falls almost straight toward ${the(c)}. It hardly moves sideways, so this time it will not miss.` : o.bound ? `${b.name} falls toward ${the(c)} all the time (<b style="color:#ff8a8a">red arrow</b>), but it also moves sideways (<b style="color:#7ee0a8">green arrow</b>), so it keeps missing.` : `${b.name} is too fast: ${the(c)} bends its path, but cannot bring it back.`}</p><dl>${who.map((q) => `<dt>Pull of ${the(q.o)}</dt><dd>${q.part > 0.9995 ? '100' : q.part < 0.001 ? 'below 0.1' : (q.part * 100).toFixed(1)}%</dd>`).join('')}</dl></section>` : ''}`
+      : `<section><h3>How it works</h3><p>Every body pulls on every other one. Drag to launch: the longer the arrow, the faster. The dotted line shows where it will go.</p><p>Click a body to see its orbit in numbers. Drag with the right mouse button to move the view, and turn the wheel to zoom.</p></section>${lab.challenge ? '' : `<section><h3>${M.SCENES.find((s) => s.id === sceneId).name}</h3><p>${M.SCENES.find((s) => s.id === sceneId).about}</p></section>`}`);
   }
 
   // ---------------------------------------------------------------- drawing
@@ -95,9 +98,13 @@ function mount(root, ctx, params = {}) {
       else if (b.kind === 'hole') { ball(g, x, y, b.size + 4, [255, 150, 60], 0, 0); ball(g, x, y, b.size, [0, 0, 0], 0, 0); }
       else { const s = M.centerOf(w, b), d = s ? Math.hypot(s.x - b.x, s.y - b.y) || 1 : 1; ball(g, x, y, b.size, b.rgb, s ? (s.x - b.x) / d : 0, s ? (b.y - s.y) / d : 0); if (b.name === 'Saturn') { g.fillStyle = '#c9b98a'; g.fillRect(Math.round(x) - b.size * 2, Math.round(y), b.size * 4, 2); } }
       if (b === picked) { g.strokeStyle = '#ffd166'; g.lineWidth = 2; const s = b.size + 6; g.strokeRect(Math.round(x) - s, Math.round(y) - s, 2 * s, 2 * s); }
-      if (!b.mine || b === picked) names.push([b, x, y + b.size + 15]);
+      if ((!b.mine && !b.debris) || b === picked) names.push([b, x, y + b.size + 15]);
     }
     { const free = []; for (const [b, x, below] of names.sort((p, q) => (q[0] === picked) - (p[0] === picked) || q[0].mass - p[0].mass)) { const half = b.name.length * 3.6 + 3, y = [below, below - 2 * b.size - 28].find((v) => !free.some(([a, c, h]) => Math.abs(c - v) < 14 && Math.abs(a - x) < h + half)); if (y === undefined) continue; free.push([x, y, half]); lab.text(b.name, x, y, { size: 12, color: b === picked ? '#ffd166' : '#aab3dc', back: false }); } }
+    if (picked && w.bodies.includes(picked) && !drag) {      // what moves it: speed in green, pull in red
+      const b = picked, c = M.centerOf(w, b), [ax, ay] = M.pull(w.bodies, b.x, b.y, b), f = Math.hypot(ax, ay), vx = b.vx - (c?.vx || 0), vy = b.vy - (c?.vy || 0), v = Math.hypot(vx, vy), arrow = (x, y, n, color) => { const l = Math.hypot(x, y) || 1, a = Math.atan2(-y, x), x0 = X(b.x) + x / l * (b.size + 8), y0 = Y(b.y) - y / l * (b.size + 8), x1 = x0 + x / l * n, y1 = y0 - y / l * n; g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); for (const q of [2.6, -2.6]) { g.moveTo(x1, y1); g.lineTo(x1 + Math.cos(a + q) * 8, y1 + Math.sin(a + q) * 8); } g.stroke(); };
+      if (c && f) { const o = M.orbit(b, c), round = Math.sqrt(M.G * (b.mass + c.mass) / o.r); arrow(ax, ay, 34, '#ff8a8a'); arrow(vx, vy, Math.min(90, 40 * v / round), '#7ee0a8'); }
+    }
     for (const f of flashes) { const q = (now - f.at) / 700; if (q < 1) { g.globalAlpha = 1 - q; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, d = 6 + q * 34 * (0.6 + 0.4 * (k % 3)); g.fillStyle = k % 2 ? '#ffd166' : '#ff7a3a'; g.fillRect(X(f.on?.x ?? f.x) + Math.cos(a) * d - 2, Y(f.on?.y ?? f.y) + Math.sin(a) * d - 2, 4, 4); } } } g.globalAlpha = 1; flashes = flashes.filter((f) => now - f.at < 700);
     if (drag) {
       const s = shot(), o = s.c && M.orbit(s.b, s.c), T = Math.min(60, lab.challenge?.ahead || (o ? (o.bound ? o.period * 1.02 : Math.sqrt(s.r ** 3 / s.c.mass) * 2) : 1)), path = aim(s, T);
@@ -111,7 +118,7 @@ function mount(root, ctx, params = {}) {
     lab.text(w.t < 3 ? `${Math.floor(w.t * 365.25)} days` : `${w.t.toFixed(1)} years`, 12, H - 18, { size: 13, align: 'left', color: '#aab3dc', back: false });
   }
   /** Something outside the picture: a small arrow on the edge. */
-  function edge(g, x, y, b) { if (b.kind === 'asteroid' && !b.mine) return; const a = Math.atan2(y - lab.H / 2, x - lab.W / 2), q = Math.min((lab.W / 2 - 12) / Math.abs(Math.cos(a) || 1e-9), (lab.H / 2 - 12) / Math.abs(Math.sin(a) || 1e-9)); g.fillStyle = `rgb(${b.rgb})`; g.fillRect(lab.W / 2 + Math.cos(a) * q - 3, lab.H / 2 + Math.sin(a) * q - 3, 6, 6); }
+  function edge(g, x, y, b) { if (b.debris || (b.kind === 'asteroid' && !b.mine)) return; const a = Math.atan2(y - lab.H / 2, x - lab.W / 2), q = Math.min((lab.W / 2 - 12) / Math.abs(Math.cos(a) || 1e-9), (lab.H / 2 - 12) / Math.abs(Math.sin(a) || 1e-9)); g.fillStyle = `rgb(${b.rgb})`; g.fillRect(lab.W / 2 + Math.cos(a) * q - 3, lab.H / 2 + Math.sin(a) * q - 3, 6, 6); }
   /** Kepler's second law: eight slices of one orbit that took the same time. */
   function sweep(g, b) {
     const c = M.centerOf(w, b), o = c && M.orbit(b, c); if (!o?.bound || o.e > 0.99) { return; }
@@ -125,7 +132,7 @@ function mount(root, ctx, params = {}) {
       w.px = 1 / scale(); M.run(w, dt * rate, 1500);
       for (const b of w.bodies) { const ref = M.centerOf(w, b), last = b.trail[b.trail.length - 1], q = [b.x, b.y, 0, 0]; if (follow && follow !== b) { q[2] = follow.x; q[3] = follow.y; } if (!last || Math.hypot(X(last[0]) - X(b.x), Y(last[1]) - Y(b.y)) > 2 || (ref && follow)) { b.trail.push(q); if (b.trail.length > TRAIL) b.trail.shift(); } }
       for (const b of w.bodies) if (b.mine && b.star && w.bodies.includes(b.star)) M.watch(w, log, b, b.star);
-      if (w.hits.length > hits) { for (const h of w.hits.slice(hits)) { flashes.push({ x: h.x, y: h.y, at: now, on: h.big }); if (h.small.mine || h.big.mine) lab.say(`${h.small.name} hit ${h.big.name === 'Sun' || h.big.name === 'Moon' ? `the ${h.big.name}` : h.big.name} at ${(h.speed * M.KMS).toFixed(1)} km/s.`, 'good'); } hits = w.hits.length; ctx.sfx.boom(); if (picked && !w.bodies.includes(picked)) { picked = null; side(true); } }
+      if (w.hits.length > hits) { for (const h of w.hits.slice(hits)) { flashes.push({ x: h.x, y: h.y, at: now, on: h.big }); if (h.torn) lab.say(`${h.small.name} is torn apart. The black hole pulls its near side much harder than its far side.`, 'good'); else if (h.small.mine || h.big.mine) lab.say(`${h.small.name} hit ${the(h.big)} at ${(h.speed * M.KMS).toFixed(1)} km/s.`, 'good'); } hits = w.hits.length; ctx.sfx.boom(); if (picked && !w.bodies.includes(picked)) { picked = null; side(true); } }
       for (const k of earned(w, log)) lab.discover(k);
       if (lab.challenge && !lab.over && lab.challenge.check(w, log) === 'won') lab.won();
     }

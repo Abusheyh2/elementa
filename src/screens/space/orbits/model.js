@@ -29,11 +29,11 @@ export function pull(bodies, x, y, skip) {
   return [ax, ay];
 }
 /** The longest step that still follows every close pass: a small share of the time a fall would take. */
-export function safeStep(bodies, max) {
+export function safeStep(bodies, max, ahead = 0) {      // ahead: years into the future
   let best = max;
   for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
     const a = bodies[i], b = bodies[j], m = a.mass + b.mass; if (!m) continue;
-    const r = Math.max(Math.hypot(a.x - b.x, a.y - b.y), (a.km + b.km) / AU_KM); best = Math.min(best, 0.012 * Math.sqrt(r * r * r / (G * m)) * 2 * Math.PI);
+    const r = Math.max(Math.hypot(a.x - b.x + (a.vx - b.vx) * ahead, a.y - b.y + (a.vy - b.vy) * ahead), (a.km + b.km) / AU_KM); best = Math.min(best, 0.012 * Math.sqrt(r * r * r / (G * m)) * 2 * Math.PI);
   }
   return Math.max(best, 1e-7);
 }
@@ -47,14 +47,23 @@ export function step(w, h) {
   w.t += h;
 }
 /** Move on by T years, in as many steps as needed but at most `limit`. Returns the time that really passed. */
+// A step has to fit its beginning and its end: then the errors on the way in and out cancel.
 export function run(w, T, limit = 4000) {
   let done = 0;
-  for (let n = 0; n < limit && done < T - 1e-12; n++) { const h = Math.min(T - done, safeStep(w.bodies, 0.02)); step(w, h); done += h; collide(w); }
+  for (let n = 0; n < limit && done < T - 1e-12; n++) { const h1 = safeStep(w.bodies, 0.02), h2 = safeStep(w.bodies, 0.02, h1), h = Math.min(T - done, (h1 + safeStep(w.bodies, 0.02, (h1 + h2) / 2)) / 2); step(w, h); done += h; collide(w); }
   return done;
+}
+const CATCH = 0.0015;      // AU. shortcut: a black hole catches everything this close, or the steps would have to get a million times smaller
+/** Closer than this to a black hole, a body is torn apart: its near side is pulled so much harder than its far side that its own gravity cannot hold it together (the Roche limit). */
+export const roche = (hole, b) => (hole.kind === 'hole' && b.mass && b.kind !== 'hole' ? 2.44 * b.km / AU_KM * Math.cbrt(hole.mass / b.mass) : 0);
+/** What is left of a torn body: pieces without mass, each a little faster or slower than the whole. */
+function tear(w, hole, b) {
+  const r = Math.max(0.004, Math.hypot(b.x - hole.x, b.y - hole.y)), old = w.bodies.filter((q) => q.debris); for (const q of old.slice(0, Math.max(0, old.length - 48))) w.bodies.splice(w.bodies.indexOf(q), 1);
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, s = Math.sqrt((i + 0.5) / 16), v = Math.hypot(b.vx - hole.vx, b.vy - hole.vy) * 0.14 * s; add(w, { name: `Piece of ${b.name}`, kind: 'asteroid', mass: 0, km: 20, rgb: b.rgb, size: 2, debris: true, x: b.x + Math.cos(a) * s * r * 0.12, y: b.y + Math.sin(a) * s * r * 0.12, vx: b.vx + Math.cos(a) * v, vy: b.vy + Math.sin(a) * v }); }
 }
 /** How close two bodies may come, in AU. Real planets are far smaller than their pictures, so for what the player launched, a hit is when the pictures touch.
  *  w.px: AU per point of the screen, set by the screen; without it (in tests) only the real sizes count. Stars are drawn much too big, so only their middle counts. */
-export const reach = (w, a, b) => { const seen = (q) => q.size * (q.kind === 'star' || q.kind === 'hole' ? 0.5 : 1), real = (a.km + b.km) / AU_KM; return w.px && (a.mine || b.mine) ? Math.max(real, w.px * (seen(a) + seen(b)) * 0.95) : real; };
+export const reach = (w, a, b) => { const seen = (q) => q.size * (q.kind === 'star' || q.kind === 'hole' ? 0.5 : 1), real = Math.max((a.km + b.km) / AU_KM, a.kind === 'hole' || b.kind === 'hole' ? CATCH : 0); return a.debris || b.debris ? real : w.px && (a.mine || b.mine) ? Math.max(real, w.px * (seen(a) + seen(b)) * 0.95) : real; };
 /** Smallest distance of two bodies on their way through the last step, so that nothing jumps through anything. */
 function nearest(a, b) {
   const x1 = a.x - b.x, y1 = a.y - b.y; if (a.ox === undefined || b.ox === undefined) return Math.hypot(x1, y1); const x0 = a.ox - b.ox, y0 = a.oy - b.oy, dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(x0 * dx + y0 * dy) / l)) : 0; return Math.hypot(x0 + dx * t, y0 + dy * t);
@@ -63,13 +72,20 @@ function nearest(a, b) {
 export function collide(w) {
   const B = w.bodies;
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-    const a = B[i], b = B[j]; if (nearest(a, b) > reach(w, a, b)) continue;
-    const [big, small] = a.mass > b.mass || (a.mass === b.mass && a.km >= b.km) ? [a, b] : [b, a], m = big.mass + small.mass;
-    w.hits.push({ x: small.mass ? small.x : big.x, y: small.mass ? small.y : big.y, t: w.t, big, small, speed: Math.hypot(a.vx - b.vx, a.vy - b.vy) });
+    const a = B[i], b = B[j]; if (nearest(a, b) > Math.max(reach(w, a, b), roche(a, b), roche(b, a))) continue;
+    const [big, small] = a.mass > b.mass || (a.mass === b.mass && a.km >= b.km) ? [a, b] : [b, a], m = big.mass + small.mass, torn = big.kind === 'hole' && small.kind !== 'hole' && small.mass > 0; if (small.debris || big.debris) { B.splice(B.indexOf(small.debris ? small : big), 1); collide(w); return; }
+    if (torn) tear(w, big, small); w.hits.push({ torn, x: small.mass ? small.x : big.x, y: small.mass ? small.y : big.y, t: w.t, big, small, speed: Math.hypot(a.vx - b.vx, a.vy - b.vy) });
     if (m) { big.vx = (big.vx * big.mass + small.vx * small.mass) / m; big.vy = (big.vy * big.mass + small.vy * small.mass) / m; big.x = (big.x * big.mass + small.x * small.mass) / m; big.y = (big.y * big.mass + small.y * small.mass) / m; }
     big.mass = m; big.km = Math.cbrt(big.km ** 3 + small.km ** 3); big.ox = big.oy = undefined; if (small.mine && big.mine && small.size > big.size) big.size = small.size; w.stamp = (w.stamp || 0) + 1; B.splice(B.indexOf(small), 1); collide(w); return;
   }
 }
+/** Give a body another mass. It gets the size of such a planet or star, and above 0.08 suns it starts to shine. */
+export function setMass(w, b, m) {
+  b.mass = m; w.stamp = (w.stamp || 0) + 1; if (b.kind === 'hole') return; const was = b.kind; b.own ||= b.rgb; b.kind = m >= 0.08 ? 'star' : m > 1e-4 ? 'giant' : 'planet'; b.km = b.kind === 'star' ? 696000 * m ** 0.8 : b.kind === 'giant' ? 70000 : 6371 * (m / EARTH) ** 0.28;
+  b.size = b.kind === 'star' ? Math.round(10 + Math.min(4, 2 * m)) : b.kind === 'giant' ? 9 : Math.max(3, Math.min(7, Math.round(5 + Math.log10(m / EARTH)))); if (was !== b.kind) b.rgb = b.kind === 'star' ? [255, 170, 90] : b.own;
+}
+/** Who pulls on b, and how much of the whole pull that is (0 to 1), the strongest first. */
+export function pulls(w, b) { const list = w.bodies.filter((o) => o !== b && o.mass).map((o) => ({ o, f: o.mass / ((o.x - b.x) ** 2 + (o.y - b.y) ** 2) })), all = list.reduce((a, q) => a + q.f, 0); return list.map((q) => ({ ...q, part: q.f / all })).sort((a, c) => c.f - a.f); }
 /** The body that pulls the hardest at this place. */
 export function centerOf(w, b) { let best = null, f = 0; for (const o of w.bodies) { if (o === b || !(o.mass > b.mass)) continue; const q = o.mass / ((o.x - b.x) ** 2 + (o.y - b.y) ** 2); if (q > f) { f = q; best = o; } } return best; }
 /** Shape of the orbit of b around c: e < 1 is an ellipse (e = 0 a circle), e >= 1 never comes back. period in years, near / far in AU. */
@@ -96,13 +112,13 @@ const around = (w, c, name, a, e, mass, km, rgb, size, angle = 0) => {      // s
 function settle(w) { let m = 0, px = 0, py = 0; for (const b of w.bodies) { m += b.mass; px += b.vx * b.mass; py += b.vy * b.mass; } for (const b of w.bodies) { b.vx -= px / m; b.vy -= py / m; } return w; }
 const planets = (w, sun, from, to) => PLANETS.slice(from, to).forEach(([n, a, e, m, km, rgb, size], i) => around(w, sun, n, a, e, m * EARTH, km, rgb, size, 0.9 + i * 2.1));
 export const SCENES = [
-  { id: 'inner', name: 'Inner planets', note: 'Mercury, Venus, Earth and Mars', view: 2, rate: 0.12, make(w) { const s = add(w, { ...SUN }); planets(w, s, 0, 4); } },
-  { id: 'outer', name: 'Whole solar system', note: 'All eight planets', view: 33, rate: 4, make(w) { const s = add(w, { ...SUN }); planets(w, s, 0, 8); } },
-  { id: 'empty', name: 'A lonely star', note: 'Build your own system', view: 2.4, rate: 0.25, make(w) { add(w, { ...SUN }); } },
-  { id: 'comet', name: 'Comet', note: 'A long, thin orbit like that of Halley', view: 20, rate: 3, make(w) { const s = add(w, { ...SUN }); planets(w, s, 4, 6); Object.assign(around(w, s, 'Comet', 17.8, 0.967, 0, 6, [170, 225, 255], 4, 2.6), { comet: true }); } },
-  { id: 'moon', name: 'Earth and Moon', note: 'The same rules, much closer', view: 0.0042, rate: 0.03, make(w) { const e = add(w, { name: 'Earth', kind: 'planet', mass: EARTH, km: 6371, rgb: [95, 165, 255], size: 14 }); around(w, e, 'Moon', 0.00257, 0.055, EARTH * 0.0123, 1737, [200, 200, 205], 6); } },
-  { id: 'binary', name: 'Two suns', note: 'A planet with two sunsets', view: 3.2, rate: 0.4, make(w) { const a = add(w, { ...SUN, name: 'Star A', mass: 0.9, x: -0.15 }), b = add(w, { ...SUN, name: 'Star B', mass: 0.9, x: 0.15, rgb: [255, 150, 90], size: 11 }), v = Math.sqrt(G * 0.9 / 0.3 / 2); a.vy = -v; b.vy = v; add(w, { ...fromKind('planet', 1.6, 0, 0, Math.sqrt(G * 1.8 / 1.6)), mine: false }); } },
-  { id: 'eight', name: 'Figure eight', note: 'Three stars chasing each other. Found in 1993', view: 1.6, rate: 0.35, make(w) { const k = Math.sqrt(G), p = [[0.97000436, -0.24308753], [-0.97000436, 0.24308753], [0, 0]], v = [[0.466203685, 0.43236573], [0.466203685, 0.43236573], [-0.93240737, -0.86473146]]; p.forEach((q, i) => add(w, { ...SUN, name: `Star ${i + 1}`, x: q[0], y: q[1], vx: v[i][0] * k, vy: v[i][1] * k, km: 300000, size: 9, rgb: [[255, 210, 90], [255, 140, 90], [150, 200, 255]][i] })); } },
+  { id: 'inner', name: 'Inner planets', note: 'Mercury, Venus, Earth and Mars', about: 'The Sun holds 99.9% of all the mass here, so everybody else falls toward it. The closer a planet is, the stronger the pull, and the faster it has to run to keep missing the Sun. That is why Mercury overtakes everybody.', view: 2, rate: 0.12, make(w) { const s = add(w, { ...SUN }); planets(w, s, 0, 4); } },
+  { id: 'outer', name: 'Whole solar system', note: 'All eight planets', about: 'Neptune is 30 times farther away than Earth. The pull there is 900 times weaker, so Neptune needs only 5 km/s, and one round takes 165 years. Speed up time to see it move at all.', view: 33, rate: 4, make(w) { const s = add(w, { ...SUN }); planets(w, s, 0, 8); } },
+  { id: 'empty', name: 'A lonely star', note: 'Build your own system', about: 'One star and nothing else. Whatever you launch sideways falls around it: slowly means a dip toward the star, fast means a wide swing, and above the escape speed it never comes back.', view: 2.4, rate: 0.25, make(w) { add(w, { ...SUN }); } },
+  { id: 'comet', name: 'Comet', note: 'A long, thin orbit like that of Halley', about: 'Far out the comet creeps, near the Sun it races. While it falls, height turns into speed, and on the way out speed turns back into height, like on a swing. The tail always points away from the Sun, because sunlight and the solar wind push it.', view: 20, rate: 3, make(w) { const s = add(w, { ...SUN }); planets(w, s, 4, 6); Object.assign(around(w, s, 'Comet', 17.8, 0.967, 0, 6, [170, 225, 255], 4, 2.6), { comet: true }); } },
+  { id: 'moon', name: 'Earth and Moon', note: 'The same rules, much closer', about: 'The Moon falls toward Earth just like an apple does. It also moves sideways at 1 km/s, so Earth curves away below it as fast as it falls. Earth is pulled, too: both go around a point inside Earth.', view: 0.0042, rate: 0.03, make(w) { const e = add(w, { name: 'Earth', kind: 'planet', mass: EARTH, km: 6371, rgb: [95, 165, 255], size: 14 }); around(w, e, 'Moon', 0.00257, 0.055, EARTH * 0.0123, 1737, [200, 200, 205], 6); } },
+  { id: 'binary', name: 'Two suns', note: 'A planet with two sunsets', about: 'Two stars of the same mass circle a point halfway between them. From far away they pull almost like one star, so a planet can go around both. Too close, and their changing pull throws it out.', view: 3.2, rate: 0.4, make(w) { const a = add(w, { ...SUN, name: 'Star A', mass: 0.9, x: -0.15 }), b = add(w, { ...SUN, name: 'Star B', mass: 0.9, x: 0.15, rgb: [255, 150, 90], size: 11 }), v = Math.sqrt(G * 0.9 / 0.3 / 2); a.vy = -v; b.vy = v; add(w, { ...fromKind('planet', 1.6, 0, 0, Math.sqrt(G * 1.8 / 1.6)), mine: false }); } },
+  { id: 'eight', name: 'Figure eight', note: 'Three stars chasing each other. Found in 1993', about: 'Three bodies usually end in chaos: the smallest change decides who gets thrown out. This path is a rare exception. All three stars have the same mass, and the pull of the other two always bends each star onto the same figure eight. Launch a planet into it, and watch how long it lasts.', view: 1.6, rate: 0.35, make(w) { const k = Math.sqrt(G), p = [[0.97000436, -0.24308753], [-0.97000436, 0.24308753], [0, 0]], v = [[0.466203685, 0.43236573], [0.466203685, 0.43236573], [-0.93240737, -0.86473146]]; p.forEach((q, i) => add(w, { ...SUN, name: `Star ${i + 1}`, x: q[0], y: q[1], vx: v[i][0] * k, vy: v[i][1] * k, km: 300000, size: 9, rgb: [[255, 210, 90], [255, 140, 90], [150, 200, 255]][i] })); } },
 ];
 export function scene(id) { const w = createWorld(), s = SCENES.find((x) => x.id === id) || SCENES[0]; s.make(w); return settle(w); }
 
