@@ -1,5 +1,5 @@
 // Advanced: questions that look terrible, and the one idea that makes each of them easy. Same form as basics.js.
-import { C, mix, ease } from './stage.js';
+import { C, mix, ease, tint } from './stage.js';
 
 // ---------------------------------------------------------------- the bee between two trains
 /** Where the bee is after h hours, in km from the left train's start, and every point where it turned. */
@@ -146,4 +146,109 @@ const worst = {
   },
 };
 
-export const ADVANCED = [bee, mice, target, slide, worst];
+// ---------------------------------------------------------------- the siren
+/** Rings of sound: one starts every `every` seconds where the source is, and grows with speed c. */
+const rings = (S, s, where, c, every, o) => { for (let n = Math.max(0, Math.ceil((s - 1500 / c) / every)); n * every <= s; n++) { const r = c * (s - n * every); S.circle(...where(n * every), r, { color: C.blue, w: 3, ...o, a: (o?.a ?? 1) * Math.max(0, 0.9 - r / 1700) }); } };
+const ambulance = (S, x, y, a = 1) => { S.rect(x - 62, y - 62, 124, 50, { fill: C.ink, a }); S.rect(x + 20, y - 54, 32, 18, { fill: C.blue, a }); S.rect(x - 30, y - 50, 8, 26, { fill: C.red, a }); S.rect(x - 39, y - 41, 26, 8, { fill: C.red, a }); S.rect(x - 8, y - 74, 20, 12, { fill: C.blue, a }); for (const d of [-36, 36]) S.circle(x + d, y - 10, 12, { fill: C.dim, a }); };
+const siren = {
+  id: 'siren', title: 'The siren that changes its tone', lead: 'Do not ask the ear, count the waves', cover: 2,
+  beats: [
+    { say: 'An ambulance drives past you. First the siren sounds higher, and then suddenly lower. Who changes the tone?', secs: 8 },
+    { say: 'Not the siren. It always makes the same tone: 500 waves in every second. Standing still, it sends them out evenly in all directions.', secs: 9.5 },
+    { say: 'But when it drives, every new wave starts a little farther ahead. In front the waves get squeezed together. Behind, they get stretched.', secs: 9.5 },
+    { say: 'How much higher does it sound? Do not think about ears. Just take one single second, and count the waves.', secs: 7 },
+    { say: 'In this second, the first wave runs 340 meters. The ambulance follows it, 34 meters far.', secs: 7.5 },
+    { say: 'So 500 waves have to share the 306 meters between them.', secs: 6 },
+    { say: 'But they still run past you with 340 meters per second. So you hear 556 waves in a second, instead of 500. That is the higher tone.', secs: 9.5 },
+    { say: 'And what happens if something flies exactly as fast as its own sound?', ask: { options: ['All its waves pile up at its nose', 'Its sound disappears', 'It sounds completely normal'], right: 0 } },
+    { say: 'All the waves pile up into one wall. And if it flies even faster, it drags this wall along like a wedge. When the wedge passes you, you hear a bang.', secs: 11 },
+    { say: 'The idea: if something changes on its way, do not follow it. Count how many there are, and how much room they have.' },
+  ],
+  facts: () => { const c = 340, v = 34, f = 500, hear = (way) => { const at = (n) => n / f + Math.abs(2000 * way - v * n / f) / c; return 1000 / (at(1000) - at(0)); }; return [['room in front', c - v, 306], ['tone in front, waves followed one by one', hear(1), 556, 1e-3], ['tone behind', hear(-1), 500 / 1.1, 1e-6], ['half the angle of the wedge at 1.6 times the speed of sound', Math.asin(1 / 1.6), 0.675, 1e-2]]; },
+  next: { label: 'Drive a source through the Wave tank', go: 'physics/waves', params: {} },
+  draw(S, k) {
+    const gy = 560, ear = [800, 760], count = k.b >= 3 && k.b < 7;
+    if (k.b === 0) { const s = k.local, x = (t) => 60 + t * 190; S.line(60, gy, 1540, gy, { color: C.edge, w: 5 }); rings(S, s, (t) => [x(t), gy - 40], 340, 0.3); ambulance(S, x(s), gy); person(S, ...ear); S.text('higher', 1010, 740, { size: 50, color: C.orange, a: k.on(0, 1, 1) * (1 - ease((s - 4.2) / 0.5)) }); S.text('lower', 1010, 740, { size: 50, color: C.purple, a: k.on(0, 1, 5) }); }
+    if (k.b === 1) { rings(S, k.local, () => [800, 420], 170, 0.45); ambulance(S, 800, 460); S.text('500 waves per second', 800, 840, { size: 42, color: C.blue, a: k.on(1, 2, 3) }); }
+    if (k.b === 2) { const x = (t) => 420 + t * 66; rings(S, k.local, (t) => [x(t), 420], 170, 0.45); ambulance(S, x(k.local), 460); S.text('stretched', 190, 840, { size: 42, color: C.purple, a: k.on(2, 3, 5.5) }); S.text('squeezed', 1400, 840, { size: 42, color: C.orange, a: k.on(2, 3, 3.5) }); S.text('(drawn much faster than a real ambulance)', 800, 840, { size: 28, color: C.dim, a: k.on(2, 3, 1) }); }
+    if (count) {
+      const X = (m) => 160 + m * 3.5, p = k.b === 3 ? 0 : k.p(4, 3.2, 1.2), a = k.on(3), n = 34, y = 400; S.line(X(0) - 40, y + 10, X(340) + 70, y + 10, { color: C.edge, w: 5, a }); S.text('one second', 800, 200, { size: 54, color: C.yellow, a: k.on(3, 4, 3) });
+      for (let i = 0; i < n; i++) { const start = 34 * i / n, now = start + 340 * (p - i / n); if (p > 0 && i / n <= p) S.line(X(now), y - 150, X(now), y - 74, { color: C.blue, w: 5, a }); } ambulance(S, X(34 * p) - 62, y + 10, a);
+      const d = (m0, m1, yy, text, color, q) => { if (q < 0.004) return; S.line(X(m0), yy, X(m1), yy, { color, w: 5, a: q }); for (const m of [m0, m1]) S.line(X(m), yy - 12, X(m), yy + 12, { color, w: 4, a: q }); S.text(text, X((m0 + m1) / 2), yy + 48, { size: 38, color, a: q }); }; d(0, 340, 560, '340 m', C.blue, k.on(4, 99, 4)); d(0, 34, 470, '34 m', C.orange, k.on(4, 99, 5)); d(34, 340, 470, '500 waves in 306 m', C.yellow, k.on(5, 99, 0.6));
+      S.tex('f = 500 · \\frac{\\c{blue}{340}}{\\c{yellow}{306}} = 556\\text{ per second}', 800, 750, { size: 60, a: k.on(6), p: k.p(6, 1.8, 2.5) });
+    }
+    if (k.b >= 7) { const late = k.b === 8 && k.local > 5, s = k.b === 7 ? 0.01 : k.b === 9 ? 5 : late ? Math.min(5, (k.local - 5) * 0.85) : k.local, m = late || k.b === 9 ? 1.6 : 1, x = (t) => 260 + t * 150 * m, q = (t) => [x(t), 430]; rings(S, s, q, 150, 0.35); const nose = x(s); if (m > 1) { const A = Math.asin(1 / m), l = 900; for (const e of [1, -1]) S.line(nose, 430, nose - l * Math.cos(A), 430 + e * l * Math.sin(A), { color: C.yellow, w: 7, a: Math.min(1, s) }); } else S.line(nose, 430 - 300 * Math.min(1, s / 4), nose, 430 + 300 * Math.min(1, s / 4), { color: C.yellow, w: 8, a: Math.min(1, s / 2) }); S.path([[nose, 430], [nose - 46, 418], [nose - 70, 372], [nose - 92, 372], [nose - 84, 418], [nose - 130, 422], [nose - 130, 438], [nose - 84, 442], [nose - 92, 488], [nose - 70, 488], [nose - 46, 442], [nose, 430]], { fill: C.ink, w: 0 }); S.text(m > 1 ? 'faster than sound' : 'as fast as sound', 1350, 830, { size: 44, color: C.yellow, a: k.on(7) }); }
+  },
+};
+const person = (S, x, y) => { S.circle(x, y - 46, 26, { fill: C.orange }); S.path([[x - 44, y + 50], [x - 34, y - 8], [x + 34, y - 8], [x + 44, y + 50]], { fill: C.orange, w: 0 }); };
+
+// ---------------------------------------------------------------- the endless ladder
+const step1 = (n) => { let r = 2; for (let i = 1; i < n; i++) r = 1 + r / (1 + r); return r; }, GOLD = (1 + Math.sqrt(5)) / 2;
+const zig = (S, x0, y0, x1, y1, o = {}) => { const P = [[x0, y0]], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); for (let i = 0; i < 8; i++) { const f = 0.25 + 0.5 * (i + 0.5) / 8, q = i % 2 ? 15 : -15; P.push([x0 + dx * f - dy / l * q, y0 + dy * f + dx / l * q]); } P.splice(1, 0, [x0 + dx * 0.25, y0 + dy * 0.25]); S.path([...P, [x0 + dx * 0.75, y0 + dy * 0.75], [x1, y1]], { w: 5, color: C.ink, ...o }); };
+const ladder = {
+  id: 'ladder', title: 'The endless ladder', lead: 'How to calculate something that never stops', cover: 3,
+  beats: [
+    { say: 'This is a ladder of resistors. Each one has one ohm. And the ladder goes on for ever. What resistance do you measure at the front?', secs: 9.5 },
+    { say: 'The hard way: take one step, then two, then three, and calculate again every time. The numbers settle down somewhere. But where exactly?', secs: 9.5 },
+    { say: 'Now the nice way. Cover the first step with your hand. What do you still see?', ask: { options: ['A shorter ladder', 'Exactly the same ladder', 'Half a ladder'], right: 1 } },
+    { say: 'Exactly the same ladder! It is endless, and if you take one step away, it is still endless.', secs: 7.5 },
+    { say: 'So the rest must have the same resistance as the whole. We call it x. And we put one single resistor x in its place.', secs: 9 },
+    { say: 'Now the circuit is tiny. First one ohm. Then one ohm and x, side by side. And all of it together has to be x again.', secs: 9.5 },
+    { say: 'So x squared is x plus one. And the solution is 1.618. That is the golden ratio!', secs: 8.5 },
+    { say: 'You find this number in the pentagon and in sunflowers. And here it hides in a pile of equal resistors.', secs: 7.5 },
+    { say: 'The idea: if something never ends, look for a copy of it inside itself.' },
+  ],
+  facts: () => [['one step', step1(1), 2], ['two steps', step1(2), 1.667, 1e-3], ['three steps', step1(3), 1.625], ['four steps', step1(4), 1.619, 1e-3], ['a very long ladder', step1(60), GOLD], ['x = 1 + x / (1 + x)', 1 + GOLD / (1 + GOLD), GOLD], ['golden ratio', GOLD, 1.618, 1e-3]],
+  next: { label: 'Build circuits in the Engineering lab', go: 'physics/lab', params: {} },
+  draw(S, k) {
+    const top = 260, bot = 500, x0 = 170, w = 200, X = (i) => x0 + i * w, small = k.p(4, 1.4, 3.6), rest = 1 - small, n = 6, lit = k.b === 1 ? Math.min(4, Math.floor(Math.max(0, k.local - 0.8) / 1.7) + 1) : 99, hand = k.on(2, 4);
+    for (let i = 0; i < n; i++) { const a = (i === 0 ? 1 - 0.85 * hand : rest) * (i >= lit ? 0.2 : 1); zig(S, X(i), top, X(i + 1), top, { a }); zig(S, X(i + 1), top, X(i + 1), bot, { a }); S.line(X(i), bot, X(i + 1), bot, { w: 5, a }); for (const y of [top, bot]) S.circle(X(i + 1), y, 8, { fill: C.ink, a }); if (i === 0) { S.text('1 Ω', X(0.5), top - 34, { size: 34, color: C.dim, a }); S.text('1 Ω', X(1) - 52, (top + bot) / 2 + 12, { size: 34, color: C.dim, a }); } }
+    S.text('…', X(n) + 60, (top + bot) / 2 + 10, { size: 90, a: rest * (k.b === 1 ? 0.2 : 1) }); for (const y of [top, bot]) S.circle(X(0), y, 13, { color: C.yellow, w: 5, fill: C.bg }); S.text('?', X(0) - 60, (top + bot) / 2 + 26, { size: 76, color: C.yellow, a: k.on(0, 4, 5) });
+    const box = k.on(3); if (box > 0.004) { const r = mix(1500, 740, small); S.path([[X(1) + 34, top - 70], [r, top - 70], [r, bot + 50], [X(1) + 34, bot + 50], [X(1) + 34, top - 70]], { color: C.green, w: 5, dash: [16, 12], a: box * (1 - k.p(5, 0.6)), p: k.p(3, 2, 0.8) }); } S.text('the same ladder again', 950, bot + 112, { size: 42, color: C.green, a: k.on(3, 4, 2.5) });
+    if (small > 0) { const xr = 620; S.line(X(1), top, xr, top, { w: 5, a: small }); S.line(X(1), bot, xr, bot, { w: 5, a: small }); zig(S, xr, top, xr, bot, { a: small, color: C.green, w: 7 }); S.tex('x', xr + 56, (top + bot) / 2 + 16, { size: 60, color: C.green, a: small }); S.tex('x', X(0) - 60, (top + bot) / 2 + 16, { size: 60, color: C.green, a: k.on(5) }); }
+    [1, 2, 3, 4].forEach((s, i) => { const a = k.b === 1 && lit > i ? 1 : 0; S.text(`${s} ${s > 1 ? 'steps' : 'step'}`, 350 + i * 300, 650, { size: 34, color: C.dim, a }); S.text(`${[2, 1.667, 1.625, 1.619][i]} Ω`, 350 + i * 300, 710, { size: 46, color: i === 3 ? C.yellow : C.ink, a }); });
+    S.tex('\\c{green}{x} = 1 + \\frac{1·\\c{green}{x}}{1 + \\c{green}{x}}', 1130, 300, { size: 64, a: k.on(5), p: k.p(5, 2, 2.5) }); S.tex('\\c{green}{x}^{2} = \\c{green}{x} + 1', 1130, 470, { size: 64, a: k.on(6), p: k.p(6, 1.2, 0.6) }); S.tex('\\c{green}{x} = \\frac{1 + \\sqrt{5}}{2} = 1.618…', 1130, 640, { size: 64, a: k.on(6), p: k.p(6, 1.6, 2.8), box: C.yellow });
+    const a = k.on(7); if (a > 0.004) { const c = [300, 720], R = 130, P = Array.from({ length: 5 }, (_, i) => [c[0] + R * Math.sin(i * 1.25664), c[1] - R * Math.cos(i * 1.25664)]); S.path([...P, P[0]], { color: C.blue, w: 5, a }); S.line(...P[1], ...P[4], { color: C.yellow, w: 6, a }); S.line(...P[2], ...P[3], { color: C.blue, w: 9, a }); S.text('1.618', c[0], P[1][1] - 14, { size: 32, color: C.yellow, a }); S.text('1', c[0], P[2][1] - 16, { size: 32, color: C.blue, a }); for (let i = 0; i < 150; i++) { const r = 9.6 * Math.sqrt(i), q = i * 2.399963; S.circle(590 + 1.05 * r * Math.cos(q), 725 + 1.05 * r * Math.sin(q), 4, { fill: i % 2 ? C.yellow : C.orange, a: a * 0.9 }); } }
+  },
+};
+
+// ---------------------------------------------------------------- hotter than half
+/** Two streams in n small parts each pass each other; every meeting ends at the same temperature. Mean of both in the end. */
+const pass = (n) => { const hot = Array(n).fill(100); let cold = 0; for (let j = 0; j < n; j++) { let c = 0; for (let i = n - 1; i >= 0; i--) { const m = (hot[n - 1 - i] + c) / 2; hot[n - 1 - i] = c = m; } cold += c; } return [cold / n, hot.reduce((a, b) => a + b, 0) / n]; };
+const warm = (T) => tint('#3f7fe0', '#ff6a3d', T / 100);
+const water = (S, x, y, liters, T, a = 1, name = '') => { const w = 220 * liters; if (a < 0.004) return; S.rect(x - w / 2, y - 200, w, 200, { fill: warm(T), a }); S.path([[x - w / 2, y - 230], [x - w / 2, y], [x + w / 2, y], [x + w / 2, y - 230]], { color: C.ink, w: 5, a }); S.text(`${Math.round(T)}°`, x, y - 84, { size: liters < 1 ? 36 : 52, a }); if (name) S.text(name, x, y + 48, { size: 32, color: C.dim, a }); };
+const swap = {
+  id: 'swap', title: 'Hotter than half', lead: 'Can cold water end up hotter than the hot water?', cover: 5,
+  beats: [
+    { say: 'Here is one liter of hot water with 100 degrees, and one liter of cold water with 0 degrees. The hot one shall warm the cold one, but we must not mix them.', secs: 10 },
+    { say: 'If we put them side by side and wait, both end at 50 degrees. Can the cold water get even warmer, without any extra heat?', ask: { options: ['No, 50 degrees is the limit', 'Yes, with a trick'], right: 1 } },
+    { say: 'Yes! First, we pour the hot water into two cups, half a liter each.', secs: 6 },
+    { say: 'The cold water meets only the first cup. Together they reach 33 degrees. Then we put this cup away.', secs: 8 },
+    { say: 'Now it meets the second cup, which still has 100 degrees. Together they reach 56 degrees!', secs: 8 },
+    { say: 'And the hot water? We pour its two cups together: 44 degrees. So the cold water is now hotter than the hot one!', secs: 8.5 },
+    { say: 'Is this allowed? Yes. In every step, heat only flowed from hot to cold. And nothing was lost: 56 and 44 make 100.', secs: 8.5 },
+    { say: 'Now split both of them into very many small parts, and let them stream past each other. Then they swap their temperatures almost completely.', secs: 9.5 },
+    { say: 'Ducks do this in their legs. Warm blood on its way down heats the cold blood coming up. So a duck can stand on ice, and hardly loses any heat.', secs: 10 },
+    { say: 'The idea: do not use up everything at once. In small steps, and in the right order, you get much more out of it.' },
+  ],
+  facts: () => { const a = 100 * 0.5 / 1.5, b = (a + 50) / 1.5; return [['after the first cup', a, 33.33, 1e-3], ['after the second cup', b, 55.56, 1e-3], ['both cups together', (a + b) / 2, 44.44, 1e-3], ['nothing is lost', b + (a + b) / 2, 100], ['many small parts: cold water ends above 90', pass(100)[0] > 90 ? 1 : 0, 1], ['many small parts: nothing is lost', pass(100)[0] + pass(100)[1], 100]]; },
+  next: { label: 'Play with heat in the Sandbox', go: 'chem/sandbox', params: {} },
+  draw(S, k) {
+    const y = 540, one = 100 / 3, two = (one + 50) / 1.5;
+    if (k.b < 2) { const c = k.p(1, 1), q = k.p(1, 2.4, 1); water(S, mix(520, 689, c), y, 1, mix(100, 50, q), 1, 'hot water'); water(S, mix(1080, 911, c), y, 1, mix(0, 50, q), 1, 'cold water'); S.text('1 liter', 520, 660, { size: 36, color: C.dim, a: k.on(0, 1, 1.5) }); S.text('1 liter', 1080, 660, { size: 36, color: C.dim, a: k.on(0, 1, 1.5) }); }
+    else if (k.b < 7 || k.b === 9) {
+      const last = k.b === 9, split = last ? 1 : k.p(2, 1.4, 1.5), c1 = last ? 1 : k.p(3, 1, 0.4), q1 = last ? 1 : k.p(3, 2, 1.4), off = last ? 1 : k.p(3, 1, 5.6), c2 = last ? 1 : k.p(4, 1, 0.4), q2 = last ? 1 : k.p(4, 2, 1.4), join = last ? 1 : k.p(5, 1.2, 0.8), T = mix(mix(0, one, q1), two, q2), xc = 460;
+      water(S, xc, y, 1, T, 1, 'cold water'); if (split < 1) water(S, 1100, y, 1, 100, 1 - split); const hx = xc + 110 + 55 + 4, A = [mix(mix(1000, hx, c1), 1320, off), y + 260 * Math.sin(Math.PI * off)], B = [mix(1160, hx, c2), y]; if (join < 1) { water(S, mix(A[0], 1155, join), A[1], 0.5, mix(100, one, q1), split * (1 - join)); water(S, mix(B[0], 1045, join), B[1], 0.5, mix(100, two, q2), split * (1 - join)); } water(S, 1100, y, 1, (one + two) / 2, join, 'hot water');
+      S.tex('56 + 44 = 100', 780, 720, { size: 64, a: k.on(6, 7), p: k.p(6, 1.4, 4) }); S.text('warmer than half', 780, 720, { size: 48, color: C.yellow, a: k.on(4, 6, 4) });
+    } else if (k.b === 7) {
+      const n = 40, x0 = 260, w = 1080 / n, s = k.local * 1.6, a = k.on(7); [[300, 1], [400, -1]].forEach(([py, d]) => { for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; S.rect(x0 + i * w, py, w + 1, 76, { fill: warm(d > 0 ? 97 - 94 * f + 1.5 : 94 - 94 * f), a }); } for (let i = 0; i < 9; i++) { const f = ((i + d * s * 0.5) / 9 % 1 + 1) % 1, x = x0 + 1080 * f; if (f > 0.03 && f < 0.97) S.arrow(x - d * 22, py + 38, x + d * 22, py + 38, { color: C.ink, w: 5, a: a * 0.7 }); } });
+      S.text('100°', 190, 352, { size: 44, color: C.orange, a }); S.text('cooled down', 1462, 352, { size: 32, color: C.blue, a }); S.text('0°', 1400, 452, { size: 44, color: C.blue, a }); S.text('warmed up', 160, 452, { size: 32, color: C.orange, a }); S.text('hot', 800, 270, { size: 40, color: C.dim, a }); S.text('cold', 800, 530, { size: 40, color: C.dim, a });
+    } else {
+      const a = k.on(8), s = k.local; S.path(Array.from({ length: 40 }, (_, i) => { const q = i / 39 * 2 * Math.PI; return [560 + 250 * Math.cos(q) * (Math.cos(q) < 0 ? 1.12 : 1), 250 + 130 * Math.sin(q)]; }), { fill: '#c9a35f', w: 0, a }); S.circle(810, 130, 76, { fill: '#3f8f5f', a }); S.path([[872, 108], [960, 138], [872, 158]], { fill: C.orange, w: 0, a }); S.circle(832, 112, 9, { fill: C.bg, a }); S.rect(520, 375, 84, 330, { fill: '#e08a3c', fa: 0.35, a }); S.path([[520, 705], [660, 705], [604, 670], [520, 670]], { fill: '#e08a3c', fa: 0.5, w: 0, a }); S.rect(200, 708, 760, 34, { fill: '#bfe6ff', a }); S.text('ice', 300, 790, { size: 36, color: C.blue, a });
+      // the leg, large
+      const X = 1180, y0 = 190, h = 500, n = 30; S.line(606, 380, X - 70, y0, { color: C.dim, w: 2, a }); S.line(606, 700, X - 70, y0 + h, { color: C.dim, w: 2, a }); [[0, 1], [110, -1]].forEach(([dx, d]) => { for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; S.rect(X - 60 + dx, y0 + i * h / n, 90, h / n + 1, { fill: warm(d > 0 ? 96 - 90 * f : 92 - 90 * f), a }); } for (let i = 0; i < 5; i++) { const f = ((i + d * s * 0.5) / 5 % 1 + 1) % 1; if (f > 0.05 && f < 0.95) S.arrow(X - 15 + dx, y0 + h * f - d * 20, X - 15 + dx, y0 + h * f + d * 20, { color: C.ink, w: 5, a: a * 0.8 }); } }); S.text('body: warm', X + 40, y0 - 30, { size: 36, color: C.orange, a }); S.text('foot: cold', X + 40, y0 + h + 52, { size: 36, color: C.blue, a });
+    }
+  },
+};
+
+export const ADVANCED = [bee, mice, target, slide, worst, siren, ladder, swap];

@@ -89,4 +89,35 @@ const electron = {
   },
 };
 
-export const FEYNMAN = [light, chain, electron];
+// ---------------------------------------------------------------- blowing on the soup
+const SHARE = [2, 4, 3, 9, 1, 3, 5, 2, 4, 3], average = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+const soup = {
+  id: 'soup', title: 'Why blowing cools the soup', lead: 'What you can see once you believe in atoms', source: chapter('I', 1, 'Atoms in Motion'), cover: 2,
+  beats: [
+    { say: 'Imagine all of science gets lost, and you may save only one single idea. Feynman knew which one he would choose: all things are made of atoms.', secs: 9.5 },
+    { say: 'Let us see how far we get with it. This is a drop of water. Its molecules never stop moving. But they also hold on to each other, so the drop stays together.', secs: 10.5 },
+    { say: 'Now look at the surface of hot soup. Sometimes a molecule is so fast that it can tear itself away. That is how steam is made.', secs: 9 },
+    { say: 'Only the very fastest ones get away. What does this mean for the soup that stays behind?', ask: { options: ['It gets colder', 'It gets hotter', 'Nothing changes'], right: 0 } },
+    { say: 'It gets colder! Look at the energy of ten molecules. When the fastest one leaves, the average of the others goes down. And a lower average means a lower temperature.', secs: 11 },
+    { say: 'But above the soup, the air is full of steam. Many molecules fall back in, and bring their energy along.', secs: 8.5 },
+    { say: 'Now blow! The wind carries them away before they can come back. So more energy leaves, and the soup cools faster.', secs: 9 },
+    { say: 'Sweat cools your skin in the same way. And a wet finger feels where the wind comes from.', secs: 7 },
+    { say: 'One simple idea, and so much makes sense. That is what Feynman wanted to show.' },
+  ],
+  facts: () => [['average of all ten', average(SHARE), 3.6], ['average without the fastest', average(SHARE.filter((e) => e < 9)), 3], ['only the fastest leaves', Math.max(...SHARE), 9]],
+  next: { label: 'Boil water in the Sandbox', go: 'chem/sandbox', params: {} },
+  draw(S, k) {
+    const t = k.t, jig = (i, s) => [s * Math.sin(t * (3.1 + (i * 0.37) % 1.3) + i * 2.1) + s * 0.6 * Math.sin(t * 5.3 + i), s * Math.cos(t * (2.7 + (i * 0.53) % 1.5) + i * 1.3) + s * 0.6 * Math.cos(t * 4.7 + i * 3)], molecule = (x, y, i, color, a = 1, size = 1) => { const q = i * 1.7 + Math.sin(t * 1.3 + i) * 0.7; S.circle(x, y, 21 * size, { fill: color, a }); for (const e of [0.9, -0.9]) S.circle(x + 20 * size * Math.cos(q + e), y + 20 * size * Math.sin(q + e), 10 * size, { fill: C.ink, a }); };
+    const words = Math.max(k.on(0, 1), k.on(8)); if (words > 0.004) { for (let i = 0; i < 40; i++) { const x = 120 + (i * 379) % 1380, y = 120 + (i * 233) % 660, [dx, dy] = jig(i, 16); if (Math.abs(y - 450) > 110) S.circle(x + dx, y + dy, 15 + i % 3 * 5, { fill: [C.blue, C.orange, C.green, C.purple][i % 4], a: words * 0.75 }); } S.text('All things are made of atoms.', 800, 470, { size: 74, color: C.yellow, a: words, p: k.b === 0 ? k.p(0, 1.6, 6.4) : 1 }); }
+    const drop = k.on(1, 2); if (drop > 0.004) { const P = []; for (let r = -4; r <= 4; r++) for (let c = -5; c <= 5; c++) { const x = (c + (r % 2 ? 0.5 : 0)) * 62, y = r * 54; if (Math.hypot(x, y) < 245) P.push([800 + x, 460 + y]); } const Q = P.map(([x, y], i) => { const [dx, dy] = jig(i, 7); return [x + dx, y + dy]; }); S.circle(800, 460, 285, { fill: C.blue, fa: 0.1, a: drop }); for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) if (Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) < 66) S.line(...Q[i], ...Q[j], { color: C.yellow, w: 3, a: 0.35 * drop * k.on(1, 2, 5) }); Q.forEach(([x, y], i) => molecule(x, y, i, C.blue, drop)); }
+    const pool = k.on(2, 7); if (pool > 0.004) {
+      const top = 560; S.rect(140, top - 20, 1320, 290, { fill: C.orange, fa: 0.1, a: pool }); S.line(140, top - 120, 140, top + 270, { color: C.edge, w: 7, a: pool }); S.line(1460, top - 120, 1460, top + 270, { color: C.edge, w: 7, a: pool }); S.line(140, top + 270, 1460, top + 270, { color: C.edge, w: 7, a: pool }); for (let r = 0; r < 4; r++) for (let c = 0; c < 19; c++) { const i = r * 19 + c, [dx, dy] = jig(i, 9); molecule(192 + c * 67 + (r % 2 ? 18 : 0) + dx, top + 22 + r * 66 + dy, i, C.blue, pool, 1); }
+      const calm = k.b === 3 || k.b === 4, every = k.b === 6 ? 0.28 : 0.75, s = k.local, from = k.b === 5 ? -6 : 0; if (!calm) for (let n = Math.ceil(from / every); n * every < s; n++) { const age = s - n * every, i = ((n * 7) % 19 + 19) % 19, x = 192 + i * 67, back = k.b === 5 && n % 3 !== 0, wind = k.b === 6; if (back) { if (age < 3.4) { const f = age / 3.4; molecule(x + 90 * f * (n % 2 ? 1 : -1), top - 20 - 4 * 300 * f * (1 - f), i + n, f > 0.5 ? C.yellow : C.orange, pool); } } else if (age < 6) { const up = top - 20 - 105 * age, dx = wind ? 300 * Math.max(0, age - 0.5) ** 1.4 : 30 * Math.sin(age + n); if (up > 90 && x + dx < 1560) molecule(x + dx, up, i + n, C.orange, pool); } }
+      if (k.b === 6) for (let i = 0; i < 9; i++) { const x = ((i * 331 + s * 620) % 1700) - 100, y = 150 + (i * 97) % 340; S.line(x, y, Math.min(1560, x + 130), y, { color: C.ink, w: 4, a: 0.35 * pool }); }
+      const bars = k.on(4, 5); if (bars > 0.004) { const gone = k.p(4, 1.6, 4.5), b0 = 440, u = 32, avg = mix(average(SHARE), 3, gone); SHARE.forEach((e, i) => { const fast = e === 9, lift = fast ? 260 * gone : 0; S.rect(380 + i * 84, b0 - e * u - lift, 58, e * u, { fill: fast ? C.orange : C.blue, a: bars * (fast ? 1 - gone : 1) }); }); S.line(360, b0, 1230, b0, { color: C.edge, w: 4, a: bars }); S.line(360, b0 - avg * u, 1230, b0 - avg * u, { color: C.yellow, w: 5, dash: [14, 10], a: bars * k.on(4, 5, 2.5) }); S.text('average', 1320, b0 - avg * u + 10, { size: 36, color: C.yellow, a: bars * k.on(4, 5, 2.5) }); }
+    }
+    const f = k.on(7, 8); if (f > 0.004) { const x = 800; S.path([[x - 74, 820], [x - 74, 330], [x - 58, 276], [x - 24, 244], [x + 24, 244], [x + 58, 276], [x + 74, 330], [x + 74, 820]], { fill: '#d99a72', w: 0, a: f }); for (let i = 0; i < 16; i++) { const age = (k.local * 0.7 + i / 16) % 1, y = 290 + (i * 131) % 480; S.circle(x - 78 + 156 * ((i * 5) % 16) / 16, y, 9, { fill: C.blue, a: f }); S.circle(x + 80 + 560 * age, y - 40 * age, 11, { fill: C.orange, a: f * (1 - age) }); } for (let i = 0; i < 8; i++) { const q = ((i * 263 + k.local * 520) % 640); S.line(60 + q, 240 + i * 68, Math.min(700, 180 + q), 240 + i * 68, { color: C.ink, w: 4, a: 0.35 * f }); } S.text('wind', 300, 190, { size: 42, color: C.dim, a: f }); S.text('cold on this side', 360, 850, { size: 40, color: C.blue, a: f * k.on(7, 8, 3.5) }); }
+  },
+};
+
+export const FEYNMAN = [light, chain, electron, soup];

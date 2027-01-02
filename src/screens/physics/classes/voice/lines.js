@@ -204,6 +204,110 @@ export const LINES = {
 "circle-8",
 4.62
 ],
+"Somebody shakes a rope once, and a bump runs along it. But what is really moving here?": [
+"wave-0",
+5.51
+],
+"Look at the yellow point. It goes up, comes down again, and stays where it was. The rope does not travel. Only the bump does.": [
+"wave-1",
+8.66
+],
+"Now we keep shaking, and get a whole chain of waves. From one crest to the next is one wavelength.": [
+"wave-2",
+6.55
+],
+"While the yellow point goes down and up once, the wave moves on by exactly one wavelength.": [
+"wave-3",
+6.15
+],
+"So the speed is the wavelength times the number of waves per second. This number is called the frequency.": [
+"wave-4",
+6.93
+],
+"Now we shake twice as fast. It is the same rope, so the waves run just as fast as before. What changes?": [
+"wave-5",
+8.04
+],
+"They get half as long. Twice as many waves per second, but each of them covers only half the way.": [
+"wave-6",
+6.6
+],
+"And when two bumps meet? They add up for a moment. Then each one runs on, as if nothing had happened.": [
+"wave-7",
+6.7
+],
+"Sound, light, and even earthquakes are waves. And this little formula works for all of them.": [
+"wave-8",
+6.46
+],
+"A battery lifts electric charge, just like a pump lifts water. How high it lifts the charge is the voltage.": [
+"current-0",
+7.57
+],
+"Up there, the charge runs along the wire, and loses almost no height.": [
+"current-1",
+4.72
+],
+"Then it has to go through a lamp. Think of a rough slide. Here the charge loses all of its height, and the energy becomes light and heat.": [
+"current-2",
+9.28
+],
+"How much charge comes by in every second is called the current.": [
+"current-3",
+3.94
+],
+"More voltage makes the slide steeper, so more current runs. More resistance makes it rougher, so less current runs. That is Ohm’s law.": [
+"current-4",
+10.01
+],
+"Now we put two equal lamps into the circuit, one after the other. How bright are they?": [
+"current-5",
+5.95
+],
+"Both are darker. Each lamp gets only half of the height. And through two lamps in a row, only half of the current runs.": [
+"current-6",
+8.14
+],
+"And side by side? Then each lamp has a slide of its own, with the full height. Both are as bright as one alone. But the battery has to lift twice as much.": [
+"current-7",
+11.48
+],
+"That is why the lamps in a house are connected side by side. If one is switched off, the others stay bright.": [
+"current-8",
+7.21
+],
+"Look at a gas very, very closely. It is made of tiny particles that fly around and bump into each other, all the time.": [
+"heat-0",
+8.15
+],
+"The temperature tells you how wildly they move. In a cold gas they are slow. In a hot gas they are fast.": [
+"heat-1",
+7.38
+],
+"Now we open the wall between them. What will happen?": [
+"heat-2",
+3.37
+],
+"In most crashes, the fast one gives some of its motion to the slow one. After a while, both kinds move equally wildly.": [
+"heat-3",
+8.57
+],
+"So heat is motion that is passed on, from hot to cold. On its own, it never flows back.": [
+"heat-4",
+6.61
+],
+"Every bump against the wall is a tiny push. All these pushes together are the pressure.": [
+"heat-5",
+5.83
+],
+"Heat the gas, and the particles hit harder, and more often. So the pressure rises.": [
+"heat-6",
+5.62
+],
+"Cool it down, and they get slower and slower. At minus 273 degrees, there is almost no motion left. Nothing can be colder than that.": [
+"heat-7",
+10.76
+],
 "Two trains are 100 kilometers apart and drive toward each other, each with 50 kilometers per hour.": [
 "bee-0",
 7.64
@@ -384,6 +488,122 @@ export const LINES = {
 "worst-8",
 8.16
 ],
+"An ambulance drives past you. First the siren sounds higher, and then suddenly lower. Who changes the tone?": [
+"siren-0",
+7.72
+],
+"Not the siren. It always makes the same tone: 500 waves in every second. Standing still, it sends them out evenly in all directions.": [
+"siren-1",
+10.83
+],
+"But when it drives, every new wave starts a little farther ahead. In front the waves get squeezed together. Behind, they get stretched.": [
+"siren-2",
+9.19
+],
+"How much higher does it sound? Do not think about ears. Just take one single second, and count the waves.": [
+"siren-3",
+7.02
+],
+"In this second, the first wave runs 340 meters. The ambulance follows it, 34 meters far.": [
+"siren-4",
+8.09
+],
+"So 500 waves have to share the 306 meters between them.": [
+"siren-5",
+4.92
+],
+"But they still run past you with 340 meters per second. So you hear 556 waves in a second, instead of 500. That is the higher tone.": [
+"siren-6",
+12.4
+],
+"And what happens if something flies exactly as fast as its own sound?": [
+"siren-7",
+4.78
+],
+"All the waves pile up into one wall. And if it flies even faster, it drags this wall along like a wedge. When the wedge passes you, you hear a bang.": [
+"siren-8",
+10.97
+],
+"The idea: if something changes on its way, do not follow it. Count how many there are, and how much room they have.": [
+"siren-9",
+7.44
+],
+"This is a ladder of resistors. Each one has one ohm. And the ladder goes on for ever. What resistance do you measure at the front?": [
+"ladder-0",
+9.25
+],
+"The hard way: take one step, then two, then three, and calculate again every time. The numbers settle down somewhere. But where exactly?": [
+"ladder-1",
+9.8
+],
+"Now the nice way. Cover the first step with your hand. What do you still see?": [
+"ladder-2",
+4.75
+],
+"Exactly the same ladder! It is endless, and if you take one step away, it is still endless.": [
+"ladder-3",
+6.34
+],
+"So the rest must have the same resistance as the whole. We call it x. And we put one single resistor x in its place.": [
+"ladder-4",
+8.6
+],
+"Now the circuit is tiny. First one ohm. Then one ohm and x, side by side. And all of it together has to be x again.": [
+"ladder-5",
+8.86
+],
+"So x squared is x plus one. And the solution is 1.618. That is the golden ratio!": [
+"ladder-6",
+7.62
+],
+"You find this number in the pentagon and in sunflowers. And here it hides in a pile of equal resistors.": [
+"ladder-7",
+7.2
+],
+"The idea: if something never ends, look for a copy of it inside itself.": [
+"ladder-8",
+5.07
+],
+"Here is one liter of hot water with 100 degrees, and one liter of cold water with 0 degrees. The hot one shall warm the cold one, but we must not mix them.": [
+"swap-0",
+11.69
+],
+"If we put them side by side and wait, both end at 50 degrees. Can the cold water get even warmer, without any extra heat?": [
+"swap-1",
+9.06
+],
+"Yes! First, we pour the hot water into two cups, half a liter each.": [
+"swap-2",
+4.62
+],
+"The cold water meets only the first cup. Together they reach 33 degrees. Then we put this cup away.": [
+"swap-3",
+7.99
+],
+"Now it meets the second cup, which still has 100 degrees. Together they reach 56 degrees!": [
+"swap-4",
+7.4
+],
+"And the hot water? We pour its two cups together: 44 degrees. So the cold water is now hotter than the hot one!": [
+"swap-5",
+8.18
+],
+"Is this allowed? Yes. In every step, heat only flowed from hot to cold. And nothing was lost: 56 and 44 make 100.": [
+"swap-6",
+10.58
+],
+"Now split both of them into very many small parts, and let them stream past each other. Then they swap their temperatures almost completely.": [
+"swap-7",
+9.67
+],
+"Ducks do this in their legs. Warm blood on its way down heats the cold blood coming up. So a duck can stand on ice, and hardly loses any heat.": [
+"swap-8",
+10.47
+],
+"The idea: do not use up everything at once. In small steps, and in the right order, you get much more out of it.": [
+"swap-9",
+7.55
+],
 "Somebody in the water needs help. The lifeguard runs fast on the sand, but swims only half as fast. Where should she enter the water?": [
 "light-0",
 9.42
@@ -487,5 +707,41 @@ export const LINES = {
 "Nobody can explain it by something simpler. For Feynman, this one experiment held the whole mystery of quantum physics.": [
 "electron-8",
 8.61
+],
+"Imagine all of science gets lost, and you may save only one single idea. Feynman knew which one he would choose: all things are made of atoms.": [
+"soup-0",
+10.4
+],
+"Let us see how far we get with it. This is a drop of water. Its molecules never stop moving. But they also hold on to each other, so the drop stays together.": [
+"soup-1",
+11.4
+],
+"Now look at the surface of hot soup. Sometimes a molecule is so fast that it can tear itself away. That is how steam is made.": [
+"soup-2",
+9.3
+],
+"Only the very fastest ones get away. What does this mean for the soup that stays behind?": [
+"soup-3",
+6.06
+],
+"It gets colder! Look at the energy of ten molecules. When the fastest one leaves, the average of the others goes down. And a lower average means a lower temperature.": [
+"soup-4",
+11.41
+],
+"But above the soup, the air is full of steam. Many molecules fall back in, and bring their energy along.": [
+"soup-5",
+7.36
+],
+"Now blow! The wind carries them away before they can come back. So more energy leaves, and the soup cools faster.": [
+"soup-6",
+7.79
+],
+"Sweat cools your skin in the same way. And a wet finger feels where the wind comes from.": [
+"soup-7",
+5.76
+],
+"One simple idea, and so much makes sense. That is what Feynman wanted to show.": [
+"soup-8",
+5.57
 ]
 };

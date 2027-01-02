@@ -61,7 +61,7 @@ Nothing to install, no account, and it is made to run on old computers.
   </tr>
   <tr>
     <td colspan="2"><img src="docs/media/classes.webp" alt="A class: beads on a growing circle find the fastest slide"><br>
-      <b>🎬 Classes</b><br>Short animated films that show one idea at a time, from the slope of a graph to one electron and two slits. They ask you before they tell you, and every number in them is checked by a test.</td>
+      <b>🎬 Classes</b><br>Short animated films that show one idea at a time, from the slope of a graph to an endless ladder of resistors and one electron with two slits. They ask you before they tell you, and every number in them is checked by a test.</td>
   </tr>
 </table>
 

@@ -6,6 +6,8 @@ export const W = 1600, H = 900;
 export const C = { bg: '#0c1124', ink: '#eceffc', dim: '#8a93c4', bar: '#3b4075', edge: '#6a72b4', orange: '#ff8c66', blue: '#7fb2ff', yellow: '#ffd166', green: '#74dba8', purple: '#bb9dff', red: '#ff6b7d' };
 const clamp = (v) => Math.max(0, Math.min(1, v));
 export const ease = (v) => { const t = clamp(v); return t * t * t * (t * (6 * t - 15) + 10); }, mix = (a, b, t) => a + (b - a) * t;
+/** A color between two '#rrggbb' colors. */
+export const tint = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), clamp(t))).toString(16).padStart(2, '0')).join('')}`;
 
 // ---------------------------------------------------------------- time
 /** Seconds of a beat: as long as the recorded voice needs, and at least b.secs. */
@@ -14,6 +16,7 @@ export const length = (b) => Math.max(b.secs || 0, (LINES[b.say]?.[1] ?? b.say.s
 export function clock(durs, t) {
   const at = [0]; for (const d of durs) at.push(at.at(-1) + d); let b = 0; while (b < durs.length - 1 && t >= at[b + 1] - 1e-9) b++;
   const since = (i) => t - (at[i] ?? 1e9); return { t, b, local: t - at[b], since,
+    /** How far something got that moves with speed rates[i] during beat i. */ gone: (rates) => rates.reduce((a, v, i) => a + v * Math.max(0, Math.min(durs[i], since(i))), 0),
     /** 0 to 1, softly, from the start of beat i. */ p: (i, secs = 1, wait = 0) => ease((since(i) - wait) / secs),
     /** Visible from beat i until beat j. */ on: (i, j = 99, wait = 0) => ease((since(i) - wait) / 0.7) * (1 - ease(since(j) / 0.5)) };
 }

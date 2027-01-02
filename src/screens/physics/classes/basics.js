@@ -1,6 +1,7 @@
 // Basics: one picture, one idea. beats: what is said; ask: a question that stops the class until somebody guesses. draw(S, k) paints the
 // board at any time k (see stage.js). facts(): numbers that the class claims, worked out again by classes.test.mjs: [what, worked out, claimed].
 import { C, mix, ease, bead } from './stage.js';
+import { gas } from './gas.js';
 
 const car = (S, x, y, color, a = 1) => { S.rect(x - 46, y - 34, 92, 24, { fill: color, a }); S.path([[x - 26, y - 34], [x - 16, y - 54], [x + 16, y - 54], [x + 30, y - 34]], { fill: color, w: 0, a }); for (const d of [-25, 25]) S.circle(x + d, y - 9, 10, { fill: C.ink, a }); };
 const person = (S, x, y, color, h, lean = 0, arms = 0, side = 1, a = 1) => { const top = y - h; S.circle(x + lean * 30, top + h * 0.1, h * 0.1, { fill: color, a }); S.line(x + lean * 24, top + h * 0.22, x, y - h * 0.42, { color, w: 11, a }); S.line(x, y - h * 0.42, x - 20, y - 6, { color, w: 9, a }); S.line(x, y - h * 0.42, x + 22, y - 6, { color, w: 9, a }); S.line(x + lean * 20, top + h * 0.3, x + side * (26 + 46 * arms), top + h * (0.44 - 0.08 * arms), { color, w: 8, a }); S.line(x - 36, y, x + 38, y, { color: C.ink, w: 4, a }); };
@@ -172,4 +173,100 @@ const circle = {
   },
 };
 
-export const BASICS = [speed, falling, forces, energy, momentum, circle];
+// ---------------------------------------------------------------- waves
+const bump = (x, c, h, s = 62) => h * Math.exp(-(((x - c) / s) ** 2));
+const wave = {
+  id: 'wave', title: 'What a wave carries', lead: 'Everything moves on, and nothing goes along', cover: 3,
+  beats: [
+    { say: 'Somebody shakes a rope once, and a bump runs along it. But what is really moving here?', secs: 7 },
+    { say: 'Look at the yellow point. It goes up, comes down again, and stays where it was. The rope does not travel. Only the bump does.', secs: 9 },
+    { say: 'Now we keep shaking, and get a whole chain of waves. From one crest to the next is one wavelength.', secs: 7.5 },
+    { say: 'While the yellow point goes down and up once, the wave moves on by exactly one wavelength.', secs: 7.5 },
+    { say: 'So the speed is the wavelength times the number of waves per second. This number is called the frequency.', secs: 7.5 },
+    { say: 'Now we shake twice as fast. It is the same rope, so the waves run just as fast as before. What changes?', ask: { options: ['The waves get half as long', 'The waves get twice as long', 'The waves get twice as high'], right: 0 } },
+    { say: 'They get half as long. Twice as many waves per second, but each of them covers only half the way.', secs: 9.5 },
+    { say: 'And when two bumps meet? They add up for a moment. Then each one runs on, as if nothing had happened.', secs: 8 },
+    { say: 'Sound, light, and even earthquakes are waves. And this little formula works for all of them.', secs: 7 },
+  ],
+  facts: () => [['slow shaking', 4 * 0.5, 2], ['fast shaking', 2 * 1, 2], ['the note A in air', 0.77 * 440, 340, 0.01], ['radio', 3 * 100e6, 299792458, 0.01]],
+  next: { label: 'Make your own waves in the Wave tank', go: 'physics/waves', params: {} },
+  draw(S, k) {
+    const y0 = 420, x0 = 120, x1 = 1480, P = 800, v = 160, L = 320, slow = 0.35, tau = k.gone([0, 0, slow, 1, 1, 1, 1, 1, 1]) - slow * (k.since(2) - k.since(3)) - 1, crest = P + v * tau;
+    const front = x0 + v * (k.since(6) - 0.4), old = (x) => 2 * Math.PI * (x - crest) / L, sine = (x) => 90 * Math.cos(k.b === 6 && x < front ? old(front) + 2 * Math.PI * (x - front) / (L / 2) : old(x)), one = x0 - 160 + (k.since(0) * 250) % 1700, u = Math.max(0, k.since(7) - 0.4) % 6.4, l = 150 + 230 * u, r = 1450 - 230 * u;
+    const a0 = 1 - k.p(2, 0.8), a1 = Math.max(k.p(2, 1.2) * (1 - k.p(7, 0.4)), k.p(8, 1)), a2 = k.b === 7 ? 1 : 0, Y = (x) => y0 - a0 * bump(x, one, 130) - a1 * sine(x) - a2 * (bump(x, l, 120) + bump(x, r, 75)), line = (f, o) => S.path(Array.from({ length: 273 }, (_, i) => { const x = x0 + i * 5; return [x, f(x)]; }), o);
+    S.line(x0, y0, x1, y0, { color: C.bar, w: 3, dash: [8, 12] }); if (k.b === 7) { line((x) => y0 - bump(x, l, 120), { color: C.orange, w: 3, dash: [6, 10] }); line((x) => y0 - bump(x, r, 75), { color: C.green, w: 3, dash: [6, 10] }); } line(Y, { color: C.blue, w: 8 });
+    const py = k.on(1, 7); S.line(P, y0 - 150, P, y0 + 150, { color: C.yellow, w: 2, dash: [6, 10], a: 0.5 * py }); S.circle(P, Y(P), 17, { fill: C.yellow, a: py });
+    const m = k.on(2, 3, 1.2), c0 = crest; S.line(c0, y0 - 130, c0 + L, y0 - 130, { color: C.orange, w: 5, a: m, p: k.p(2, 1, 1.4) }); for (const x of [c0, c0 + L]) S.line(x, y0 - 142, x, y0 - 96, { color: C.orange, w: 4, a: m }); S.tex('λ', c0 + L / 2, y0 - 152, { size: 56, color: C.orange, a: m });
+    const q = Math.max(0, Math.min(1, tau / 2)), e = k.on(3, 5, 0.9); S.line(P, y0 - 130, P + L * (k.b === 3 ? q : 1), y0 - 130, { color: C.orange, w: 5, a: e }); S.circle(P + L * (k.b === 3 ? q : 1), y0 - 130, 9, { fill: C.orange, a: e }); S.tex('λ', P + L / 2, y0 - 152, { size: 56, color: C.orange, a: k.on(3, 5, 2.6) });
+    S.tex('v = \\c{orange}{λ}·\\c{yellow}{f}', 800, 690, { size: 84, a: k.on(4), p: k.p(4, 1.4, 1.5) }); S.tex('\\c{orange}{4\\text{ m}} · \\c{yellow}{0.5\\text{ per second}} = 2\\text{ m/s}', 800, 790, { size: 46, a: k.on(4, 6, 4) }); S.tex('\\c{orange}{2\\text{ m}} · \\c{yellow}{1\\text{ per second}} = 2\\text{ m/s}', 800, 790, { size: 46, a: k.on(6, 7, 3) });
+    S.tex('\\text{sound: } \\c{orange}{0.77\\text{ m}} · \\c{yellow}{440\\text{ per second}} ≈ 340\\text{ m/s}', 800, 780, { size: 40, a: k.on(8, 99, 0.8) }); S.tex('\\text{radio: } \\c{orange}{3\\text{ m}} · \\c{yellow}{100\\text{ million per second}} ≈ 300\\text{ 000 km/s}', 800, 850, { size: 40, a: k.on(8, 99, 2) });
+  },
+};
+
+// ---------------------------------------------------------------- electricity
+/** Points every `gap` along a closed way, moved on by s. */
+const beads = (way, s, count) => { const L = [0]; for (let i = 1; i <= way.length; i++) { const a = way[i - 1], b = way[i % way.length]; L.push(L.at(-1) + Math.hypot(b[0] - a[0], b[1] - a[1])); } const all = L.at(-1); return Array.from({ length: count }, (_, i) => { const d = (((s + i * all / count) % all) + all) % all, n = L.findIndex((q) => q > d), a = way[n - 1], b = way[n % way.length], f = (d - L[n - 1]) / (L[n] - L[n - 1]); return [mix(a[0], b[0], f), mix(a[1], b[1], f)]; }); };
+const rough = (S, x0, y0, x1, y1, h, o) => { const n = 12, l = Math.hypot(x1 - x0, y1 - y0), nx = (y0 - y1) / l, ny = (x1 - x0) / l, P = [[x0, y0]]; for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, q = i % 2 ? h : -h; P.push([mix(x0, x1, f) + nx * q, mix(y0, y1, f) + ny * q]); } S.path([...P, [x1, y1]], o); };
+const lamp = (S, x, y, light, o = {}) => { S.circle(x, y, 44 + 60 * light, { fill: C.yellow, fa: 0.22 * Math.min(1, light * 1.5), ...o }); S.rect(x - 12, y + 30, 24, 22, { fill: C.dim, ...o }); S.circle(x, y, 34, { fill: C.bar, ...o }); S.circle(x, y, 34, { fill: C.yellow, fa: 0.1 + 0.9 * light, color: C.edge, w: 3, ...o }); };
+const current = {
+  id: 'current', title: 'Electricity runs downhill', lead: 'Voltage, current and resistance as a slide', cover: 2,
+  beats: [
+    { say: 'A battery lifts electric charge, just like a pump lifts water. How high it lifts the charge is the voltage.', secs: 7 },
+    { say: 'Up there, the charge runs along the wire, and loses almost no height.', secs: 6 },
+    { say: 'Then it has to go through a lamp. Think of a rough slide. Here the charge loses all of its height, and the energy becomes light and heat.', secs: 9 },
+    { say: 'How much charge comes by in every second is called the current.', secs: 6.5 },
+    { say: 'More voltage makes the slide steeper, so more current runs. More resistance makes it rougher, so less current runs. That is Ohm’s law.', secs: 10 },
+    { say: 'Now we put two equal lamps into the circuit, one after the other. How bright are they?', ask: { options: ['Both darker than one alone', 'Both as bright as one alone', 'Only the first one shines'], right: 0 } },
+    { say: 'Both are darker. Each lamp gets only half of the height. And through two lamps in a row, only half of the current runs.', secs: 8.5 },
+    { say: 'And side by side? Then each lamp has a slide of its own, with the full height. Both are as bright as one alone. But the battery has to lift twice as much.', secs: 10 },
+    { say: 'That is why the lamps in a house are connected side by side. If one is switched off, the others stay bright.' },
+  ],
+  facts: () => { const V = 6, R = 3; return [['one lamp', V / R, 2], ['two in a row: current', V / (2 * R), 1], ['light of each lamp in a row', (V / (2 * R)) ** 2 * R / (V * V / R), 1 / 4], ['side by side: current from the battery', V / R + V / R, 4]]; },
+  next: { label: 'Build real circuits in the Engineering lab', go: 'physics/lab', params: {} },
+  draw(S, k) {
+    const s4 = k.b === 4 ? k.local : 0, more = k.b === 4 ? ease((s4 - 0.8) / 0.8) * (1 - ease((s4 - 4) / 0.7)) : 0, harder = k.b === 4 ? ease((s4 - 5) / 0.8) : 0, bot = 690, top = 300 - 90 * more, mid = (top + bot) / 2, xl = 300, kind = k.b < 5 ? 0 : k.b < 7 ? 1 : 2, v = 150;
+    const go = k.gone([v, v, v, v, v, 0, v / 2, v, v]) + 90 * Math.max(0, Math.min(3.4, s4 - 0.9)) - 100 * Math.max(0, s4 - 5.3), ways = kind === 0 ? [[[xl, bot], [xl, top], [980, top], [1230, bot]]] : kind === 1 ? [[[xl, bot], [xl, top], [940, top], [1060, mid], [1160, mid], [1280, bot]]] : [[[xl, bot], [xl, top], [720, top], [970, bot]], [[xl, bot], [xl, top], [1120, top], [1370, bot]]];
+    for (const w of ways) { for (let i = 1; i < w.length; i++) { const a = w[i], b = w[(i + 1) % w.length]; if (Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1) rough(S, ...a, ...b, 9 + 9 * harder, { color: C.purple, w: 6 }); else S.line(...a, ...b, { color: C.edge, w: 6 }); } }
+    S.rect(xl - 34, top - 6, 68, bot - top + 12, { fill: C.bar, color: C.edge, w: 4 }); S.text('+', xl, top - 24, { size: 44, color: C.orange }); S.text('−', xl, bot + 50, { size: 44, color: C.blue });
+    ways.forEach((w, n) => beads(w, go + n * 42, kind === 2 ? (n ? 27 : 21) : 26).forEach(([x, y]) => S.circle(x, y - (Math.abs(x - xl) < 1 ? 0 : 15), 12, { fill: C.orange })));
+    S.arrow(xl - 90, bot, xl - 90, top, { color: C.yellow, w: 8, p: k.p(0, 1.2, 2.5) }); S.tex('V', xl - 140, mid + 16, { size: 60, color: C.yellow, a: k.on(0, 99, 3.4) });
+    const glow = kind === 0 ? (k.b < 2 ? 0 : 0.6 * (1 + 0.6 * more) * (1 - 0.6 * harder) * k.p(2, 1, 1.5)) : kind === 1 ? (k.b === 5 ? 0 : 0.15) : 0.6; if (kind === 0) { lamp(S, 1210, mid - 80, glow, { a: k.on(2, 99, 0.6) }); S.tex('R', 1020, mid + 40, { size: 60, color: C.purple, a: k.on(4, 5) }); } else if (kind === 1) { lamp(S, 1090, (top + mid) / 2 - 40, glow); lamp(S, 1310, (mid + bot) / 2 - 40, glow); if (k.b === 5) { S.text('?', 1090, top - 20, { size: 60, color: C.yellow }); S.text('?', 1310, mid - 20, { size: 60, color: C.yellow }); } S.line(700, mid, 920, mid, { color: C.yellow, w: 3, dash: [8, 8], a: k.on(6) }); S.text('half the height', 720, mid - 20, { size: 34, color: C.yellow, a: k.on(6) }); S.text('half the current', 620, top - 40, { size: 34, color: C.orange, a: k.on(6, 7, 3) }); } else { lamp(S, 950, mid - 80, glow); lamp(S, 1350, mid - 80, glow); S.text('twice the current', 510, top - 40, { size: 34, color: C.orange, a: k.on(7, 8, 6) }); }
+    S.line(700, top - 60, 700, top + 12, { color: C.ink, w: 4, a: k.on(3, 5) }); S.tex('I', 700, top - 76, { size: 60, color: C.orange, a: k.on(3, 5) }); S.tex('\\c{orange}{I} = \\frac{\\c{yellow}{V}}{\\c{purple}{R}}', 650, 520, { size: 84, a: k.on(4, 5), p: k.p(4, 1.4, 1) }); S.text('in a row: a quarter of the light each', 800, 820, { size: 38, color: C.dim, a: k.on(6, 7, 4.5) }); S.text('side by side: full light', 800, 820, { size: 38, color: C.dim, a: k.on(7, 99, 3) });
+  },
+};
+
+// ---------------------------------------------------------------- heat
+const GW = 1000, GH = 540, recorded = new Map();
+const alone = () => { if (!recorded.has(1)) recorded.set(1, gas({ w: GW, h: GH, r: 13, groups: [{ n: 64, x0: 0, x1: GW, v: 190 }], secs: 45 })); return recorded.get(1); };
+const pair = (open) => { const key = Math.round(open * 30) / 30; if (!recorded.has(key)) recorded.set(key, gas({ w: GW, h: GH, r: 13, groups: [{ n: 40, x0: 0, x1: GW / 2, v: 80 }, { n: 40, x0: GW / 2, x1: GW, v: 290 }], open: key, secs: key + 24 })); return recorded.get(key); };
+const heat = {
+  id: 'heat', title: 'Heat is motion', lead: 'What temperature and pressure really are', cover: 2,
+  beats: [
+    { say: 'Look at a gas very, very closely. It is made of tiny particles that fly around and bump into each other, all the time.', secs: 8 },
+    { say: 'The temperature tells you how wildly they move. In a cold gas they are slow. In a hot gas they are fast.', secs: 8 },
+    { say: 'Now we open the wall between them. What will happen?', ask: { options: ['The fast ones get slower, the slow ones faster', 'Hot and cold stay apart', 'All of them get faster'], right: 0 } },
+    { say: 'In most crashes, the fast one gives some of its motion to the slow one. After a while, both kinds move equally wildly.', secs: 11 },
+    { say: 'So heat is motion that is passed on, from hot to cold. On its own, it never flows back.', secs: 8 },
+    { say: 'Every bump against the wall is a tiny push. All these pushes together are the pressure.', secs: 7.5 },
+    { say: 'Heat the gas, and the particles hit harder, and more often. So the pressure rises.', secs: 7.5 },
+    { say: 'Cool it down, and they get slower and slower. At minus 273 degrees, there is almost no motion left. Nothing can be colder than that.', secs: 10 },
+  ],
+  facts: () => { const g = pair(18), late = [0, 1].map((i) => (g.energy(39, i) + g.energy(36, i) + g.energy(33, i)) / 3), sum = (t) => g.energy(t, 0) + g.energy(t, 1); return [['hot is hotter at the start', g.energy(5, 1) / g.energy(5, 0) > 6 ? 1 : 0, 1], ['both kinds are equal in the end', late[0] / late[1], 1, 0.2], ['no energy is lost', sum(38) / sum(2), 1, 1e-6], ['twice the speed: pressure', 2 * 2, 4]]; },
+  next: { label: 'Play with heat in the Sandbox', go: 'chem/sandbox', params: {} },
+  draw(S, k) {
+    const X = 130, Y = 130, two = k.b >= 1 && k.b < 5, s7 = Math.max(0, k.since(7) - 0.5), fast = k.b < 6 ? 1 : k.b === 6 ? 1.6 : 1.6 * Math.exp(-s7 / 1.8), T = fast * fast;
+    S.rect(X, Y, GW, GH, { color: C.edge, w: 7 });
+    if (two) {
+      const open = k.since(1) - k.since(3) + 0.8, t = k.since(1), g = pair(open), P = g.at(t), up = ease((t - open + 0.3) / 0.6); S.line(X + GW / 2, Y + 4, X + GW / 2, Y + 4 + (GH - 8) * (1 - up), { color: C.edge, w: 9 }); P.forEach(([x, y], i) => S.circle(X + x, Y + y, 13, { fill: g.of[i] ? C.orange : C.blue }));
+      S.text('cold', X + GW / 4, Y + GH + 54, { size: 42, color: C.blue, a: k.on(1, 3) }); S.text('hot', X + GW * 3 / 4, Y + GH + 54, { size: 42, color: C.orange, a: k.on(1, 3) }); const top = g.energy(1, 1) * 1.15; [0, 1].forEach((i) => { const h = 440 * g.energy(t, i) / top; S.rect(1230 + i * 130, Y + GH - h, 90, h, { fill: i ? C.orange : C.blue }); }); S.line(1210, Y + GH, 1470, Y + GH, { color: C.edge, w: 4 }); S.text('how wildly', 1340, Y + GH + 46, { size: 32, color: C.dim }); S.text('they move', 1340, Y + GH + 84, { size: 32, color: C.dim });
+      S.text('hot', 420, 800, { size: 46, color: C.orange, a: k.on(4, 5) }); S.arrow(480, 786, 760, 786, { color: C.yellow, w: 12, p: k.p(4, 1, 1.5), a: k.on(4, 5) }); S.text('cold', 830, 800, { size: 46, color: C.blue, a: k.on(4, 5) });
+    } else {
+      const g = alone(), tau = k.gone([1, 0, 0, 0, 0, 1, 1.6]) + 1.6 * 0.5 * Math.min(1, Math.max(0, k.since(7)) * 2) + 1.6 * 1.8 * (1 - Math.exp(-s7 / 1.8)), P = g.at(tau), color = k.b === 0 ? C.blue : T > 1 ? C.orange : C.blue;
+      if (k.b === 0) S.path(Array.from({ length: 80 }, (_, i) => g.at(Math.max(0, tau - 4 * (1 - i / 79)))[30]).map(([x, y]) => [X + x, Y + y]), { color: C.yellow, w: 4, a: 0.6 }); P.forEach(([x, y], i) => S.circle(X + x, Y + y, 13, { fill: k.b === 0 && i === 30 ? C.yellow : color }));
+      if (k.b >= 5) { for (const q of g.hits) { const age = (tau - q.t) / fast; if (age < 0 || age > 0.35) continue; S.arrow(X + q.x, Y + q.y, X + q.x + q.dx * 46 * Math.sqrt(fast), Y + q.y + q.dy * 46 * Math.sqrt(fast), { color: C.yellow, w: 8, a: 1 - age / 0.35 }); } const now = k.b === 6 ? mix(1, T, k.p(6, 0.8)) : T; [C.orange, C.yellow].forEach((c, i) => S.rect(1235 + i * 180, Y + GH - 165 * now, 90, 165 * now, { fill: c })); S.line(1205, Y + GH, 1535, Y + GH, { color: C.edge, w: 4 }); S.text('temperature', 1280, Y + GH + 46, { size: 30, color: C.orange }); S.text('pressure', 1460, Y + GH + 46, { size: 30, color: C.yellow }); }
+      S.tex('\\c{yellow}{p}·V = N·k·\\c{orange}{T}', 630, 810, { size: 64, a: k.on(6, 7), p: k.p(6, 1.4, 2.5) }); S.text('−273 °C', 630, 810, { size: 64, color: C.blue, a: k.on(7, 99, 3.5) });
+    }
+  },
+};
+
+export const BASICS = [speed, falling, forces, energy, momentum, circle, wave, current, heat];
