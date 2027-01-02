@@ -15,7 +15,7 @@ const outer = [
   sph('eye', 'Bulging eye', 'skin', [0.22, 0.95, 0.55], 0.2, '#111111', { mirror: true }),
   ell('mouth', 'Wide mouth', 'skin', [0, 0.68, 0.72], [0.5, 0.03, 0.1], '#9c1512'),
   sph('tympanum', 'Eardrum (tympanum)', 'skin', [0.33, 0.83, 0.38], 0.09, '#b51b16', { mirror: true }),
-  ell('spots', 'Tiny black flecks', 'skin', [0.2, 0.75, -0.05], [0.04, 0.04, 0.06], '#1a1a1a', { mirror: true }),
+  ell('spots', 'Tiny black flecks', 'skin', [0.13, 0.6, -0.05], [0.1, 0.1, 0.1], '#1a1a1a', { mirror: true }),
   ...limb('front-leg', 'Blue front leg', front, 0.06, BLUE, { radii: [0.065, 0.05], boneNames: ['Humerus', 'Radio-ulna'] }),
   ...limb('hind-leg', 'Blue hind leg ("blue jeans")', hind, 0.09, BLUE, { radii: [0.12, 0.08, 0.05], boneNames: ['Femur', 'Tibiofibula', 'Long ankle bones'] }),
   ell('hand', 'Toe pads', 'skin', [0.32, 0.03, 0.6], [0.12, 0.04, 0.1], BLUE, { mirror: true }),

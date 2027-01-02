@@ -20,6 +20,7 @@ const outer = [
   seg('beak', 'Long beak', 'skin', 'cone', [0, 1.77, 0.25], [0, 1.69, 0.52], 0.045, '#15171c'),
   seg('mandible-plate', 'Orange lower-beak plate', 'skin', 'cylinder', [0.0, 1.735, 0.27], [0, 1.69, 0.42], 0.024, '#f28c38'),
   ell('flipper', 'Flipper (stiff wing)', 'skin', [0.45, 1.05, -0.02], [0.07, 0.78, 0.22], BLACK, { rot: [0, 0, 0.18], mirror: true }),
+  seg('leg', 'Short feathered leg', 'skin', 'capsule', [0.15, 0.4, 0], [0.15, 0.04, 0.12], 0.065, BLACK, { mirror: true }),
   ell('foot', 'Foot', 'skin', [0.15, 0.05, 0.17], [0.15, 0.08, 0.24], '#222326', { mirror: true }),
   seg('tail', 'Stiff tail (used as a prop)', 'skin', 'cone', [0, 0.32, -0.28], [0, 0.1, -0.48], 0.09, BLACK),
   ell('blubber', 'Fat layer (blubber)', 'other', [0, 0.92, 0], [0.8, 1.47, 0.7], COL.fat, { opacity: 0.35 }),

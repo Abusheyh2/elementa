@@ -6,6 +6,7 @@
 // where length is the full end-to-end length; torus lies in the XY plane; rot is Euler XYZ radians.
 import * as THREE from 'three';
 import { mirrorIds } from './spec.js';
+import { fuseSkin } from './skin.js';
 
 export const FLOW_COLORS = { arterial: '#ff3a3a', venous: '#5a86ff', neural: '#fff27a', air: '#c9efff', food: '#f2c88a' };
 const FLOW_SPEED = { arterial: 0.42, venous: 0.24, neural: 1.1, air: 0.32, food: 0.09 };   // world units / second
@@ -13,6 +14,7 @@ const FLOW_SPACING = { arterial: 0.11, venous: 0.13, neural: 0.09, air: 0.12, fo
 const MAX_DOTS_PER_TUBE = 16;
 const SAMPLES = 48;
 const HOVER = [0.16, 0.16, 0.14];
+const SMOOTH = new Set(['mammals', 'birds', 'fish', 'reptiles', 'amphibians']);
 
 /**
  * Builds the organism. Returns
@@ -92,21 +94,31 @@ export function buildModel(org) {
     const g = geometryFor(part);
     if (!g) return;
     const mesh = addMesh(g.geo, part, meshId);
-    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.position.set(...(melted.size ? melted.settle(part, pos) : pos));
     mesh.rotation.set(rot[0], rot[1], rot[2], 'XYZ');
     mesh.scale.set(g.scale[0], g.scale[1], g.scale[2]);
+  }
+
+  // animals with a skin of many parts: melt them into one
+  const solids = []; if (SMOOTH.has(org.group)) for (const part of org.model.parts) for (const [n, id] of (part.mirror ? mirrorIds(part) : [part.id]).entries()) {
+    const c = new THREE.Color(part.color), f = n ? -1 : 1, tube = part.shape === 'tube';
+    solids.push({ id, part, rgb: [c.r, c.g, c.b], pos: tube ? null : [f * part.pos[0], part.pos[1], part.pos[2]], rot: tube ? null : [part.rot[0], f * part.rot[1], f * part.rot[2]], pts: tube ? new THREE.CatmullRomCurve3(part.points.map((p) => new THREE.Vector3(f * p[0], p[1], p[2])), false, 'centripetal').getPoints(Math.max(8, part.points.length * 3)).map((p) => p.toArray()) : null });
+  }
+  let melted = new Map(); try { if (solids.length) melted = fuseSkin(solids); } catch (e) { console.warn('[bio] the skin stays in parts', e); }
+  function addMelted(part, id) {
+    const m = melted.get(id); if (!m) return false; const geo = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color']) geo.setAttribute(n, new THREE.BufferAttribute(m[n], 3)); geo.setIndex(m.index); ownGeos.push(geo); addMesh(geo, part, id); return true;
   }
 
   for (const part of org.model.parts) {
     try {
       const ids = part.mirror ? mirrorIds(part) : [part.id];
       if (part.shape === 'tube') {
-        addTube(part, part.points, ids[0]);
-        if (part.mirror) addTube(part, part.points.map((p) => [-p[0], p[1], p[2]]), ids[1]);
+        if (!addMelted(part, ids[0])) addTube(part, part.points, ids[0]);
+        if (part.mirror && !addMelted(part, ids[1])) addTube(part, part.points.map((p) => [-p[0], p[1], p[2]]), ids[1]);
       } else {
-        addSolid(part, part.pos, part.rot, ids[0]);
+        if (!addMelted(part, ids[0])) addSolid(part, part.pos, part.rot, ids[0]);
         // reflection across x: position x -> -x, euler (rx, ry, rz) -> (rx, -ry, -rz)
-        if (part.mirror) addSolid(part, [-part.pos[0], part.pos[1], part.pos[2]], [part.rot[0], -part.rot[1], -part.rot[2]], ids[1]);
+        if (part.mirror && !addMelted(part, ids[1])) addSolid(part, [-part.pos[0], part.pos[1], part.pos[2]], [part.rot[0], -part.rot[1], -part.rot[2]], ids[1]);
       }
     } catch (e) {
       console.warn(`[bio] could not build part "${part.id}"`, e);
@@ -167,6 +179,14 @@ export function buildModel(org) {
   }
   update(0);
 
+  // ---- bones and organs stay below the melted skin
+  if (melted.size) for (const mesh of meshes) {
+    if (mesh.userData.layer === 'skin' || melted.keeps(mesh.userData.part)) continue; mesh.updateMatrixWorld(); const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), pos = geo.attributes.position, all = Array.from({ length: pos.count }, (_, i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]);
+    const d = all.map(melted.depth); if (d.every((v) => v < -0.5 * melted.cell) || d.filter((v) => v < 2.5 * melted.cell).length < all.length * (mesh.userData.layer === 'skeleton' ? 0.3 : 0.6)) { geo.dispose(); continue; }      // nothing to do, or it belongs outside
+    const flow = tubes.find((t) => t.mesh === mesh); if (flow) for (let i = 0; i < SAMPLES; i++) flow.samples.set(melted.tuck([...flow.samples.subarray(i * 3, i * 3 + 3)], flow.size), i * 3);
+    all.forEach((p, i) => pos.setXYZ(i, ...melted.tuck(p))); geo.computeVertexNormals(); geo.computeBoundingSphere(); ownGeos.push(geo); mesh.geometry = geo; mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.set(1, 1, 1);
+  }
+
   // ---- merged drawing
   let vertexCount = 0;
   let indexCount = 0;
@@ -183,13 +203,13 @@ export function buildModel(org) {
     indexCount += src.length;
     return piece;
   });
-  const positions = new Float32Array(vertexCount * 3);
+  const positions = new Float32Array(vertexCount * 3), normals = new Float32Array(vertexCount * 3), turn = new THREE.Matrix3();
   const v = new THREE.Vector3();
   for (const p of pieces) {
-    const src = p.mesh.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(src, i).applyMatrix4(p.mesh.matrixWorld).toArray(positions, (p.start + i) * 3);
+    const src = p.mesh.geometry.attributes.position, nor = p.mesh.geometry.attributes.normal; p.tint = p.mesh.geometry.attributes.color; turn.getNormalMatrix(p.mesh.matrixWorld);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(p.mesh.matrixWorld).toArray(positions, (p.start + i) * 3); v.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize().toArray(normals, (p.start + i) * 3); }
   }
-  const position = new THREE.BufferAttribute(positions, 3);
+  const position = new THREE.BufferAttribute(positions, 3), normal = new THREE.BufferAttribute(normals, 3);
   const color = new THREE.BufferAttribute(new Float32Array(vertexCount * 4), 4);   // rgb + opacity
   const glow = new THREE.BufferAttribute(new Float32Array(vertexCount * 4), 4);    // emissive rgb + highlighted
   color.setUsage(THREE.DynamicDrawUsage); glow.setUsage(THREE.DynamicDrawUsage);
@@ -200,13 +220,13 @@ export function buildModel(org) {
     let b = batches.get(key);
     if (b) return b;
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', position);
+    geo.setAttribute('position', position); geo.setAttribute('normal', normal);
     geo.setAttribute('color', color);
     geo.setAttribute('glow', glow);
     const index = new THREE.BufferAttribute(new Uint32Array(indexCount), 1);
     index.setUsage(THREE.DynamicDrawUsage);
     geo.setIndex(index);
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: !solid, depthWrite });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: !solid, depthWrite });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uPulse = pulse;
       shader.vertexShader = shader.vertexShader
@@ -250,7 +270,7 @@ export function buildModel(org) {
         p.key = key; changed.push(p);
         const c = m.material.color; const e = ud.baseEmissive;
         for (let i = p.start; i < p.start + p.count; i++) {
-          color.setXYZW(i, c.r, c.g, c.b, op);
+          if (p.tint) { const q = i - p.start; color.setXYZW(i, p.tint.getX(q), p.tint.getY(q), p.tint.getZ(q), op); } else color.setXYZW(i, c.r, c.g, c.b, op);
           glow.setXYZW(i, e.r + (hov ? HOVER[0] : 0), e.g + (hov ? HOVER[1] : 0), e.b + (hov ? HOVER[2] : 0), ud.hi ? 1 : 0);
         }
       }

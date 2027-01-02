@@ -21,7 +21,7 @@ const outer = [
   ell('wing', 'Folded wing', 'skin', [0.31, 0.96, -0.08], [0.12, 0.95, 0.4], GOLD, { rot: [0.3, 0, 0], mirror: true }),
   ell('wing-grey', 'Grey wing feathers', 'skin', [0.33, 1.05, -0.07], [0.08, 0.5, 0.3], GREY, { rot: [0.3, 0, 0], mirror: true }),
   ell('tail', 'Short tail', 'skin', [0, 0.42, -0.32], [0.28, 0.07, 0.3], GOLD, { rot: [0.6, 0, 0] }),
-  seg('leg', 'Long white-feathered leg', 'skin', 'capsule', [0.12, 0.5, 0.06], [0.12, 0.08, 0.12], 0.05, WHITE, { mirror: true }),
+  seg('leg', 'Long white-feathered leg', 'skin', 'capsule', [0.12, 0.64, 0.03], [0.12, 0.08, 0.12], 0.055, WHITE, { mirror: true }),
   seg('toe-front', 'Toes', 'skin', 'cylinder', [0.12, 0.05, 0.12], [0.14, 0.02, 0.28], 0.018, '#8f8a80', { mirror: true }),
   seg('toe-rev', 'Reversible outer toe', 'skin', 'cylinder', [0.12, 0.05, 0.12], [0.22, 0.02, 0.0], 0.018, '#8f8a80', { mirror: true }),
   seg('talon', 'Talon', 'skin', 'cone', [0.14, 0.03, 0.28], [0.14, 0.0, 0.33], 0.014, '#1f1f1f', { mirror: true }),

@@ -1,5 +1,5 @@
 // Panther chameleon (Furcifer pardalis), adult male standing with curled tail. Stands on y = 0, ~2 units long.
-import { COL, ell, sph, seg, box, tube, limb, boneIds, T } from './lib/kit.js';
+import { COL, ell, sph, seg, box, tube, limb, boneIds, T, inB } from './lib/kit.js';
 import { tetraInternals } from './lib/bodies.js';
 import { reptileHeart3, reptileLungs } from './lib/topics.js';
 
@@ -16,7 +16,7 @@ const outer = [
   ell('body', 'Colour-changing skin', 'skin', torso.pos, torso.size, GREEN, { rot: torso.rot }),
   ...bars,
   ell('stripe', 'Pale side stripe', 'skin', [0.1, 0.78, 0.0], [0.09, 0.05, 0.7], '#e9f5e0', { mirror: true }),
-  box('crest', 'Spiky back crest', 'skin', [0, 1.15, 0.0], [0.03, 0.05, 0.7], '#2f8a52'),
+  tube('crest', 'Spiky back crest', 'skin', [0.42, 0.25, 0, -0.25, -0.5, -0.8].map((w) => inB(torso, 0, Math.sqrt(1 - w * w) * 1.02, w)), 0.022, '#2f8a52'),
   ell('head', 'Casqued head', 'skin', head.pos, head.size, GREEN),
   ell('casque', 'Casque', 'skin', [0, 1.18, 0.42], [0.12, 0.12, 0.22], '#2f8a52'),
   ell('lips', 'Lips', 'skin', [0, 0.94, 0.62], [0.16, 0.06, 0.12], BLUE),
