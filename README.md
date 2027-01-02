@@ -36,8 +36,8 @@ Nothing to install, no account, and it is made to run on old computers.
       <b>🌊 Wave tank</b><br>Make waves, block them, bend them, and listen with the ear. Interference, the Doppler effect, sonic booms and resonance, from one equation.</td>
   </tr>
   <tr>
-    <td><img src="docs/media/ecosystem.webp" alt="Ecosystem: a green island with rabbits and foxes"><br>
-      <b>🦊 Ecosystem</b><br>Hundreds of rabbits and foxes that decide for themselves. Herds rise and fall, and when snow comes, the fur of the whole herd turns white over the generations.</td>
+    <td><img src="docs/media/ecosystem.webp" alt="Ecosystem: a world with forests, villages and rain clouds"><br>
+      <b>🦊 Ecosystem</b><br>A small world to play god in. Shape the land, send rain, fire and meteors, and set rabbits, foxes and people free. They decide for themselves: herds rise and fall, villages grow, and in the snow the whole herd turns white over the generations.</td>
     <td><img src="docs/media/genetics.webp" alt="Genetics lab: green and golden pixel dragons with their babies"><br>
       <b>🐉 Genetics lab</b><br>Breed dragons by Mendel's rules, and edit a gene letter by letter in the real genetic code.</td>
   </tr>

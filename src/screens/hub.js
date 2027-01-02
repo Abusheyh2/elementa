@@ -16,6 +16,7 @@ const IDEAS = [
   { title: 'Make waves disappear', hint: 'Wave tank: find the place where two waves cancel', go: 'physics/waves', params: { challenge: 'quiet' } },
   { title: 'Zoom into a human cell', hint: 'Life explorer: Digestion, then down to microvilli', go: 'bio/explorer', params: { organism: 'human', topic: 'villi' } },
   { title: 'Save an island', hint: 'Ecosystem: 20 rabbits and 45 hungry foxes', go: 'bio/ecology', params: { challenge: 'rescue' } },
+  { title: 'Play god', hint: 'Ecosystem: choose "Random world" and set people free', go: 'bio/ecology' },
   { title: 'Breed a golden dragon', hint: 'Genetics lab: both parents are green', go: 'bio/genetics', params: { challenge: 'gold' } },
   { title: 'Repair a broken gene', hint: 'Genetics lab: one wrong letter is enough', go: 'bio/genetics', params: { challenge: 'repair' } },
   { title: 'Launch a planet', hint: 'Orbit lab: miss the star forever', go: 'space/orbits', params: { challenge: 'circle' } },

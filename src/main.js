@@ -31,7 +31,7 @@ export const SECTIONS = [
   },
   {
     id: 'bio', name: 'Biology', color: '#7ee0a8',
-    blurb: 'Explore living things in 3D, run an island with rabbits and foxes, and breed dragons.',
+    blurb: 'Explore living things in 3D, play god on an island, and breed dragons.',
     screens: [
       { id: 'explorer', name: 'Life explorer', load: () => import('./screens/biology/index.js') },
       { id: 'ecology', name: 'Ecosystem', load: () => import('./screens/biology/ecology/index.js') },

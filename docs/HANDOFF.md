@@ -28,7 +28,7 @@ something happen, see why, use it to unlock the next thing. Labs connect to each
 | Motion lab | `physics/motion` | tracks, balls, springs, pendulums, with a chart of the energy; 6 challenges |
 | Wave tank | `physics/waves` | the wave equation on water, with walls, shallow places and an ear; 6 challenges |
 | Life explorer | `bio/explorer` | 52 organisms, 21 microscope scenes |
-| Ecosystem | `bio/ecology` | an island with grass, rabbits and foxes, and natural selection; 4 challenges |
+| Ecosystem | `bio/ecology` | rabbits, foxes and people on an island or a random world, with natural selection, local weather, fire and the tools of a small god (the owner asked for a game like WorldBox); 6 challenges |
 | Genetics lab | `bio/genetics` | breeding dragons, and editing one gene in the real genetic code; 7 challenges |
 | Orbit lab | `space/orbits` | gravity between all bodies in real units; 6 challenges |
 | Plate lab | `space/plates` | a cut through the crust with two plates; 5 challenges |
@@ -62,6 +62,7 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - Liquid air in the sandbox: one dot holds 0.2 air cells, so air shrinks about 3 times (really 700), and oxygen and nitrogen condense at the boiling points they have at 1 atm, whatever the pressure. `aux` of such a dot is its amount of air, `lat` the heat it still misses; it turns back into air when it boils. A tenth of the air always stays a gas.
 - The turbine takes its current out of the heat of the gas (`ledger.current`). The energy that a fan puts into the wind is not counted.
 - Ecosystem: the rules were found by trying thousands of combinations (`RULES` in `model.js`), so both herds last for years. Change them only together with the test.
+- Ecosystem weather: 60% of the rain falls evenly, the rest below clouds, so that the mean follows the slider (`growLand` in `land.js`). People live about 15 years of game time and number at most 320 (`people.js`). There is no war between villages, on purpose: the owner wanted no battle ground. In random worlds the foxes often die out.
 - Orbit lab: the slingshot challenge uses a planet of ten Jupiters, because with a real Jupiter only 2 of 360 launch angles work. Everything is flat.
 - Plate lab: plates move only toward or away from each other, lava and erosion rates are chosen for a good picture, and heights are drawn 13 times larger than depths.
 - Genetics lab: the enzyme for green skin is made up, but its gene is read with the real genetic code.
@@ -118,3 +119,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Ten bridge levels in the Structure lab (`LEVELS` in `model.js`, rivers in `SITES`). The test proves each one: a bare road fails, a solution fits the budget |
 | Jan 1, 2027 | Sandbox: turbine and Power plant scene; very cold air becomes liquid and solid oxygen, nitrogen and argon; 15 common elements show up in the material groups once unlocked, liquid oxygen and nitrogen once made (`ELEMENT_GROUP`, `SPECIALS`). The owner wants no locked names and no clutter there |
 | Jan 1, 2027 | Everything on the old roadmap: Motion lab, Wave tank, Ecosystem, Genetics lab, and the section Earth and space with Orbit lab and Plate lab. Living main page, second quest "Build a world", README for all of it |
+| Jan 2, 2027 | Ecosystem became a small god game: clouds that rain where they are, wetness, forests, fire, meteors, land tools, people who farm and found villages, random worlds, two more challenges. Rain no longer moves in diagonals: the old hash made neighbours look alike |
