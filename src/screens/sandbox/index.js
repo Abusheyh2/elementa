@@ -15,7 +15,7 @@ const W = 400, H = 224, KEY = 'elementa.sandbox.v1';
 const TOOLS = [
   ['place', 'Draw', 'B', 'Draw with the material of the button you press'], ['line', 'Line', 'L', 'Draw a straight line'], ['fill', 'Fill', 'F', 'Fill an empty space. In the open it fills up to the height where you click'],
   ['erase', 'Erase', 'E', 'Remove dots'], ['wind', 'Wind', 'W', 'Drag to blow the air along'], ['oxygen', 'Add oxygen', 'O', 'Blow pure oxygen into the air. Its share goes up, and so does the pressure'], ['drag', 'Grab', 'D', 'Drag loose dots around'], ['mix', 'Mix', 'M', 'Stir dots together'],
-  ['heat', 'Heat', 'H', '25 degrees warmer with every step. With Shift 75'], ['cool', 'Cool', 'C', 'Cool things down. With Shift everything freezes at once, to -270 °C'], ['incinerate', 'Incinerate', 'I', 'A million degrees at a time. Keep your distance'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
+  ['heat', 'Heat', 'H', '25 degrees warmer every second. With Shift 75'], ['cool', 'Cool', 'C', 'Cool things down. With Shift everything freezes at once, to -270 °C'], ['incinerate', 'Incinerate', 'I', 'A million degrees at a time. Keep your distance'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
 ];
 const MAX_SIZE = 80, SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
 const SFX_GAP = { boom: 300, fizz: 240, blip: 260, place: 110 };
@@ -221,7 +221,7 @@ function mount(root, ctx, params = {}) {
     if (strong()) for (const [u, v] of [[a - 1, b - 1], [a + n, b - 1], [a - 1, b + n], [a + n, b + n]]) tg.fillRect(u, v, 3, 3);      // boosted: heavy corners
   }
   const opts = (slot, dx = 0, dy = 0) => { const h = slots[slot]; return { mat: h.id, temp: h.temp, dir: M.defs[h.id].key === 'fan' ? dir : 0, dx, dy, strong: strong() }; };
-  function send(x0, y0, x1, y1) { tell('stroke', { tool: tool === 'line' ? 'place' : tool, x0, y0, x1, y1, r: radius(), o: opts(stroke.slot, x1 - x0, y1 - y0) }); if (tool === 'place') play('place'); else if (tool === 'spark') play('blip'); else if (tool === 'incinerate') play('fizz'); }
+  function send(x0, y0, x1, y1, seconds = 1 / 60) { tell('stroke', { tool: tool === 'line' ? 'place' : tool, x0, y0, x1, y1, r: radius(), o: { ...opts(stroke.slot, x1 - x0, y1 - y0), seconds } }); if (tool === 'place') play('place'); else if (tool === 'spark') play('blip'); else if (tool === 'incinerate') play('fizz'); }
   on(top, 'pointerdown', (e) => {
     if (e.button === 1) { e.preventDefault(); if (probe?.m) take(hand(probe.m)); return; }
     e.preventDefault(); top.focus({ preventScroll: true }); top.setPointerCapture(e.pointerId); pointer = at(e); if (!ptBox.hidden) toggleTable(false); if (pop) { pop = null; renderPop(); }
@@ -230,7 +230,7 @@ function mount(root, ctx, params = {}) {
     if (tool === 'fill') { const h = slots[slot]; tell('fill', { x: Math.floor(x), y: Math.floor(y), mat: h.id, temp: h.temp }); stroke = null; } else if (tool !== 'line') send(x, y, x, y);
     drawTop();
   });
-  on(top, 'pointermove', (e) => { pointer = at(e); if (e.pointerType === 'mouse') setShift(e.shiftKey); if (stroke && stroke.id === e.pointerId && tool !== 'line') { send(stroke.x, stroke.y, pointer[0], pointer[1]); [stroke.x, stroke.y] = pointer; stroke.moved = performance.now(); } drawTop(); });
+  on(top, 'pointermove', (e) => { pointer = at(e); if (e.pointerType === 'mouse') setShift(e.shiftKey); if (stroke && stroke.id === e.pointerId && tool !== 'line' && tool !== 'heat') { send(stroke.x, stroke.y, pointer[0], pointer[1]); [stroke.x, stroke.y] = pointer; stroke.moved = performance.now(); } drawTop(); });
   const end = (e) => { if (!stroke || e.pointerId !== stroke.id) return; if (tool === 'line' && e.type === 'pointerup') { send(stroke.x0, stroke.y0, pointer[0], pointer[1]); ctx.sfx.place(); } stroke = null; if (e.pointerType !== 'mouse') pointer = null; drawTop(); };
   on(top, 'pointerup', end); on(top, 'pointercancel', end); on(top, 'pointerleave', () => { if (!stroke) { pointer = null; drawTop(); renderProbe(); } });
   on(top, 'contextmenu', (e) => e.preventDefault());
@@ -269,8 +269,9 @@ function mount(root, ctx, params = {}) {
     showCards(now);
     if (waiting) return;                                   // the worker is still busy: skip a beat instead of piling up work
     const low = getQuality() === 'low';
-    if (stroke && tool !== 'line' && !(now - (stroke.moved || 0) < 40)) send(stroke.x, stroke.y, stroke.x, stroke.y);     // holding still keeps pouring
     const dt = last ? (now - last) / 1000 : 1 / 60; last = now; waiting = true;
+    if (stroke && tool === 'heat') { send(stroke.x, stroke.y, ...pointer, Math.min(0.1, dt)); [stroke.x, stroke.y] = pointer; }      // by the clock, so that every screen and every hand heats equally fast
+    else if (stroke && tool !== 'line' && !(now - (stroke.moved || 0) < 40)) send(stroke.x, stroke.y, stroke.x, stroke.y);     // holding still keeps pouring
     tell('frame', { dt, speed, paused, step: oneStep, view, glow: !low, at: pointer ? pointer.map(Math.floor) : null });
     oneStep = false;
   }

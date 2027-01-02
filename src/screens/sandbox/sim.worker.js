@@ -18,7 +18,8 @@ function open(name) { challenge = CHALLENGES.find((c) => c.id === name) || null;
 /** Brush along a line, so fast strokes have no gaps. */
 function stroke({ tool, x0, y0, x1, y1, r, o }) {
   const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / Math.max(1, r * 0.7)));
-  for (let s = n === 1 ? 1 : 0; s <= n; s++) sim.brush(tool, x0 + (x1 - x0) * s / n, y0 + (y1 - y0) * s / n, r, o);
+  const from = n === 1 ? 1 : 0; if (o.seconds) o.seconds /= n + 1 - from;
+  for (let s = from; s <= n; s++) sim.brush(tool, x0 + (x1 - x0) * s / n, y0 + (y1 - y0) * s / n, r, o);
 }
 /** Without a graphics card: paint with the processor, into the canvas or, where a worker has no canvas (old Safari), into pixels for the page. */
 function drawSlowly(canvas) {

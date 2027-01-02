@@ -23,7 +23,7 @@ const ALK_P = [0.02, 0.05, 0.12, 0.3, 0.6], ALK_HEAT = [40, 120, 260, 500, 800];
 const SMOTHER = 0.14;                         // below this share of oxygen ordinary fires go out
 const BLAST = ROOM / ATM * AIR_CAP;           // heat that raises the pressure of one air cell by 1
 const VENT_UNIT = 100, VENT_FULL = 30000;     // a lava vent holds a limited amount of heat
-const WARMER = 25, COLDEST = 3.15;            // degrees per step of the Heat tool; -270 °C
+const WARMER = 25, COLDEST = 3.15;            // degrees that the Heat tool adds in a second; -270 °C
 const DROP = 0.2;                             // air cells in one dot of liquid air. Real air shrinks 700 times, which would be too little to see
 const MIN_AIR = 0.1;                          // this much of the air always stays a gas
 const ARGON = 0.012;                          // share of argon in the air that is not oxygen
@@ -40,7 +40,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   const { mem, mark, airAt, fly, moveGas, trade } = engine, { map, wake, I } = mem;
   const A = Object.fromEntries(['px', 'py', 'vx', 'vy', 'temp', 'lat', 'fuel', 'mat', 'life', 'aux', 'ph', 'rest', 'dir', 'chg'].map((k) => [k, mem[k]]));
   const { px, py, vx, vy, temp, lat, fuel, mat, life, aux, ph, rest, dir, chg } = A;
-  const counts = new Uint32Array(256);
+  const counts = new Uint32Array(256), goal = new Float32Array(CAP + CAP / AC / AC), heated = new Float64Array(CAP + CAP / AC / AC).fill(-99);      // see climb()
   const air = createAir(W / AC, H / AC, engine), { AW } = air;
   const free = [], ledger = { tools: 0, fuel: 0, reactions: 0, vents: 0, current: 0, decay: 0, machines: 0 }; let ticking = false, live = 0;
   let charged = [], front = [];
@@ -90,7 +90,7 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
     const i = free.length ? free.pop() : I[TOP] < CAP ? I[TOP]++ : -1;
     if (i < 0) return -1;
     px[i] = x + 0.5; py[i] = y + 0.5; vx[i] = vy[i] = 0; temp[i] = t; lat[i] = fuel[i] = 0; mat[i] = m; book(why, heatOf(i));
-    life[i] = aux[i] = ph[i] = rest[i] = chg[i] = 0; dir[i] = rnd() < 0.5 ? 1 : -1;
+    life[i] = aux[i] = ph[i] = rest[i] = chg[i] = 0; dir[i] = rnd() < 0.5 ? 1 : -1; heated[i] = -99;
     map[y * W + x] = i + 1; counts[m]++; live++; mark(x, y);
     return i;
   }
@@ -458,6 +458,8 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
   /** Describe the world for the painters: fills mem.pic and mem.tint. k60: time since the last picture, in 60ths of a second. */
   const picture = (view, k60 = 1) => engine.picture(VIEW[view], k60, 1 - 0.8 ** k60, 1 - 0.94 ** k60);
 
+  /** The next temperature of dot c (or air cell c - CAP) under the Heat tool. It remembers how warm it was, so that it gets warmer at a steady pace, even if heat leaks away. */
+  function climb(c, t, step) { const go = Math.max(t, Math.min(6000, (Math.abs(I[TICK] - heated[c]) < 9 ? Math.max(t, goal[c]) : t) + step)); goal[c] = go; heated[c] = I[TICK]; return go; }
   /** Turn dot j into its frozen self at -270 °C, whatever latent heat that takes. */
   function freezeNow(j, x, y) {
     if (airy[mat[j]]) { kill(j); return; } let m = mat[j] === BRINE ? ICE : mat[j]; while (loTo[m] && M.loK[m] > COLDEST) m = loTo[m];
@@ -486,9 +488,9 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
       const cells = new Set(); square(x, y, r, (a, b) => { cells.add(cellAt(a, b)); const j = at(a, b); if (j >= 0) freezeNow(j, a, b); mark(a, b); });
       for (const c of cells) book('tools', air.heat(c, (COLDEST - air.e[c] / air.m[c]) * air.m[c] * AIR_CAP));
     } else if (tool === 'heat' || tool === 'cool') {
-      const up = tool === 'heat', step = strong ? 3 * WARMER : WARMER, cells = new Set();
-      square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) warm(j, ((up ? Math.max(temp[j], Math.min(6000, temp[j] + step)) : Math.max(3, temp[j] * 0.97 - 4)) - temp[j]) * hc[mat[j]], 'tools'); mark(a, b); cells.add(cellAt(a, b)); });
-      for (const c of cells) if (up ? air.t[c] < 6000 : air.t[c] > 20) book('tools', air.heat(c, (up ? step : -WARMER) * air.m[c] * AIR_CAP));
+      const up = tool === 'heat', step = WARMER * (strong ? 3 : 1) * (o.seconds ?? 1), cells = new Set();
+      square(x, y, r, (a, b) => { const j = at(a, b); if (j >= 0) warm(j, ((up ? climb(j, temp[j], step) : Math.max(3, temp[j] * 0.97 - 4)) - temp[j]) * hc[mat[j]], 'tools'); mark(a, b); cells.add(cellAt(a, b)); });
+      for (const c of cells) { const t = air.e[c] / air.m[c]; if (up || t > 20) book('tools', air.heat(c, (up ? climb(CAP + c, t, step) - t : -WARMER) * air.m[c] * AIR_CAP)); }      // air.t is only renewed in a step
     } else if (tool === 'incinerate') {
       // a million degrees at a time: fuels burn up on the spot, rock melts, metal boils, and the heat eats its way through the whole sealed world. Walls and machines stay.
       const most = strong ? 100e6 : 15e6, step = strong ? 3e6 : 1e6, cells = new Set();      // 15 million °C is the middle of the Sun
