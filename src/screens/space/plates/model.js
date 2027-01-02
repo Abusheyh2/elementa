@@ -10,8 +10,9 @@ const land = (t = CONTINENT) => ({ id: ++ids, kind: 'land', t, age: 500, mud: 0,
 const sea = (age) => ({ id: ++ids, kind: 'sea', t: OCEAN, age, mud: 0, lava: 0, shells: false });
 const fill = (side) => { while (side.length < N) side.push(again(side.at(-1))); };
 const again = (p) => ({ ...p, id: ++ids });      // the world goes on beyond the edge of the picture
+/** Where a continent once split from another one, its edge is thin. */
 /** layout: pieces of a plate from the boundary outward, e.g. [['sea', 80], ['land', 80]] */
-const plate = (layout) => { const out = []; for (const [kind, n, age = 40] of layout) for (let i = 0; i < n; i++) out.push(kind === 'land' ? land() : sea(age + i * 0.15)); while (out.length < N) out.push(again(out.at(-1))); return out.slice(0, N); };
+const plate = (layout) => { const out = []; for (const [kind, n, age = 40] of layout) for (let i = 0, coast = out.length > 0; i < n; i++) out.push(kind === 'land' ? land(coast && i < 20 ? 11 + 1.2 * i : CONTINENT) : sea(age + i * 0.15)); while (out.length < N) out.push(again(out.at(-1))); return out.slice(0, N); };
 export function createCrust({ left, right, speed = 0, plume = null } = {}) { return { t: 0, L: plate(left), R: plate(right), speed, moved: 0, turn: 0, view: 0, slab: null, broken: null, opening: 0, plume, quakes: [], fires: [], marine: 0, top: 0, rifted: 0, rnd: Math.random }; }
 
 /** Height of the surface above the sea level, in km. Continents float like ice; the sea floor sinks while it cools. */

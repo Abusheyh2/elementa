@@ -87,6 +87,7 @@ function mount(root, ctx, params = {}) {
       for (let i = 0; i < T.length; i++) { g.globalAlpha = 0.06 + 0.6 * i / T.length; const q = T[i], px = X(ref ? q[0] - q[2] + ref.x : q[0]), py = Y(ref ? q[1] - q[3] + ref.y : q[1]); if (px > -2 && py > -2 && px < W && py < H) g.fillRect(Math.round(px / 2) * 2, Math.round(py / 2) * 2, 2, 2); }
     }
     g.globalAlpha = 1;
+    const names = [];      // places that already carry a name, so that names never pile up
     for (const b of w.bodies) {
       const x = X(b.x), y = Y(b.y); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) { edge(g, x, y, b); continue; }
       if (b.comet) { const s = M.centerOf(w, b), d = Math.hypot(b.x - s.x, b.y - s.y), n = Math.min(60, 60 / Math.max(0.5, d)); for (let k = 1; k < n; k++) { g.globalAlpha = 0.7 * (1 - k / n); g.fillStyle = '#bfe8ff'; g.fillRect(x + (b.x - s.x) / d * k * 2, y - (b.y - s.y) / d * k * 2, 2, 2); } g.globalAlpha = 1; }
@@ -94,8 +95,9 @@ function mount(root, ctx, params = {}) {
       else if (b.kind === 'hole') { ball(g, x, y, b.size + 4, [255, 150, 60], 0, 0); ball(g, x, y, b.size, [0, 0, 0], 0, 0); }
       else { const s = M.centerOf(w, b), d = s ? Math.hypot(s.x - b.x, s.y - b.y) || 1 : 1; ball(g, x, y, b.size, b.rgb, s ? (s.x - b.x) / d : 0, s ? (b.y - s.y) / d : 0); if (b.name === 'Saturn') { g.fillStyle = '#c9b98a'; g.fillRect(Math.round(x) - b.size * 2, Math.round(y), b.size * 4, 2); } }
       if (b === picked) { g.strokeStyle = '#ffd166'; g.lineWidth = 2; const s = b.size + 6; g.strokeRect(Math.round(x) - s, Math.round(y) - s, 2 * s, 2 * s); }
-      if (!b.mine || b === picked) lab.text(b.name, x, y + b.size + 15, { size: 12, color: b === picked ? '#ffd166' : '#aab3dc', back: false });
+      if (!b.mine || b === picked) names.push([b, x, y + b.size + 15]);
     }
+    { const free = []; for (const [b, x, below] of names.sort((p, q) => (q[0] === picked) - (p[0] === picked) || q[0].mass - p[0].mass)) { const half = b.name.length * 3.6 + 3, y = [below, below - 2 * b.size - 28].find((v) => !free.some(([a, c, h]) => Math.abs(c - v) < 14 && Math.abs(a - x) < h + half)); if (y === undefined) continue; free.push([x, y, half]); lab.text(b.name, x, y, { size: 12, color: b === picked ? '#ffd166' : '#aab3dc', back: false }); } }
     for (const f of flashes) { const q = (now - f.at) / 700; if (q < 1) { g.globalAlpha = 1 - q; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, d = 6 + q * 34 * (0.6 + 0.4 * (k % 3)); g.fillStyle = k % 2 ? '#ffd166' : '#ff7a3a'; g.fillRect(X(f.on?.x ?? f.x) + Math.cos(a) * d - 2, Y(f.on?.y ?? f.y) + Math.sin(a) * d - 2, 4, 4); } } } g.globalAlpha = 1; flashes = flashes.filter((f) => now - f.at < 700);
     if (drag) {
       const s = shot(), o = s.c && M.orbit(s.b, s.c), T = Math.min(60, lab.challenge?.ahead || (o ? (o.bound ? o.period * 1.02 : Math.sqrt(s.r ** 3 / s.c.mass) * 2) : 1)), path = aim(s, T);

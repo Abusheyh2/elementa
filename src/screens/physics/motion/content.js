@@ -13,7 +13,7 @@ export const SCENES = [
   { id: 'loop', name: 'Looping', note: 'Why does it not fall down at the top?', make: () => ({ gravity: 'earth', pieces: [track(loopTrack(4.6, 1)), onTrack('light', loopTrack(4.6, 1), 0.8)] }) },
   { id: 'cradle', name: 'Cradle', note: 'One ball in, one ball out', make: () => { const r = 0.2, p = [0, 1, 2, 3, 4].map((i) => ball('heavy', 5.2 + i * 2 * r + 0.002 * i, 2)); p[0] = ball('heavy', 5.2 - 2.2, 2 + 3 - Math.sqrt(9 - 2.2 ** 2)); return { gravity: 'earth', pieces: [...p, ...[0, 1, 2, 3, 4].map((i) => rope(5.2 + i * 2 * r + 0.002 * i, 5, i))] }; } },
   { id: 'bounce', name: 'Bouncing', note: 'Rubber gives back most of the energy, other balls turn it into heat', make: () => ({ gravity: 'earth', pieces: [ball('light', 3, 5.5), ball('rubber', 6, 5.5), ball('heavy', 9, 5.5)] }) },
-  { id: 'springs', name: 'Springs', note: 'Stored energy, let go at once', make: () => ({ gravity: 'earth', pieces: [spring(1.2, 0.18, 1.0, 0.45), ball('light', 1.2, 2.2), track([[7, 0], [7, 2.4]])] }) },
+  { id: 'springs', name: 'Springs', note: 'Stored energy, let go at once', make: () => ({ gravity: 'earth', pieces: [spring(1.2, 0.5, 1.0, 0.45), ball('light', 1.2, 2.4), track([[7, 0], [7, 2.4]])] }) },
 ];
 export const CHALLENGES = [
   { id: 'basket', title: 'Into the basket', goal: 'The ball must come to rest in the basket. You may add 2 tracks, and the ball stays where it is.', most: { track: 2 }, tools: ['line', 'free', 'erase'], goalBox: basket(9.4, 0, 1.5),
@@ -29,7 +29,7 @@ export const CHALLENGES = [
     why: 'At the top the ball falls too, but the track curves down even faster, so it stays pressed against it. For that it must be fast enough there, so it has to start at least 2.7 times as high as the radius of the loop. Nobody in a roller coaster is held up there by magic.',
     check: (k, d) => (d.pieces.find((p) => p.type === 'ball').y > 3.56 ? 'Too high. Start below 3.4 m.' : k.looped && k.balls[0].x > 7.9 && k.balls[0].y < 0.5 ? 'won' : k.t > 9 ? 'It did not make it. Somewhere it was too slow.' : null) },
   { id: 'moon', title: 'Moon shot', goal: 'On the Moon, set the spring so that the ball lands in the basket. Change only how far the spring is pushed in.', tools: [], moves: [], tune: true, goalBox: basket(9.2),
-    make: () => ({ gravity: 'moon', pieces: [spring(1, 0.3, Math.PI / 4, 0.3, { lock: true }), ball('light', 1.12, 0.46, { lock: true }), ...walls(basket(9.2))] }), hint: 'Push it in only half as far, and the ball has a quarter of the energy. On Earth this spring would need much more.',
+    make: () => ({ gravity: 'moon', pieces: [spring(1, 0.45, Math.PI / 4, 0.3, { lock: true }), ball('light', 1.13, 0.6, { lock: true }), ...walls(basket(9.2))] }), hint: 'Push it in only half as far, and the ball has a quarter of the energy. On Earth this spring would need much more.',
     why: 'The Moon pulls six times less, so the same throw goes six times as far. Alan Shepard hit a golf ball up there in 1971. In the spring, energy grows with the square of the push: twice as far in, four times the energy.',
     check: (k) => (inside(k.balls[0], basket(9.2)) && k.balls[0].y < 0.7 ? 'won' : k.t > 14 ? 'Missed. Look where it landed and change the push a little.' : null) },
   { id: 'clock', title: 'A clock with a ball', goal: 'Build a pendulum that needs 2.0 seconds for one full swing, there and back. Between 1.95 and 2.05 counts. Move the ball.', tools: [], moves: ['ball'],

@@ -39,6 +39,8 @@ function mount(root, ctx, params = {}) {
   // ---------------------------------------------------------------- building
   const [, , VW, VH] = M.VIEW, scale = () => Math.min(lab.W / (VW + 0.4), lab.H / (VH + 0.75)), ox = () => (lab.W - VW * scale()) / 2, oy = () => (lab.H + VH * scale() - 0.35 * scale()) / 2, X = (x) => ox() + x * scale(), Y = (y) => oy() - y * scale(), back = ([x, y]) => [Math.max(0, Math.min(VW, (x - ox()) / scale())), Math.max(0, Math.min(VH, (oy() - y) / scale()))];
   const nearest = (p, ok = () => true) => d.pieces.filter(ok).map((q) => [M.distance(d, q, ...p), q]).filter(([a]) => a < 0.22).sort((a, b) => a[0] - b[0] || (a[1].type === 'track') - (b[1].type === 'track'))[0]?.[1];
+  /** A spring is half a meter long: its foot must not stick in the ground. */
+  const onGround = (s) => { s.y = Math.max(s.y, 0.5 * Math.max(0, Math.sin(s.angle)) + 0.06); return s; };
   /** Put a ball onto the track below it, if one is close. */
   function snap(b) {
     if (d.pieces.some((p) => p.type === 'rope' && d.pieces[p.to] === b)) return; const r = M.BALLS[b.kind].r, lift = r + M.HALF + 0.002; let best = 0.5, at = null;
@@ -57,14 +59,14 @@ function mount(root, ctx, params = {}) {
   });
   lab.listen(lab.canvas, 'pointermove', (e) => {
     const p = back(lab.pos(e)); mouse = p; if (!drag) return;
-    if (drag.kind === 'move') { const q = drag.q, dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; drag.moved = true; if (q.type === 'track') q.points = q.points.map(([a, b]) => [a + dx, b + dy]); else { q.x += dx; q.y += dy; if (q.type === 'ball') { q.x = p[0]; q.y = p[1]; snap(q); } } drag.p = p; if (++age % 3 === 0) side(); }
+    if (drag.kind === 'move') { const q = drag.q, dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; drag.moved = true; if (q.type === 'track') q.points = q.points.map(([a, b]) => [a + dx, b + dy]); else { q.x += dx; q.y += dy; if (q.type === 'spring') onGround(q); if (q.type === 'ball') { q.x = p[0]; q.y = p[1]; snap(q); } } drag.p = p; if (++age % 3 === 0) side(); }
     else { drag.to = p; if (drag.kind === 'free') drag.points.push(p); }
   });
   lab.listen(lab.canvas, 'pointerup', () => {
     const g = drag; drag = null; if (!g) return; const far = g.to && Math.hypot(g.to[0] - g.p[0], g.to[1] - g.p[1]) > 0.25;
     if (g.kind === 'move') { if (g.moved) { undo.push(g.before); hands = true; renderBar(); save(); side(); } return; }
     if (g.kind === 'line' && far) change(() => d.pieces.push(M.track([g.p, g.to], surface))); else if (g.kind === 'free' && g.points.length > 3) change(() => d.pieces.push(M.track(M.smooth(g.points), surface)));
-    else if (g.kind === 'rope' && far) change(() => { const i = d.pieces.indexOf(g.q); d.pieces = d.pieces.filter((q) => !(q.type === 'rope' && q.to === i)); d.pieces.push(M.rope(...g.to, d.pieces.indexOf(g.q))); }); else if (g.kind === 'spring') { change(() => { const s = M.spring(...g.p, far ? Math.atan2(g.to[1] - g.p[1], g.to[0] - g.p[0]) : Math.PI / 2); d.pieces.push(s); picked = s; }); renderFoot(); } else return; ctx.sfx.place();
+    else if (g.kind === 'rope' && far) change(() => { const i = d.pieces.indexOf(g.q); d.pieces = d.pieces.filter((q) => !(q.type === 'rope' && q.to === i)); d.pieces.push(M.rope(...g.to, d.pieces.indexOf(g.q))); }); else if (g.kind === 'spring') { change(() => { const s = onGround(M.spring(...g.p, far ? Math.atan2(g.to[1] - g.p[1], g.to[0] - g.p[0]) : Math.PI / 2)); d.pieces.push(s); picked = s; }); renderFoot(); } else return; ctx.sfx.place();
   });
   lab.listen(lab.canvas, 'pointercancel', () => { drag = null; }); lab.listen(lab.canvas, 'pointerleave', () => { mouse = null; });
   lab.listen(window, 'keydown', (e) => { if (/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) return; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (k) stopRun(); else go(); } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo.length && (stopRun(), d = undo.pop(), renderBar(), save()); } else if (e.key === 'Delete' && picked && !picked.lock && can('erase')) { erase(picked); picked = null; } });
