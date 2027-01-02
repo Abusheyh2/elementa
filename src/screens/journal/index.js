@@ -1,7 +1,8 @@
 // Journal: every discovery from every science in one place, with a hint for what is left.
-// Route: journal. params: { tab: 'chem' | 'physics' | 'bio' | 'space' }
+// Route: journal. params: { tab: 'chem' | 'physics' | 'bio' | 'space' | 'notes' }
 import { buildCatalog, FAMILIES, familyFinds, microSources } from './catalog.js';
 import { esc } from '../../ui/overlay.js';
+import { notebook, writeNotes, LESSONS } from '../../lessons.js';
 
 const CSS = `
 .jr { position:absolute; inset:0; overflow:auto; padding:24px 16px 40px; }
@@ -29,6 +30,7 @@ const CSS = `
 .jr-orgs { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap:8px; }
 .jr-org { text-align:left; display:flex; gap:10px; align-items:center; }
 .jr-org i { width:20px; height:20px; flex:none; background:var(--c-panel-3); border:var(--px) solid var(--c-line-dark); }
+.jr textarea { width:100%; min-height:150px; box-sizing:border-box; background:var(--c-panel); color:var(--c-text); border:var(--px) solid var(--c-line); padding:12px; font:inherit; font-size:15px; line-height:1.5; resize:vertical; }
 .jr-org small { display:block; font-size:12px; color:var(--c-muted); }
 .jr-org.todo { color:var(--c-muted); border-style:dashed; background:transparent; }
 `;
@@ -42,7 +44,7 @@ function mount(root, ctx, params = {}) {
   const { chemistry, optics, circuits, structures, labs } = buildCatalog(ctx);
   const TABS = [['chem', 'sbx-'], ['physics', 'phys-'], ['bio', 'bio-'], ['space', 'space-']];
   const colorOf = Object.fromEntries(ctx.SECTIONS.map((s) => [s.id, s.color]));
-  let tab = TABS.some(([t]) => t === params.tab) ? params.tab : 'chem';
+  let tab = params.tab === 'notes' || TABS.some(([t]) => t === params.tab) ? params.tab : 'chem';
   let bio = null;          // { organisms, micro: [{ id, title, scale, caption, source }] } once loaded
   let bioFailed = false;
   let dead = false, closeCard = null;
@@ -112,6 +114,15 @@ function mount(root, ctx, params = {}) {
       <div class="jr-orgs">${[...bio.organisms.filter(met), ...bio.organisms.filter((o) => !met(o))].map(org).join('')}</div>`;
   }
 
+  /** The notebook: what the player guessed in the lessons, what was right, and room for own words. */
+  function notesHtml() {
+    const n = notebook(), by = [...new Set(n.entries.map((e) => e.lesson))], right = n.entries.filter((e) => e.right).length;
+    return `<h2><span>My own notes</span></h2><textarea class="jr-notes" aria-label="My own notes" placeholder="Write down ideas, questions, or what surprised you. It stays in this browser.">${esc(n.text)}</textarea>
+      <h2><span>From the lessons</span>${n.entries.length ? `<span class="n">${right} of ${n.entries.length} guessed right</span>` : ''}</h2>
+      ${n.entries.length ? by.map((l) => `<h2><span>${esc(l)}</span></h2><div class="jr-grid">${n.entries.filter((e) => e.lesson === l).map((e) => `<div class="panel jr-card" style="--card:${e.right ? '#7ee0a8' : '#ffd166'}"><div class="s">${esc(e.level)}</div><div class="t">${esc(e.ask)}</div><p>${e.right ? `You guessed right: ${esc(e.answer)}.` : `You guessed: ${esc(e.guess)}. It is: ${esc(e.answer)}.`}</p><p>${esc(e.learn)}</p>${e.eq ? `<div class="eq">${esc(e.eq)}</div>` : ''}</div>`).join('')}</div>`).join('')
+      : `<div class="panel jr-row"><p>Every question you answer in a lesson lands here, with your guess and what really happened.</p><button class="btn" ${goAttrs(LESSONS[0].go, { lesson: LESSONS[0].id })}>Start with "${esc(LESSONS[0].title)}"</button></div>`}`;
+  }
+
   async function loadBio() {
     try {
       const { default: loadOrganisms } = await import('../biology/data/index.js');
@@ -130,11 +141,12 @@ function mount(root, ctx, params = {}) {
     const ids = found();
     const count = (pre) => [...ids].filter((id) => id.startsWith(pre)).length;
     tabsEl.innerHTML = TABS.map(([id, pre]) =>
-      `<button class="btn${tab === id ? ' active' : ''}" data-tab="${id}" aria-pressed="${tab === id}" style="--sec:${colorOf[id]}">${esc(ctx.SECTIONS.find((s) => s.id === id).name)}<span class="n">${count(pre)}</span></button>`).join('');
-    body.innerHTML = tab === 'chem' ? chemHtml(ids) : tab === 'physics' ? physicsHtml(ids) : tab === 'bio' ? labsHtml(ids, 'bio') + bioHtml(ids) : labsHtml(ids, tab);
+      `<button class="btn${tab === id ? ' active' : ''}" data-tab="${id}" aria-pressed="${tab === id}" style="--sec:${colorOf[id]}">${esc(ctx.SECTIONS.find((s) => s.id === id).name)}<span class="n">${count(pre)}</span></button>`).join('') + `<button class="btn${tab === 'notes' ? ' active' : ''}" data-tab="notes" aria-pressed="${tab === 'notes'}" style="--sec:var(--c-gold)">Notebook<span class="n">${notebook().entries.length}</span></button>`;
+    body.innerHTML = tab === 'notes' ? notesHtml() : tab === 'chem' ? chemHtml(ids) : tab === 'physics' ? physicsHtml(ids) : tab === 'bio' ? labsHtml(ids, 'bio') + bioHtml(ids) : labsHtml(ids, tab);
     if (tab === 'bio' && !bio && !bioFailed) loadBio();
   }
 
+  root.addEventListener('input', (e) => { if (e.target.matches('.jr-notes')) writeNotes(e.target.value); });
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab],[data-go],[data-card]');
     if (!b) return;

@@ -2,6 +2,7 @@
 import { createLab, ball as drawBall } from '../../../ui/lab.js';
 import * as M from './model.js';
 import { SCENES, CHALLENGES, DISCOVERIES, earned } from './content.js';
+import { LESSONS } from './lessons.js';
 
 const TOOLS = [['move', 'Move', 'Drag balls, springs and ropes. Click a spring to change it'], ['line', 'Straight', 'Drag to draw a straight track'], ['free', 'Curve', 'Draw a track by hand: hills, bowls, loops'], ['light', 'Light', 'Light ball, 1 kg'], ['heavy', 'Heavy', 'Heavy ball, 5 kg'], ['rubber', 'Rubber', 'Rubber ball, 1 kg, bounces well'], ['spring', 'Spring', 'Drag to aim it. It fires when a ball touches it'], ['rope', 'Rope', 'Drag from a ball to the place where it hangs'], ['erase', 'Erase', 'Click something to remove it']];
 const PARTS = [['height', 'Height', '#7fd0ff'], ['motion', 'Motion', '#ffd166'], ['spin', 'Spin', '#b58cff'], ['springs', 'Springs', '#7ee0a8'], ['heat', 'Heat and sound', '#ff6a4a']];
@@ -9,9 +10,10 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
 let lab = null;
 
 function mount(root, ctx, params = {}) {
-  let d = null, k = null, sceneId = 'hills', tool = 'move', surface = 'wood', speed = 1, run = {}, drag = null, picked = null, undo = [], hands = false, worlds = new Set(), mouse = null, owed = 0, heard = 0, flashes = [], age = 0, t = 0;
+  let d = null, k = null, sceneId = 'hills', tool = 'move', surface = 'wood', speed = 1, run = {}, drag = null, picked = null, undo = [], hands = false, worlds = new Set(), mouse = null, owed = 0, heard = 0, flashes = [], age = 0, t = 0, held = false;
 
-  lab = createLab(root, ctx, { key: 'elementa.motion.v1', label: 'Room for tracks and balls', CHALLENGES, DISCOVERIES, css: '.lab-side canvas.en { height:170px; image-rendering:pixelated; }',
+  lab = createLab(root, ctx, { key: 'elementa.motion.v1', label: 'Room for tracks and balls', CHALLENGES, DISCOVERIES, LESSONS, css: '.lab-side canvas.en { height:170px; image-rendering:pixelated; }',
+    teach: { load: (r) => { start(r.make()); speed = r.time || 1; renderFoot(); lab.say(''); }, play: () => go(), hold: () => { held = true; side(); }, world: () => k },
     open: (c) => { if (c) start(c.make()); }, leave: () => { renderBar(); renderFoot(); },
     act: {
       tool: (v) => { tool = v; picked = null; renderBar(); lab.say(TOOLS.find((x) => x[0] === v)[2]); }, run: () => (k ? stopRun() : go()), surface: (v) => { surface = v; renderFoot(); }, undo: () => { if (undo.length) { stopRun(); d = undo.pop(); picked = null; renderBar(); save(); } },
@@ -21,8 +23,8 @@ function mount(root, ctx, params = {}) {
   });
   const save = () => { if (!lab.challenge) { lab.store.design = d; lab.persist(); } }, can = (v) => !lab.challenge || v === 'move' || lab.challenge.tools.includes(v), movable = (p) => !p.lock && !p.basket && (!lab.challenge?.moves || lab.challenge.moves.includes(p.type));
   function start(design, mine = false) { d = design; k = null; run = {}; undo = []; picked = null; hands = mine; drag = null; if (!can(tool)) tool = 'move'; renderBar(); renderFoot(); side(); lab.say(lab.challenge ? '' : 'Press Run, or change something first.'); }
-  function go() { if (!d.pieces.some((p) => p.type === 'ball')) { lab.say('Put a ball into the room first.', 'bad'); return; } k = M.createRun(copy(d)); run = {}; owed = heard = 0; flashes = []; worlds.add(d.gravity); lab.say(''); renderBar(); renderFoot(); side(); }
-  function stopRun() { if (!k) return; k = null; renderBar(); renderFoot(); side(); }
+  function go() { if (!d.pieces.some((p) => p.type === 'ball')) { lab.say('Put a ball into the room first.', 'bad'); return; } held = false; k = M.createRun(copy(d)); run = {}; owed = heard = 0; flashes = []; worlds.add(d.gravity); lab.say(''); renderBar(); renderFoot(); side(); }
+  function stopRun() { held = false; if (!k) return; k = null; renderBar(); renderFoot(); side(); }
   function change(fn) { const before = copy(d); stopRun(); fn(); undo.push(before); if (undo.length > 60) undo.shift(); hands = true; renderBar(); save(); }
   function renderBar() {
     lab.bar(`${TOOLS.filter(([id]) => can(id)).map(([id, n, tip]) => lab.button('tool', id, id in M.BALLS ? `<i class="c" style="background:rgb(${M.BALLS[id].color})"></i>${n}` : n, tool === id, tip)).join('')}<span class="grow"></span>
@@ -102,13 +104,14 @@ function mount(root, ctx, params = {}) {
   }
   lab.loop((dt) => {
     t += dt;
-    if (k) {
+    if (k && !held) {
       owed = Math.min(0.1, owed + dt * speed); const n = Math.floor(owed * 60 + 1e-6) / 60; if (n > 0) { M.run(k, n); owed -= n; }
       for (const h of k.hits.slice(heard)) { flashes.push([t, h[1], h[2], h[3]]); if (h[1] > 1) ctx.sfx.place(); } heard = k.hits.length;
       if (++age % 4 === 0) { for (const s of earned(k, { hands, worlds })) lab.discover(s); if (lab.challenge && !lab.over) { const r = lab.challenge.check(k, d, run); if (r === 'won') lab.won(); else if (r) { lab.say(r, 'bad'); ctx.sfx.miss(); stopRun(); } } }
     }
-    draw(); if (k) { if (age % 12 === 0) side(); else bars(M.energy(k)); }
+    draw(); if (k && !held) { if (age % 12 === 0) side(); else bars(M.energy(k)); }
   });
   if (params.challenge) lab.openChallenge(params.challenge); else { const mine = !params.scene && lab.store.design?.pieces?.length ? lab.store.design : null; sceneId = SCENES.some((s) => s.id === params.scene) ? params.scene : mine ? 'empty' : 'hills'; start(mine || SCENES.find((s) => s.id === sceneId).make(), !!mine); }
+  if (params.lesson) lab.openLesson(params.lesson);
 }
 export default { id: 'motion', mount, unmount() { lab?.end(); lab = null; } };

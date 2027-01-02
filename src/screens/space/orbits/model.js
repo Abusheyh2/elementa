@@ -32,18 +32,23 @@ export function pull(bodies, x, y, skip) {
 export function safeStep(bodies, max, ahead = 0) {      // ahead: years into the future
   let best = max;
   for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
-    const a = bodies[i], b = bodies[j], m = a.mass + b.mass; if (!m) continue;
+    const a = bodies[i], b = bodies[j], m = a.mass + b.mass; if (!m || a.debris || b.debris) continue;
     const r = Math.max(Math.hypot(a.x - b.x + (a.vx - b.vx) * ahead, a.y - b.y + (a.vy - b.vy) * ahead), (a.km + b.km) / AU_KM); best = Math.min(best, 0.012 * Math.sqrt(r * r * r / (G * m)) * 2 * Math.PI);
   }
   return Math.max(best, 1e-7);
 }
 /** One step of the leapfrog method: it never gains or loses energy over many orbits. */
 export function step(w, h) {
-  const B = w.bodies;
-  for (const b of B) { const a = b.a && b.at === w.stamp ? b.a : pull(B, b.x, b.y, b); b.vx += a[0] * h / 2; b.vy += a[1] * h / 2; }
+  const B = w.bodies.filter((b) => !b.debris), heavy = B.filter((b) => b.mass), dust = w.bodies.filter((b) => b.debris);
+  for (const b of B) { const a = b.a && b.at === w.stamp ? b.a : pull(heavy, b.x, b.y, b); b.vx += a[0] * h / 2; b.vy += a[1] * h / 2; }
   for (const b of B) { b.ox = b.x; b.oy = b.y; b.x += b.vx * h; b.y += b.vy * h; }
   w.stamp = (w.stamp || 0) + 1;
-  for (const b of B) { b.a = pull(B, b.x, b.y, b); b.at = w.stamp; b.vx += b.a[0] * h / 2; b.vy += b.a[1] * h / 2; }
+  for (const b of B) { b.a = pull(heavy, b.x, b.y, b); b.at = w.stamp; b.vx += b.a[0] * h / 2; b.vy += b.a[1] * h / 2; }
+  // pieces of torn planets weigh nothing, so each of them takes steps as small as it needs, while the others move on evenly
+  for (const b of dust) {
+    b.ox = b.x; b.oy = b.y; let near = 1e9; for (const o of heavy) near = Math.min(near, ((b.x - o.x) ** 2 + (b.y - o.y) ** 2) ** 1.5 / o.mass); const n = Math.max(1, Math.min(60, Math.ceil(h / (0.05 * Math.sqrt(near / G))))), q = h / n;
+    for (let i = 0; i < n; i++) { b.x += b.vx * q / 2; b.y += b.vy * q / 2; const t = (i + 0.5) / n; for (const o of heavy) { const dx = o.ox + (o.x - o.ox) * t - b.x, dy = o.oy + (o.y - o.oy) * t - b.y, r2 = dx * dx + dy * dy + 1e-9, f = G * o.mass / (r2 * Math.sqrt(r2)) * q; b.vx += f * dx; b.vy += f * dy; } b.x += b.vx * q / 2; b.y += b.vy * q / 2; }
+  }
   w.t += h;
 }
 /** Move on by T years, in as many steps as needed but at most `limit`. Returns the time that really passed. */
@@ -72,7 +77,7 @@ function nearest(a, b) {
 export function collide(w) {
   const B = w.bodies;
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-    const a = B[i], b = B[j]; if (nearest(a, b) > Math.max(reach(w, a, b), roche(a, b), roche(b, a))) continue;
+    const a = B[i], b = B[j]; if (!a.mass && !b.mass) continue; if (nearest(a, b) > Math.max(reach(w, a, b), roche(a, b), roche(b, a))) continue;
     const [big, small] = a.mass > b.mass || (a.mass === b.mass && a.km >= b.km) ? [a, b] : [b, a], m = big.mass + small.mass, torn = big.kind === 'hole' && small.kind !== 'hole' && small.mass > 0; if (small.debris || big.debris) { B.splice(B.indexOf(small.debris ? small : big), 1); collide(w); return; }
     if (torn) tear(w, big, small); w.hits.push({ torn, x: small.mass ? small.x : big.x, y: small.mass ? small.y : big.y, t: w.t, big, small, speed: Math.hypot(a.vx - b.vx, a.vy - b.vy) });
     if (m) { big.vx = (big.vx * big.mass + small.vx * small.mass) / m; big.vy = (big.vy * big.mass + small.vy * small.mass) / m; big.x = (big.x * big.mass + small.x * small.mass) / m; big.y = (big.y * big.mass + small.y * small.mass) / m; }

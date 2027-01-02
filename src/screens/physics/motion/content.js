@@ -1,11 +1,11 @@
 // Scenes, challenges and discoveries of the Motion lab. check(k, d, run) looks at a running design: 'won', a reason why it is lost, or null.
 import { ball, track, spring, rope, arc, onTrack, period } from './model.js';
 
-const slope = (from, to, x0, x1, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, s = t * t * (3 - 2 * t); return [x0 + (x1 - x0) * t, from + (to - from) * s]; });      // a hill that starts and ends level
+export const slope = (from, to, x0, x1, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, s = t * t * (3 - 2 * t); return [x0 + (x1 - x0) * t, from + (to - from) * s]; });      // a hill that starts and ends level
 const inside = (b, [x0, y0, x1, y1]) => b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1, basket = (x, y = 0, w = 1.1, h = 0.9) => [x, y, x + w, y + h];
 const walls = ([x0, y0, x1, y1]) => [track([[x0, y1], [x0, y0], [x1, y0], [x1, y1]], 'wood', { lock: true, basket: true })];
 const rest = (k, b) => k.t > 1 && Math.hypot(b.vx, b.vy) < 0.05;
-const loopTrack = (x, R) => [...slope(6.2, 0.02, 0.4, x), ...arc(x, 0.02 + R, R, -0.25, 0.75).map(([a, b], i, all) => [a + 0.45 * i / all.length, b]), [x + 4, 0.02]];
+export const loopTrack = (x, R) => [...slope(6.2, 0.02, 0.4, x), ...arc(x, 0.02 + R, R, -0.25, 0.75).map(([a, b], i, all) => [a + 0.45 * i / all.length, b]), [x + 4, 0.02]];
 
 export const SCENES = [
   { id: 'hills', name: 'Hills', note: 'Press Run and watch the energy change its form', make: () => { const hills = [...slope(5, 2.8, 0.4, 3.4), ...slope(2.8, 4.1, 3.4, 6.2).slice(1), ...slope(4.1, 2.4, 6.2, 9.2).slice(1), ...slope(2.4, 5.8, 9.2, 11.8).slice(1)]; return { gravity: 'earth', pieces: [track(hills), onTrack('heavy', hills, 0.9)] }; } },

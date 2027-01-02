@@ -2,6 +2,7 @@
 import { createLab, ball } from '../../../ui/lab.js';
 import * as M from './model.js';
 import { CHALLENGES, DISCOVERIES, FACTS, earned } from './content.js';
+import { LESSONS } from './lessons.js';
 
 const TRAIL = 700, LY = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(4));
 const years = (t) => (t === Infinity ? 'never comes back' : t < 2 ? `${Math.round(t * 365.25)} days` : `${t.toFixed(t < 20 ? 1 : 0)} years`);
@@ -13,8 +14,9 @@ function mount(root, ctx, params = {}) {
   let w = null, log = {}, sceneId = 'inner', kind = 'planet', circle = false, rate = 0.12, paused = false, areas = false, follow = null, picked = null, view = 2, cam = [0, 0], drag = null, flashes = [], age = 0, hits = 0, pan = null;
   const stars = Array.from({ length: 190 }, () => [Math.random(), Math.random(), Math.random()]);
 
-  lab = createLab(root, ctx, { key: 'elementa.orbits.v1', label: 'Space. Drag to launch the chosen body', CHALLENGES, DISCOVERIES,
+  lab = createLab(root, ctx, { key: 'elementa.orbits.v1', label: 'Space. Drag to launch the chosen body', CHALLENGES, DISCOVERIES, LESSONS,
     css: '.lab-view canvas { cursor:crosshair; }',
+    teach: { load: (r) => { const world = r.make(); start(world, world); paused = true; renderFoot(); lab.say(''); }, play: () => { paused = false; renderFoot(); }, hold: () => { paused = true; renderFoot(); }, world: () => w },
     open: (c) => { if (c) start(c.make(), c); }, leave: () => { renderBar(); },
     act: {
       scene: (id) => { lab.openChallenge(null); sceneId = id; start(M.scene(id), M.SCENES.find((s) => s.id === id)); },
@@ -141,5 +143,6 @@ function mount(root, ctx, params = {}) {
   });
   leave = () => { kept = lab.challenge ? kept : { w, sceneId, view, rate }; };
   if (params.challenge) lab.openChallenge(params.challenge); else if (kept && !params.scene) { sceneId = kept.sceneId; start(kept.w, kept); } else { sceneId = M.SCENES.some((s) => s.id === params.scene) ? params.scene : 'inner'; start(M.scene(sceneId), M.SCENES.find((s) => s.id === sceneId)); }
+  if (params.lesson) lab.openLesson(params.lesson);
 }
 export default { id: 'orbits', mount, unmount() { leave?.(); lab?.end(); lab = null; } };

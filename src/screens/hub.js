@@ -1,4 +1,5 @@
 import { QUESTS } from '../quests/quests.js';
+import { LESSONS, levelsDone, notebook } from '../lessons.js';
 import { landscape, PICTURES } from './hubArt.js';
 import { nextFrame, cancelFrame } from '../ui/frames.js';
 
@@ -39,7 +40,7 @@ const CSS = `
 .hub-card .hub-pic { height:66px; width:calc(100% + 28px); margin:-4px -14px 2px; }
 .hub-pic[data-pic=chem] { background:linear-gradient(#5a4a8a, #c9785a); } .hub-pic[data-pic=physics] { background:linear-gradient(#2f6fb0, #5aa8d8); } .hub-pic[data-pic=bio] { background:linear-gradient(#1f6a6a, #3f9a72); } .hub-pic[data-pic=space] { background:linear-gradient(#33286e, #6a4fa8); }
 @media (prefers-reduced-motion: no-preference) {
-  .hub-in > * { animation: hub-in .42s steps(7) backwards; } .hub-in > :nth-child(2) { animation-delay:.07s; } .hub-in > :nth-child(3) { animation-delay:.14s; } .hub-in > :nth-child(4) { animation-delay:.21s; } .hub-in > :nth-child(5) { animation-delay:.28s; }
+  .hub-in > * { animation: hub-in .42s steps(7) backwards; } .hub-in > :nth-child(2) { animation-delay:.07s; } .hub-in > :nth-child(3) { animation-delay:.14s; } .hub-in > :nth-child(4) { animation-delay:.21s; } .hub-in > :nth-child(5) { animation-delay:.28s; } .hub-in > :nth-child(6) { animation-delay:.35s; }
   .hub-start .step, .hub-card { transition: transform .12s steps(3); } .hub-start .step:hover, .hub-card:hover { transform: translateY(-4px); }
 }
 @keyframes hub-in { from { opacity:0; transform:translateY(14px); } }
@@ -51,6 +52,7 @@ const CSS = `
 .hub-card .tools { display:flex; flex-wrap:wrap; gap:8px; margin-top: auto; padding-top: 6px; }
 .hub-start { margin: 0 0 22px; }
 .hub-start .top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; } .hub-start h3 { margin:0; }
+.hub-start .steps.learn { grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); } .hub-start .learn .t { font-size:16px; } .hub-start .learn .t small { font-size:13px; } .hub-start .bars { display:flex; gap:4px; margin-top:8px; } .hub-start .bars i { width:26px; height:8px; background:#1a2848; } .hub-start .bars i.on { background:var(--c-green); }
 .hub .quests { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap:18px; margin:0 0 22px; }
 .hub-quest {  display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; border-color:var(--c-gold); }
 .hub-quest div { flex:1 1 220px; } .hub-quest p { font-size:15px; }
@@ -100,9 +102,13 @@ export default {
     root.innerHTML = `
       <div class="hub"><div class="hub-in">
         <div class="panel hub-hero"><canvas aria-hidden="true"></canvas><div class="txt"><h1>Elementa</h1><p class="lead">A visual lab for every science. Pick a field and start experimenting.</p></div><span class="spot" hidden></span></div>
+        <div class="panel hub-start">
+          <div class="top"><h3>Learn: guess, watch, understand</h3>${notebook().entries.length || notebook().text ? '<button class="btn small" data-go="journal" data-params=\'{"tab":"notes"}\'>My notebook</button>' : ''}</div>
+          <div class="steps learn">${LESSONS.map((l) => { const n = levelsDone(l); return `<button class="btn step" data-go="${l.go}" data-params='${JSON.stringify({ lesson: l.id })}'><span class="t">${l.title}<small>${l.lead}</small><span class="bars" role="img" aria-label="${n} of ${l.levels} levels done">${Array.from({ length: l.levels }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span></span></button>`; }).join('')}</div>
+        </div>
         <div class="quests"></div>
         <div class="panel hub-start">
-          <div class="top"><h3>Or jump straight in</h3><button class="btn small" data-other>Other ideas</button></div>
+          <div class="top"><h3>Play: jump straight in</h3><button class="btn small" data-other>Other ideas</button></div>
           <div class="steps"></div>
         </div>
         <div class="hub-grid">${live}</div>
@@ -111,13 +117,13 @@ export default {
       const p = ctx.quests.progress();
       root.querySelector('.quests').innerHTML = QUESTS.map((q, i) => {
         const on = p?.id === q.id, done = ctx.state.questDone(q.id);
-        return `<div class="panel hub-quest"><div><h3>${on ? `Quest: step ${p.step + 1} of ${q.steps.length}` : done ? 'Quest: completed' : i ? 'Quest' : 'Start here: quest'}</h3>
+        return `<div class="panel hub-quest"><div><h3>${on ? `Quest: step ${p.step + 1} of ${q.steps.length}` : done ? 'Quest: completed' : 'Quest'}</h3>
           <span class="q">${q.title}</span><p>${q.blurb}</p></div>
           <button class="btn primary" data-quest="${q.id}">${on ? 'Continue' : done ? 'Play again' : 'Start the quest'}</button></div>`;
       }).join('');
     };
     drawQuests();
-    const drawIdeas = () => { root.querySelector('.steps').innerHTML = Array.from({ length: SHOWN }, (_, i) => { const s = IDEAS[(first + i * 3) % IDEAS.length]; return `
+    const drawIdeas = () => { root.querySelector('.steps:not(.learn)').innerHTML = Array.from({ length: SHOWN }, (_, i) => { const s = IDEAS[(first + i * 3) % IDEAS.length]; return `
             <button class="btn step" data-go="${s.go}" data-params='${JSON.stringify(s.params || {})}'><span class="n">${i + 1}</span><span class="t">${s.title}<small>${s.hint}</small></span></button>`; }).join(''); };      // steps of 3 mix the sciences
     drawIdeas(); first = (first + 1) % IDEAS.length;
     unsub = ctx.state.on('quest', drawQuests);

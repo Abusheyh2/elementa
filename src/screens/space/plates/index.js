@@ -2,6 +2,7 @@
 import { createLab } from '../../../ui/lab.js';
 import * as M from './model.js';
 import { SCENES, CHALLENGES, DISCOVERIES, earned } from './content.js';
+import { LESSONS } from './lessons.js';
 
 const SEA = 50, UP = 4.4, KINK = -11, DEEP = 2.9;      // row of the sea level; points per km above KINK; km per point below it
 const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -12,7 +13,8 @@ function mount(root, ctx, params = {}) {
   let k = null, sceneId = 'pangaea', rate = 1.5, paused = false, known = {}, mouse = null, placing = false, age = 0, owed = 0, t = 0, sparks = [];
   const small = document.createElement('canvas'), s = small.getContext('2d', { alpha: false }); small.width = M.N * 2;
 
-  lab = createLab(root, ctx, { key: 'elementa.plates.v1', label: 'A cut through the crust of Earth', CHALLENGES, DISCOVERIES,
+  lab = createLab(root, ctx, { key: 'elementa.plates.v1', label: 'A cut through the crust of Earth', CHALLENGES, DISCOVERIES, LESSONS,
+    teach: { load: (r) => { start(r.make()); rate = k.rate; renderFoot(); lab.say(''); }, play: () => { k.speed = k.go; paused = false; renderFoot(); }, hold: () => { paused = true; renderFoot(); }, world: () => k },
     open: (c) => { if (c) start(c.make()); }, leave: () => { renderBar(); renderFoot(); },
     act: {
       pause: () => { paused = !paused; renderFoot(); }, stop: () => { k.speed = 0; touch(); renderFoot(); }, hot: () => { if (k.plume !== null) { k.plume = null; placing = false; touch(); } else placing = !placing; renderBar(); if (placing) lab.say('Click where the hot spot should be.'); },
@@ -104,5 +106,6 @@ function mount(root, ctx, params = {}) {
   });
   leave = () => { kept = lab.challenge ? kept : { k, sceneId }; };
   if (params.challenge) lab.openChallenge(params.challenge); else if (kept && !params.scene) { sceneId = kept.sceneId; start(kept.k); } else { sceneId = SCENES.some((q) => q.id === params.scene) ? params.scene : 'pangaea'; start(SCENES.find((q) => q.id === sceneId).make()); }
+  if (params.lesson) lab.openLesson(params.lesson);
 }
 export default { id: 'plates', mount, unmount() { leave?.(); lab?.end(); lab = null; } };

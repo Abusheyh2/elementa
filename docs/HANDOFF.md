@@ -64,6 +64,9 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - The turbine takes its current out of the heat of the gas (`ledger.current`). The energy that a fan puts into the wind is not counted.
 - Ecosystem: the rules were found by trying thousands of combinations (`RULES` in `model.js`), so both herds last for years. Change them only together with the test.
 - Ecosystem weather: 60% of the rain falls evenly, the rest below clouds, so that the mean follows the slider (`growLand` in `land.js`). People live about 15 years of game time and number at most 320, or 560 in big worlds (`most` in `people.js`).
+- Lessons: `src/lessons.js` is the list for the main page and the notebook, `lessons.js` next to a lab holds the rounds (question, guess, moment to stop, explanation with numbers of the run), `src/ui/lab.js` shows them. A lab joins in with `LESSONS` and `teach`. `src/lessons.test.mjs` plays every round; run it with `-v` and read the numbers after changing a model.
+- Life explorer bodies: `engine/skin.js` melts the skin parts of animals with a backbone into one surface. Ids decide: `PAINT` only colors, `KEEP` stays separate. Insects, plants and the rest are still built from single parts.
+- Orbit lab near a black hole: planets are torn apart inside the Roche limit, and everything closer than 0.0015 AU is caught (`CATCH`), or steps would have to get tiny.
 - Ecosystem files: `land.js` (height decides the kind of land, always through `lift`), `animals.js`, `people.js` (jobs), `nations.js` (eras, recipes, laws, feelings, war), `draw.js` (the picture, one pixel buffer), `index.js` (tools and panel). The small island keeps its old size, because its herds and challenges are tuned for it.
 - Ecosystem societies: the owner asked for war and peace. Soldiers only fight soldiers, there is no blood, and the player can always make peace. Trade and radio spread knowledge, so lonely societies stay behind. Big empires break apart (`nationsTick`), or one society would swallow the world. Wolves and foxes can still die out where many people live.
 - Orbit lab: the slingshot challenge uses a planet of ten Jupiters, because with a real Jupiter only 2 of 360 launch angles work. Everything is flat. Bodies are drawn much larger than they are, so for bodies of the player a hit counts when the pictures touch (`reach` in `model.js`).
@@ -92,6 +95,14 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 - A pressed button must never change size (`.btn:active` uses a transform): growing by 4 px moved the whole page.
 
 ## Not done yet, in the suggested order
+
+From the feedback of Jan 2, 2027 (the owner agreed to this plan; steps 1 and 2, fixes and first lessons, are done):
+
+1. Mechanics in the Motion lab: force arrows, live graphs, ramps with friction, projectiles, pulleys. More lessons along the way.
+2. Particle lab: pressure, heat, melting and boiling. Later the same particles can show what happens inside the Sandbox.
+3. Chemistry: molecule builder, titration, lessons for the Sandbox.
+4. Biology: tree of life as the way in, the human body running and eating in X-ray, photosynthesis, flowers, an aquarium.
+5. Computer science: sorting first.
 
 1. Watch classmates play without helping them, then fix what confuses them.
 2. Try a real old laptop on "Efficiency".
@@ -130,3 +141,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 2, 2027 | Ecosystem 2: big worlds drawn pixel by pixel from heights, deer, sheep, wolves, bears, fish, birds and dogs, hunting, mining and smelting, societies with laws, trade, war and peace, seven eras, raise and sink, ore, earthquakes and tsunamis, clouds high above their rain. Main page in morning light |
 | Jan 2, 2027 | Sandbox: new tool "Add oxygen" puts oxygen into the air itself (share and pressure rise); oxygen from the gases stays a dot |
 | Jan 2, 2027 | Sandbox: Heat makes things 25 degrees warmer every second (75 with Shift), by the clock and not by the picture, and makes up for the heat that leaks away (`climb` in `sim.js`) |
+| Jan 2, 2027 | After feedback from two friends of the owner (fun, but it does not teach; hard to find the way): three lessons with three levels, guesses and a notebook, Learn and Play on the main page. Smooth animal bodies. Orbit lab: no more impossible speeds near black holes, torn planets, masses to change, reasons and arrows |
