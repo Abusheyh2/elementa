@@ -102,7 +102,7 @@ const CSS_escape = (s) => globalThis.CSS?.escape ? globalThis.CSS.escape(s) : s;
 
 /** A ball made of square pixels, lit from direction (lx, ly). */
 export function ball(g, x, y, r, rgb, lx = -0.6, ly = -0.6, px = 2) {
-  const n = Math.max(1, Math.round(r / px)); x = Math.round(x / px) * px; y = Math.round(y / px) * px;
+  const n = Math.max(1, Math.floor(r / px - 0.3)); x = Math.round(x - px / 2); y = Math.round(y - px / 2);      // never bigger than r, and the same on all sides
   for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) {
     if (a * a + b * b > n * n + n * 0.6) continue;
     const f = lx || ly ? 0.72 + 0.42 * (a * lx + b * ly) / n : 1, q = Math.round(f * 5) / 5; g.fillStyle = `rgb(${rgb.map((v) => Math.min(255, v * q) | 0)})`; g.fillRect(x + a * px, y + b * px, px, px);

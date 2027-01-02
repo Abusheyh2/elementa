@@ -1,5 +1,6 @@
 // Balls on tracks: rolling, bouncing, swinging, springs. Meters, kilograms, seconds. Pure, no DOM.
 // A track is a line of points. A ball that rolls keeps its speed around bends, and friction makes it spin.
+export const HALF = 0.05;                // half the thickness of a track: balls roll on its surface, not on its middle line
 export const STEP = 1 / 960, VIEW = [0, 0, 12, 7];
 export const GRAVITY = { earth: ['Earth', 9.81], moon: ['Moon', 1.62], mars: ['Mars', 3.72], jupiter: ['Jupiter', 24.79], none: ['No gravity', 0] };
 export const BALLS = { light: { name: 'Light ball', m: 1, r: 0.16, bounce: 0.35, color: [127, 208, 255] }, heavy: { name: 'Heavy ball', m: 5, r: 0.2, bounce: 0.35, color: [190, 198, 216] }, rubber: { name: 'Rubber ball', m: 1, r: 0.16, bounce: 0.88, color: [255, 122, 150] } };
@@ -14,7 +15,13 @@ export const rope = (x, y, to, o = {}) => ({ type: 'rope', x, y, to, ...o });   
 /** Points on an arc, for loops and bowls. Angles in turns, 0 = right, counterclockwise. */
 export const arc = (cx, cy, r, from, to, n = Math.ceil(Math.abs(to - from) * 90)) => Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * 2 * Math.PI; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
 
-/** Start a run from a design: { pieces, gravity }. */
+/** A ball that lies on a track at x. */
+export function onTrack(kind, points, x, o) {
+  const i = Math.max(1, points.findIndex((p) => p[0] >= x)), [a, b] = [points[i - 1], points[i]], t = (x - a[0]) / (b[0] - a[0]), s = Math.atan2(b[1] - a[1], b[0] - a[0]), r = BALLS[kind].r + HALF + 0.002;
+  return ball(kind, x - Math.sin(s) * r, a[1] + (b[1] - a[1]) * t + Math.cos(s) * r, o);
+}
+
+/** Start a run from a design: { pieces, gravity, lossless }. lossless: no heat at all, every ball keeps its energy for ever. */
 export function createRun(d) {
   const g = GRAVITY[d.gravity || 'earth'][1], balls = [], segs = [], springs = [], ropes = [];
   for (const p of d.pieces) {
@@ -23,7 +30,7 @@ export function createRun(d) {
     if (p.type === 'spring') springs.push({ ...p, piece: p, ready: true });
   }
   for (const p of d.pieces) if (p.type === 'rope') { const b = balls.find((q) => q.piece === d.pieces[p.to]); if (b) ropes.push({ x: p.x, y: p.y, b, l: Math.hypot(b.x - p.x, b.y - p.y) }); }
-  const k = { t: 0, g, balls, segs, springs, ropes, hits: [], ground: 0 }; k.total = energy(k).sum; return k;
+  const k = { t: 0, g, lossless: !!d.lossless, balls, segs, springs, ropes, hits: [], ground: 0 }; k.total = energy(k).sum; return k;
 }
 /** Where the energy is, in joules: height, motion, spin, springs; the rest of the starting energy has become heat. */
 export function energy(k) {
@@ -34,11 +41,12 @@ export function energy(k) {
 function contact(k, b, nx, ny, depth, mu, key) {
   b.x += nx * depth; b.y += ny * depth; const vn = b.vx * nx + b.vy * ny, tx = -ny, ty = nx, dir = Math.atan2(ny, nx); b.turned = b.on === key && k.t - b.touch < 0.05 ? (b.turned || 0) + Math.atan2(Math.sin(dir - b.dir), Math.cos(dir - b.dir)) : 0; b.dir = dir; if (Math.abs(b.turned) > 5.6) k.looped = true;      // once around without leaving the track
   if (vn >= 0) { b.touch = k.t; b.on = key; return; }
-  const speed = Math.hypot(b.vx, b.vy), rolling = k.t - b.touch < 0.012 && b.on === key && -vn < 0.4 * speed && -vn > k.g * STEP * 1.5; let jn;
+  const before = b.vx ** 2 + b.vy ** 2 + INERTIA * (b.r * b.w) ** 2 - (-vn < k.g * STEP * 1.5 ? vn * vn : 0), speed = Math.hypot(b.vx, b.vy), rolling = k.t - b.touch < 0.012 && b.on === key && -vn < 0.4 * speed && -vn > k.g * STEP * 1.5; let jn;
   if (rolling) { const vt = b.vx * tx + b.vy * ty, s = Math.sign(vt) * speed; b.vx = tx * s; b.vy = ty * s; jn = -vn * b.m; }      // a bend in the track turns the ball, it does not slow it down
-  else { const e = -vn > SLOW && !(k.t - b.touch < 0.012 && b.on === key) ? b.bounce : 0; jn = -(1 + e) * vn * b.m; b.vx += jn / b.m * nx; b.vy += jn / b.m * ny; if (-vn > 0.6) k.hits.push([k.t, -vn, b.x - nx * b.r, b.y - ny * b.r]); }
-  b.touch = k.t; b.on = key; if (!mu) return;
-  const slip = b.vx * tx + b.vy * ty - b.w * b.r, need = -slip * b.m / (1 + 1 / INERTIA), jt = Math.max(-mu * jn, Math.min(mu * jn, need)); b.vx += jt / b.m * tx; b.vy += jt / b.m * ty; b.w -= jt * b.r / (INERTIA * b.m * b.r ** 2);
+  else { const e = -vn > SLOW && !(k.t - b.touch < 0.012 && b.on === key) ? (k.lossless ? 1 : b.bounce) : 0; jn = -(1 + e) * vn * b.m; b.vx += jn / b.m * nx; b.vy += jn / b.m * ny; if (-vn > 0.6) k.hits.push([k.t, -vn, b.x - nx * b.r, b.y - ny * b.r]); }
+  b.touch = k.t; b.on = key; if (mu) {
+  const slip = b.vx * tx + b.vy * ty - b.w * b.r, need = -slip * b.m / (1 + 1 / INERTIA), grip = k.lossless ? 1e9 : mu * jn, jt = Math.max(-grip, Math.min(grip, need)); b.vx += jt / b.m * tx; b.vy += jt / b.m * ty; b.w -= jt * b.r / (INERTIA * b.m * b.r ** 2); }
+  if (k.lossless) { const v2 = b.vx ** 2 + b.vy ** 2, want = before - INERTIA * (b.r * b.w) ** 2; if (v2 > 1e-9 && want > 0) { const f = Math.sqrt(want / v2); b.vx *= f; b.vy *= f; } }      // what rubbing would have turned into heat stays in the motion
 }
 export function step(k) {
   const h = STEP; k.t += h;
@@ -47,20 +55,21 @@ export function step(k) {
     const rides = k.t - b.touch < 0.04 ? b.on : null;      // on a track that crosses itself, a ball only feels the part it is rolling on
     for (const s of k.segs) {
       if (rides === s.piece && Math.abs(s.along - b.at) > 0.6 + s.l) continue;
-      const px = b.x - s.ax, py = b.y - s.ay, q = Math.max(0, Math.min(s.l, px * s.ux + py * s.uy)), dx = px - q * s.ux, dy = py - q * s.uy, d = Math.hypot(dx, dy); if (d >= b.r || d < 1e-9) continue;
-      contact(k, b, dx / d, dy / d, b.r - d, s.mu, s.piece); b.at = s.along;
+      const px = b.x - s.ax, py = b.y - s.ay, q = Math.max(0, Math.min(s.l, px * s.ux + py * s.uy)), dx = px - q * s.ux, dy = py - q * s.uy, d = Math.hypot(dx, dy); if (d >= b.r + HALF || d < 1e-9) continue;
+      contact(k, b, dx / d, dy / d, b.r + HALF - d, s.mu, s.piece); b.at = s.along;
     }
     if (b.y < k.ground + b.r) contact(k, b, 0, 1, k.ground + b.r - b.y, 0.45, 'ground');
     if (b.x < b.r) contact(k, b, 1, 0, b.r - b.x, 0, 'side'); else if (b.x > VIEW[2] - b.r) contact(k, b, -1, 0, b.x - VIEW[2] + b.r, 0, 'side');
-    for (const s of k.springs) if (s.ready && Math.hypot(b.x - s.x, b.y - s.y) < b.r + 0.16) { s.ready = false; s.at = k.t; const E = SPRING_K * s.push ** 2 / 2, c = Math.cos(s.angle), q = Math.sin(s.angle), along = b.vx * c + b.vy * q, v = Math.sqrt(Math.max(0, along) ** 2 + 2 * E / b.m); b.vx = c * v; b.vy = q * v; b.on = null; b.touch = -1; k.hits.push([k.t, 3, s.x, s.y]); }
+    for (const s of k.springs) if (s.ready && Math.hypot(b.x - s.x, b.y - s.y) < b.r + 0.16) { s.ready = false; s.at = k.t; const E = SPRING_K * s.push ** 2 / 2, c = Math.cos(s.angle), q = Math.sin(s.angle), along = b.vx * c + b.vy * q, v = Math.sqrt((k.lossless ? b.vx ** 2 + b.vy ** 2 : Math.max(0, along) ** 2) + 2 * E / b.m); b.vx = c * v; b.vy = q * v; b.on = null; b.touch = -1; k.hits.push([k.t, 3, s.x, s.y]); }
   }
   for (let i = 0; i < k.balls.length; i++) for (let j = i + 1; j < k.balls.length; j++) {
     const a = k.balls[i], b = k.balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), gap = a.r + b.r - d; if (gap <= 0 || !d) continue; const nx = dx / d, ny = dy / d, M = a.m + b.m;
     a.x -= nx * gap * b.m / M; a.y -= ny * gap * b.m / M; b.x += nx * gap * a.m / M; b.y += ny * gap * a.m / M; const v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (v >= 0) continue;
-    const J = -(1 + (-v > SLOW ? 0.94 : 0)) * v * a.m * b.m / M; a.vx -= J / a.m * nx; a.vy -= J / a.m * ny; b.vx += J / b.m * nx; b.vy += J / b.m * ny; if (-v > 0.4) k.hits.push([k.t, -v, a.x + nx * a.r, a.y + ny * a.r]); k.clash = { a, b, t: k.t };
+    const J = -(1 + (k.lossless ? 1 : -v > SLOW ? 0.94 : 0)) * v * a.m * b.m / M; a.vx -= J / a.m * nx; a.vy -= J / a.m * ny; b.vx += J / b.m * nx; b.vy += J / b.m * ny; if (-v > 0.4) k.hits.push([k.t, -v, a.x + nx * a.r, a.y + ny * a.r]); k.clash = { a, b, t: k.t };
   }
-  for (const s of k.ropes) { const dx = s.b.x - s.x, dy = s.b.y - s.y, d = Math.hypot(dx, dy); if (d <= s.l) continue; const nx = dx / d, ny = dy / d, v = s.b.vx * nx + s.b.vy * ny; s.b.x = s.x + nx * s.l; s.b.y = s.y + ny * s.l; if (v > 0) { const t = -s.b.vx * ny + s.b.vy * nx, keep = Math.sign(t) * Math.hypot(t, Math.min(v, t * t * h / s.l)); s.b.vx = -ny * keep; s.b.vy = nx * keep; }      // what comes from going round is only turned, so the swing keeps its energy
+  for (const s of k.ropes) { const dx = s.b.x - s.x, dy = s.b.y - s.y, d = Math.hypot(dx, dy); if (d <= s.l) continue; const nx = dx / d, ny = dy / d, v = s.b.vx * nx + s.b.vy * ny; s.b.x = s.x + nx * s.l; s.b.y = s.y + ny * s.l; if (v > 0) { const t = -s.b.vx * ny + s.b.vy * nx, keep = Math.sign(t) * Math.hypot(t, k.lossless && v > t * t * h / s.l + k.g * h * 1.5 ? v : Math.min(v, t * t * h / s.l)); s.b.vx = -ny * keep; s.b.vy = nx * keep; }      // what comes from going round is only turned, so the swing keeps its energy
     const side = Math.sign(s.b.x - s.x); if (s.side < 0 && side > 0) (s.pass ||= []).push(k.t); if (side) s.side = side; }
+  if (k.lossless) { const e = energy(k), gap = k.total - e.sum; if (e.motion > 0.01) { const f = Math.sqrt(Math.max(0.998, Math.min(1.002, 1 + gap / e.motion))); for (const b of k.balls) { b.vx *= f; b.vy *= f; } } }      // the tiny rounding errors of each step
 }
 export function run(k, seconds) { for (let i = Math.round(seconds / STEP); i > 0; i--) { step(k); if (Math.round(k.t / STEP) % 16 === 0) for (const b of k.balls) { b.trail.push([b.x, b.y]); if (b.trail.length > 900) b.trail.shift(); } } return k; }
 /** Time of one full swing of a rope, once it has passed the middle twice. */

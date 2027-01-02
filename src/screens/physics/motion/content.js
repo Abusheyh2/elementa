@@ -1,5 +1,5 @@
 // Scenes, challenges and discoveries of the Motion lab. check(k, d, run) looks at a running design: 'won', a reason why it is lost, or null.
-import { ball, track, spring, rope, arc, period } from './model.js';
+import { ball, track, spring, rope, arc, onTrack, period } from './model.js';
 
 const slope = (from, to, x0, x1, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, s = t * t * (3 - 2 * t); return [x0 + (x1 - x0) * t, from + (to - from) * s]; });      // a hill that starts and ends level
 const inside = (b, [x0, y0, x1, y1]) => b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1, basket = (x, y = 0, w = 1.1, h = 0.9) => [x, y, x + w, y + h];
@@ -8,9 +8,9 @@ const rest = (k, b) => k.t > 1 && Math.hypot(b.vx, b.vy) < 0.05;
 const loopTrack = (x, R) => [...slope(6.2, 0.02, 0.4, x), ...arc(x, 0.02 + R, R, -0.25, 0.75).map(([a, b], i, all) => [a + 0.45 * i / all.length, b]), [x + 4, 0.02]];
 
 export const SCENES = [
-  { id: 'hills', name: 'Hills', note: 'Press Run and watch the energy change its form', make: () => ({ gravity: 'earth', pieces: [track([...slope(5, 2.8, 0.4, 3.4), ...slope(2.8, 4.1, 3.4, 6.2).slice(1), ...slope(4.1, 2.4, 6.2, 9.2).slice(1), ...slope(2.4, 5.8, 9.2, 11.8).slice(1)]), ball('heavy', 0.9, 5.2)] }) },
+  { id: 'hills', name: 'Hills', note: 'Press Run and watch the energy change its form', make: () => { const hills = [...slope(5, 2.8, 0.4, 3.4), ...slope(2.8, 4.1, 3.4, 6.2).slice(1), ...slope(4.1, 2.4, 6.2, 9.2).slice(1), ...slope(2.4, 5.8, 9.2, 11.8).slice(1)]; return { gravity: 'earth', pieces: [track(hills), onTrack('heavy', hills, 0.9)] }; } },
   { id: 'empty', name: 'Empty room', note: 'Draw a track and let a ball roll', make: () => ({ gravity: 'earth', pieces: [ball('light', 1.5, 5.5)] }) },
-  { id: 'loop', name: 'Looping', note: 'Why does it not fall down at the top?', make: () => ({ gravity: 'earth', pieces: [track(loopTrack(4.6, 1)), ball('light', 0.75, 6.35)] }) },
+  { id: 'loop', name: 'Looping', note: 'Why does it not fall down at the top?', make: () => ({ gravity: 'earth', pieces: [track(loopTrack(4.6, 1)), onTrack('light', loopTrack(4.6, 1), 0.8)] }) },
   { id: 'cradle', name: 'Cradle', note: 'One ball in, one ball out', make: () => { const r = 0.2, p = [0, 1, 2, 3, 4].map((i) => ball('heavy', 5.2 + i * 2 * r + 0.002 * i, 2)); p[0] = ball('heavy', 5.2 - 2.2, 2 + 3 - Math.sqrt(9 - 2.2 ** 2)); return { gravity: 'earth', pieces: [...p, ...[0, 1, 2, 3, 4].map((i) => rope(5.2 + i * 2 * r + 0.002 * i, 5, i))] }; } },
   { id: 'bounce', name: 'Bouncing', note: 'Rubber gives back most of the energy, other balls turn it into heat', make: () => ({ gravity: 'earth', pieces: [ball('light', 3, 5.5), ball('rubber', 6, 5.5), ball('heavy', 9, 5.5)] }) },
   { id: 'springs', name: 'Springs', note: 'Stored energy, let go at once', make: () => ({ gravity: 'earth', pieces: [spring(1.2, 0.18, 1.0, 0.45), ball('light', 1.2, 2.2), track([[7, 0], [7, 2.4]])] }) },
@@ -21,11 +21,11 @@ export const CHALLENGES = [
     why: 'High up the ball had energy of height. On the way down it became motion, and the last of it became heat and sound in the basket. Nothing got lost, it only changed its form.',
     check: (k, d, run) => (inside(k.balls[0], basket(9.4, 0, 1.5)) && rest(k, k.balls[0]) ? 'won' : k.t > 14 ? 'The ball did not end up in the basket.' : null) },
   { id: 'jump', title: 'The right height', goal: 'Move only the ball along the track, so that it jumps into the basket.', tools: [], moves: ['ball'], goalBox: basket(8, 0, 0.9),
-    make: () => ({ gravity: 'earth', pieces: [track([...slope(6.4, 2.2, 0.3, 4.2), [5, 2.2]], 'wood', { lock: true }), ball('heavy', 3.3, 3.2), ...walls(basket(8, 0, 0.9))] }), hint: 'The higher it starts, the faster it leaves. Twice the distance needs four times the height.',
+    make: () => ({ gravity: 'earth', pieces: [track([...slope(6.4, 2.2, 0.3, 4.2), [5, 2.2]], 'wood', { lock: true }), onTrack('heavy', [...slope(6.4, 2.2, 0.3, 4.2), [5, 2.2]], 3.4), ...walls(basket(8, 0, 0.9))] }), hint: 'The higher it starts, the faster it leaves. Twice the distance needs four times the height.',
     why: 'In the air the ball keeps its speed sideways and falls at the same time. The fall takes the same time every time, so only the speed decides how far it goes, and the height decides the speed.',
     check: (k) => (inside(k.balls[0], basket(8, 0, 0.9)) && k.balls[0].y < 0.6 ? 'won' : k.t > 8 ? 'Not in the basket. Was it too short or too far?' : null) },
   { id: 'loop', title: 'Hold on', goal: 'Get the ball through the loop and past the flag. Move only the ball, and start as low as you can: below 3.4 m.', tools: [], moves: ['ball'], flag: 7.9,
-    make: () => ({ gravity: 'earth', pieces: [track(loopTrack(4.6, 1), 'wood', { lock: true }), ball('light', 3.4, 1.6)] }), hint: 'The loop is 2 m high, but starting at 2 m is not enough. At the top the ball still needs speed.',
+    make: () => ({ gravity: 'earth', pieces: [track(loopTrack(4.6, 1), 'wood', { lock: true }), onTrack('light', loopTrack(4.6, 1), 3.4)] }), hint: 'The loop is 2 m high, but starting at 2 m is not enough. At the top the ball still needs speed.',
     why: 'At the top the ball falls too, but the track curves down even faster, so it stays pressed against it. For that it must be fast enough there, so it has to start at least 2.7 times as high as the radius of the loop. Nobody in a roller coaster is held up there by magic.',
     check: (k, d) => (d.pieces.find((p) => p.type === 'ball').y > 3.56 ? 'Too high. Start below 3.4 m.' : k.looped && k.balls[0].x > 7.9 && k.balls[0].y < 0.5 ? 'won' : k.t > 9 ? 'It did not make it. Somewhere it was too slow.' : null) },
   { id: 'moon', title: 'Moon shot', goal: 'On the Moon, set the spring so that the ball lands in the basket. Change only how far the spring is pushed in.', tools: [], moves: [], tune: true, goalBox: basket(9.2),
@@ -37,7 +37,7 @@ export const CHALLENGES = [
     why: 'A pendulum of 1 meter needs 2 seconds, no matter how heavy it is. Four times as long swings half as fast. Clocks used this for 270 years. On the Moon the same clock would run 2.5 times slower.',
     check: (k) => { const p = period(k.ropes[0]); return p && Math.abs(k.ropes[0].b.x - 6) < 2.9 && p > 1.95 && p < 2.05 ? 'won' : p || k.t > 20 ? `One swing takes ${p ? p.toFixed(2) : 'more than 20'} seconds.` : null; } },
   { id: 'push', title: 'Faster than the hammer', goal: 'The ball at rest must fly off faster than 6.5 m/s, but the one that hits it may not be faster than 5 m/s. Choose the rolling ball and its height.', tools: ['light', 'heavy', 'rubber', 'erase'], moves: ['ball'], most: { ball: 1 },
-    make: () => ({ gravity: 'earth', pieces: [track([...slope(5.4, 0.02, 0.4, 5), [12, 0.02]], 'ice', { lock: true }), ball('light', 7, 0.19, { lock: true })] }), hint: 'What happens when something heavy hits something light? Start at about 1.2 m.',
+    make: () => ({ gravity: 'earth', pieces: [track([...slope(5.4, 0.02, 0.4, 5), [12, 0.02]], 'ice', { lock: true }), ball('light', 7, 0.232, { lock: true })] }), hint: 'What happens when something heavy hits something light? Start at about 1.2 m.',
     why: 'In a good collision both momentum and energy stay the same. When a heavy ball hits a light one, the light one leaves almost twice as fast as the heavy one came. That is why a golf club is much heavier than the ball.',
     check(k, d, run) { const [t, a] = [k.balls.find((b) => b.piece.lock), k.balls.find((b) => !b.piece.lock)]; if (!a) return 'Put a ball on the slope first.'; if (!k.clash) run.top = Math.max(run.top || 0, Math.hypot(a.vx, a.vy)); if (run.top > 5) return `Too fast: it reached ${run.top.toFixed(1)} m/s before the hit.`; const v = Math.hypot(t.vx, t.vy); return k.clash && v > 6.5 ? 'won' : k.clash && k.t - k.clash.t > 0.4 ? `The ball left with only ${v.toFixed(1)} m/s.` : k.t > 15 ? 'They never met.' : null; } },
 ];
