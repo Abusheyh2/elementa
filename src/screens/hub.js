@@ -52,7 +52,7 @@ const CSS = `
 .hub-card .tools { display:flex; flex-wrap:wrap; gap:8px; margin-top: auto; padding-top: 6px; }
 .hub-start { margin: 0 0 22px; }
 .hub-start .top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; } .hub-start h3 { margin:0; }
-.hub-start .steps.learn { grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); } .hub-start .learn .t { font-size:16px; } .hub-start .learn .t small { font-size:13px; } .hub-start .bars { display:flex; gap:4px; margin-top:8px; } .hub-start .bars i { width:26px; height:8px; background:#1a2848; } .hub-start .bars i.on { background:var(--c-green); }
+.hub-start .steps.learn { grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); } .hub-start .learn .wide { grid-column:1/-1; } .hub-start .learn .t { font-size:16px; } .hub-start .learn .t small { font-size:13px; } .hub-start .bars { display:flex; gap:4px; margin-top:8px; } .hub-start .bars i { width:26px; height:8px; background:#1a2848; } .hub-start .bars i.on { background:var(--c-green); }
 .hub .quests { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap:18px; margin:0 0 22px; }
 .hub-quest {  display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; border-color:var(--c-gold); }
 .hub-quest div { flex:1 1 220px; } .hub-quest p { font-size:15px; }
@@ -104,7 +104,7 @@ export default {
         <div class="panel hub-hero"><canvas aria-hidden="true"></canvas><div class="txt"><h1>Elementa</h1><p class="lead">A visual lab for every science. Pick a field and start experimenting.</p></div><span class="spot" hidden></span></div>
         <div class="panel hub-start">
           <div class="top"><h3>Learn: guess, watch, understand</h3>${notebook().entries.length || notebook().text ? '<button class="btn small" data-go="journal" data-params=\'{"tab":"notes"}\'>My notebook</button>' : ''}</div>
-          <div class="steps learn">${LESSONS.map((l) => { const n = levelsDone(l); return `<button class="btn step" data-go="${l.go}" data-params='${JSON.stringify({ lesson: l.id })}'><span class="t">${l.title}<small>${l.lead}</small><span class="bars" role="img" aria-label="${n} of ${l.levels} levels done">${Array.from({ length: l.levels }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span></span></button>`; }).join('')}</div>
+          <div class="steps learn"><button class="btn primary step wide" data-go="physics/classes"><span class="t">Watch: animated classes<small>Physics in short films, from the slope of a graph to one electron and two slits</small></span></button>${LESSONS.map((l) => { const n = levelsDone(l); return `<button class="btn step" data-go="${l.go}" data-params='${JSON.stringify({ lesson: l.id })}'><span class="t">${l.title}<small>${l.lead}</small><span class="bars" role="img" aria-label="${n} of ${l.levels} levels done">${Array.from({ length: l.levels }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span></span></button>`; }).join('')}</div>
         </div>
         <div class="quests"></div>
         <div class="panel hub-start">

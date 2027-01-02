@@ -27,6 +27,7 @@ something happen, see why, use it to unlock the next thing. Labs connect to each
 | Structure lab | `physics/structures` | draw frames like in CAD, test with truck, wind, snow, earthquake; 5 missions and 10 bridge levels |
 | Motion lab | `physics/motion` | tracks, balls, blocks, springs, pendulums and pulleys, with forces, graphs and a chart of the energy; 8 challenges, 2 lessons |
 | Wave tank | `physics/waves` | the wave equation on water, with walls, shallow places and an ear; 6 challenges |
+| Classes | `physics/classes` | 14 short animated films drawn live: basics, advanced, and ideas after Feynman, with voice, captions and questions |
 | Life explorer | `bio/explorer` | 52 organisms, 21 microscope scenes |
 | Ecosystem | `bio/ecology` | a god game like WorldBox (the owner's wish): nine kinds of animals, societies with character, laws, soldiers, trade and seven eras from stone tools to radio, land that rises and sinks, weather, fire, earthquakes; 8 challenges |
 | Genetics lab | `bio/genetics` | breeding dragons, and editing one gene in the real genetic code; 7 challenges |
@@ -73,6 +74,9 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - Plate lab: when two sea floors with continents behind them are pushed together, they become one plate that breaks at the nearest continent (`weld`), so one and the same side sinks until its ocean is gone.
 - Plate lab: plates move only toward or away from each other, lava and erosion rates are chosen for a good picture, and heights are drawn 13 times larger than depths.
 - Genetics lab: the enzyme for green skin is made up, but its gene is read with the real genetic code.
+- Classes (`src/screens/physics/classes/`): `stage.js` draws (shapes, arrows, formulas, clock), `basics.js`, `advanced.js` and `feynman.js` hold the films, `list.js` the order, `index.js` the list and the player. A class is `{ id, title, lead, cover, beats: [{ say, secs, ask }], facts, next, source, draw(S, k) }`; `draw` is a pure function of time, so it can be scrubbed and tested. `classes.test.mjs` works out every number again and finds words that overlap, leave the board or flash by. It cannot see shapes, so look at pictures of every step, too.
+- Classes: the voice is the browser's own (`speechSynthesis`), so it sounds different on every computer; without an English voice there are only captions. The picture waits for the voice.
+- Feynman's lectures are under copyright: take the ideas, never his text or drawings, and link to the chapter.
 - Motion lab forces are measured, not calculated: every contact, rope and pulley notes its push in `step`, and `forces()` is the mean of the last picture. Blocks are balls that do not roll (`flat`), a rope over a pulley has a fixed length and no mass.
 - Motion lab: "No heat loss" makes every contact elastic and lets balls roll without slipping; rounding errors are corrected in every step.
 - Motion lab: a ball on a track that crosses itself only feels the part it is rolling on, and smooth bends cost no speed.
@@ -100,10 +104,11 @@ node tools/perf.mjs volcano --throttle=8 --quality=low   # needs Playwright; slo
 From the feedback of Jan 2, 2027 (the owner agreed to this plan; fixes, first lessons and mechanics are done):
 
 1. Mechanics in the Motion lab is done. Left over: dragging along the graph to go back in time, pulleys that save force (several wheels).
-2. Particle lab: pressure, heat, melting and boiling. Later the same particles can show what happens inside the Sandbox.
-3. Chemistry: molecule builder, titration, lessons for the Sandbox.
-4. Biology: tree of life as the way in, the human body running and eating in X-ray, photosynthesis, flowers, an aquarium.
-5. Computer science: sorting first.
+2. More classes, if the owner likes the first 14: waves, electricity, heat, and then chemistry and biology. Recorded voices would sound better than the browser's.
+3. Particle lab: pressure, heat, melting and boiling. Later the same particles can show what happens inside the Sandbox.
+4. Chemistry: molecule builder, titration, lessons for the Sandbox.
+5. Biology: tree of life as the way in, the human body running and eating in X-ray, photosynthesis, flowers, an aquarium.
+6. Computer science: sorting first.
 
 1. Watch classmates play without helping them, then fix what confuses them.
 2. Try a real old laptop on "Efficiency".
@@ -144,3 +149,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 2, 2027 | Sandbox: Heat makes things 25 degrees warmer every second (75 with Shift), by the clock and not by the picture, and makes up for the heat that leaks away (`climb` in `sim.js`) |
 | Jan 2, 2027 | After feedback from two friends of the owner (fun, but it does not teach; hard to find the way): three lessons with three levels, guesses and a notebook, Learn and Play on the main page. Smooth animal bodies. Orbit lab: no more impossible speeds near black holes, torn planets, masses to change, reasons and arrows |
 | Jan 2, 2027 | Motion lab becomes a mechanics lab: blocks, sandpaper, pulleys, direction of throws, forces as arrows and numbers, live graph, pause, path of the last run; 4 scenes, 2 challenges, lesson "Forces at work" |
+| Jan 2, 2027 | Classes: 14 animated films with voice, captions and questions (6 basics, 5 advanced, 3 after Feynman), reached from Physics and from the main page; the test checks every number and every label |

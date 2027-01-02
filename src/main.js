@@ -27,6 +27,7 @@ export const SECTIONS = [
       { id: 'structures', name: 'Structure lab', load: () => import('./screens/physics/structures/index.js') },
       { id: 'motion', name: 'Motion lab', load: () => import('./screens/physics/motion/index.js') },
       { id: 'waves', name: 'Wave tank', load: () => import('./screens/physics/waves/index.js') },
+      { id: 'classes', name: 'Classes', load: () => import('./screens/physics/classes/index.js') },
     ],
   },
   {

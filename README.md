@@ -59,6 +59,10 @@ Nothing to install, no account, and it is made to run on old computers.
     <td><img src="docs/media/elements.webp" alt="The periodic table with iron selected"><br>
       <b>⚛️ Elements and Accelerator</b><br>The full periodic table with 3D atoms. Smash nuclei together to make the ones nature does not have.</td>
   </tr>
+  <tr>
+    <td colspan="2"><img src="docs/media/classes.webp" alt="A class: beads on a growing circle find the fastest slide"><br>
+      <b>🎬 Classes</b><br>Short animated films that show one idea at a time, from the slope of a graph to one electron and two slits. They ask you before they tell you, and every number in them is checked by a test.</td>
+  </tr>
 </table>
 
 **How you learn here:** you predict what will happen, try it, and compare. Quests connect the labs, and everything you
@@ -123,7 +127,8 @@ flat cut. Dragons are not real, but their genes work like yours. Found a mistake
 
 ## Thanks
 
-[three.js](https://threejs.org) (MIT), and the fonts Silkscreen, IBM Plex Sans and Inter (SIL Open Font License); their
+[three.js](https://threejs.org) (MIT), and the fonts Silkscreen, IBM Plex Sans and Inter (SIL Open Font License) and the formula fonts of
+[KaTeX](https://katex.org) (MIT); their
 licenses are in `vendor/`. The Sandbox was inspired by [Powder Game 2](https://dan-ball.jp/en/javagame/dust2/) and
 [Sandboxels](https://neal.fun/sandboxels/). No code or art was taken from either.
 

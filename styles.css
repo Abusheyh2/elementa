@@ -7,6 +7,9 @@
 @font-face { font-family: 'IBM Plex Sans'; src: url('vendor/fonts/ibm-plex-sans-extra-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; unicode-range: U+2070, U+2074-2079, U+2080-2089, U+2153-215E, U+2190, U+2192, U+2194-2199, U+2202, U+2206, U+2211, U+221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2713; }
 @font-face { font-family: 'IBM Plex Sans'; src: url('vendor/fonts/ibm-plex-sans-greek-400-normal.woff2') format('woff2'); font-weight: 400 500; font-display: swap; unicode-range: U+384-38A, U+38C, U+38E-3A1, U+3A3-3CE; }
 /* only the characters Plex lacks: ion charges, minus exponents, letter subscripts */
+/* formulas in the classes */
+@font-face { font-family: 'ClassMain'; src: url('vendor/fonts/KaTeX_Main-Regular.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'ClassMath'; src: url('vendor/fonts/KaTeX_Math-Italic.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Inter Symbols'; src: url('vendor/fonts/inter-extra-400-normal.woff2') format('woff2'); font-weight: 400 500; font-display: swap; unicode-range: U+207A-207B, U+2092, U+2095, U+209C, U+27F6; }
 
 :root {
@@ -115,6 +118,7 @@ input[type=range] { accent-color: var(--c-gold); }
 .placeholder { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--c-muted); font-size: 18px; }
 
 /* phones: one scrolling nav row, or two when a section has several tools */
+@media (max-width: 1340px) { #topbar { gap: 8px 8px; padding: 6px 10px; } #sections, #nav { gap: 5px; } #topbar .btn.small { padding: 4px 6px 6px; } }      /* five labs in a section still fit at 1280 */
 @media (max-width: 760px) {
   #topbar { flex-wrap: nowrap; overflow-x: auto; min-height: 0; gap: 4px; padding: 4px 6px; scrollbar-width: none; }
   #topbar > *, #sections .btn, #nav .btn { flex: none; white-space: nowrap; }

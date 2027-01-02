@@ -137,6 +137,6 @@ function mount(root, ctx, params = {}) {
     draw(); if (k && arrows) drawForces(lab.g); if (k && !held) { if (age % 12 === 0) side(); else { bars(M.energy(k)); if (age % 3 === 0) drawGraph(); } }
   });
   if (params.challenge) lab.openChallenge(params.challenge); else { const mine = !params.scene && lab.store.design?.pieces?.length ? lab.store.design : null; sceneId = SCENES.some((s) => s.id === params.scene) ? params.scene : mine ? 'empty' : 'hills'; start(mine || SCENES.find((s) => s.id === sceneId).make(), !!mine); }
-  if (params.lesson) lab.openLesson(params.lesson);
+  if (params.lesson) lab.openLesson(params.lesson, params.level);
 }
 export default { id: 'motion', mount, unmount() { lab?.end(); lab = null; } };
