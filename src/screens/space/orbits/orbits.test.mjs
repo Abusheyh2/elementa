@@ -21,6 +21,12 @@ const energy = (w) => { let E = 0; w.bodies.forEach((a, i) => { E += a.mass * (a
   const p = M.scene('empty'), b = M.fromKind('planet', 1, 0, 0, 2 * Math.PI), path = M.predict(p, b, 1, 100); assert.ok(path.length === 100 && Math.hypot(path[99][0] - 1, path[99][1]) < 0.02, 'the preview is right'); assert.equal(p.bodies.length, 1, 'and changes nothing');
 }
 
+{ // nothing jumps through the Moon: aim at it from all sides, with the big steps of a fast clock
+  const shoot = (px, kind, dist, speed, miss) => { let hits = 0; for (let i = 0; i < 24; i++) { const w = M.scene('moon'), moon = w.bodies[1]; w.px = px; const a = i / 24 * 6.283, v = speed / M.KMS, off = miss, x = moon.x + Math.cos(a) * dist - Math.sin(a) * off, y = moon.y + Math.sin(a) * dist + Math.cos(a) * off; const b = M.add(w, M.fromKind(kind, x, y, moon.vx - Math.cos(a) * v, moon.vy - Math.sin(a) * v)); for (let n = 0; n < 40 && w.bodies.includes(b); n++) M.run(w, 0.0004); if (w.hits.some((h) => h.small === b && h.big === moon)) hits++; } return hits; };
+  assert.equal(shoot(0, 'asteroid', 0.0003, 20, 0), 24, 'straight at the real Moon, 20 km/s'); assert.equal(shoot(0, 'asteroid', 0.0003, 20, 3e-5), 0, 'past the real Moon'); const px = 0.0042 / 260; assert.equal(shoot(px, 'asteroid', 0.0006, 12, 5 * px), 24, 'a hit when the pictures touch'); assert.equal(shoot(px, 'asteroid', 0.0006, 12, 14 * px), 0, 'no hit when they do not');
+  const s = M.scene('moon'); s.px = px; M.run(s, 0.5, 1e5); assert.equal(s.bodies.length, 2, 'the Moon itself stays safe'); const big = M.scene('outer'); big.px = 33 / 260; M.run(big, 3, 1e5); assert.equal(big.bodies.length, 9, 'and so do planets whose pictures overlap');
+}
+
 /** Launch one body and watch it like the screen does. */
 function play(make, launches, years, check) {
   const w = make(), log = {}; for (const [kind, x, y, vx, vy] of launches) { const b = M.add(w, M.fromKind(kind, x, y, vx, vy)), c = M.centerOf(w, b); b.from = Math.hypot(x - c.x, y - c.y); b.speed = Math.hypot(vx - c.vx, vy - c.vy) * M.KMS; b.startEnergy = M.orbit(b, c).energy; b.star = c; }

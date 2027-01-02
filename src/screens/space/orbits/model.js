@@ -41,7 +41,7 @@ export function safeStep(bodies, max) {
 export function step(w, h) {
   const B = w.bodies;
   for (const b of B) { const a = b.a && b.at === w.stamp ? b.a : pull(B, b.x, b.y, b); b.vx += a[0] * h / 2; b.vy += a[1] * h / 2; }
-  for (const b of B) { b.x += b.vx * h; b.y += b.vy * h; }
+  for (const b of B) { b.ox = b.x; b.oy = b.y; b.x += b.vx * h; b.y += b.vy * h; }
   w.stamp = (w.stamp || 0) + 1;
   for (const b of B) { b.a = pull(B, b.x, b.y, b); b.at = w.stamp; b.vx += b.a[0] * h / 2; b.vy += b.a[1] * h / 2; }
   w.t += h;
@@ -52,15 +52,22 @@ export function run(w, T, limit = 4000) {
   for (let n = 0; n < limit && done < T - 1e-12; n++) { const h = Math.min(T - done, safeStep(w.bodies, 0.02)); step(w, h); done += h; collide(w); }
   return done;
 }
+/** How close two bodies may come, in AU. Real planets are far smaller than their pictures, so for what the player launched, a hit is when the pictures touch.
+ *  w.px: AU per point of the screen, set by the screen; without it (in tests) only the real sizes count. Stars are drawn much too big, so only their middle counts. */
+export const reach = (w, a, b) => { const seen = (q) => q.size * (q.kind === 'star' || q.kind === 'hole' ? 0.5 : 1), real = (a.km + b.km) / AU_KM; return w.px && (a.mine || b.mine) ? Math.max(real, w.px * (seen(a) + seen(b)) * 0.95) : real; };
+/** Smallest distance of two bodies on their way through the last step, so that nothing jumps through anything. */
+function nearest(a, b) {
+  const x1 = a.x - b.x, y1 = a.y - b.y; if (a.ox === undefined || b.ox === undefined) return Math.hypot(x1, y1); const x0 = a.ox - b.ox, y0 = a.oy - b.oy, dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(x0 * dx + y0 * dy) / l)) : 0; return Math.hypot(x0 + dx * t, y0 + dy * t);
+}
 /** Bodies that touch become one. Mass and momentum stay. */
 export function collide(w) {
   const B = w.bodies;
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-    const a = B[i], b = B[j]; if (Math.hypot(a.x - b.x, a.y - b.y) > (a.km + b.km) / AU_KM) continue;
+    const a = B[i], b = B[j]; if (nearest(a, b) > reach(w, a, b)) continue;
     const [big, small] = a.mass > b.mass || (a.mass === b.mass && a.km >= b.km) ? [a, b] : [b, a], m = big.mass + small.mass;
-    w.hits.push({ x: small.x, y: small.y, t: w.t, big, small, speed: Math.hypot(a.vx - b.vx, a.vy - b.vy) });
+    w.hits.push({ x: small.mass ? small.x : big.x, y: small.mass ? small.y : big.y, t: w.t, big, small, speed: Math.hypot(a.vx - b.vx, a.vy - b.vy) });
     if (m) { big.vx = (big.vx * big.mass + small.vx * small.mass) / m; big.vy = (big.vy * big.mass + small.vy * small.mass) / m; big.x = (big.x * big.mass + small.x * small.mass) / m; big.y = (big.y * big.mass + small.y * small.mass) / m; }
-    big.mass = m; big.km = Math.cbrt(big.km ** 3 + small.km ** 3); w.stamp = (w.stamp || 0) + 1; B.splice(B.indexOf(small), 1); collide(w); return;
+    big.mass = m; big.km = Math.cbrt(big.km ** 3 + small.km ** 3); big.ox = big.oy = undefined; if (small.mine && big.mine && small.size > big.size) big.size = small.size; w.stamp = (w.stamp || 0) + 1; B.splice(B.indexOf(small), 1); collide(w); return;
   }
 }
 /** The body that pulls the hardest at this place. */
@@ -73,10 +80,10 @@ export function orbit(b, c) {
 }
 /** Velocity for a circle around the strongest body near (x, y). */
 export function circular(w, x, y) { const c = centerOf(w, { x, y, mass: -1 }); if (!c) return [0, 0]; const dx = x - c.x, dy = y - c.y, r = Math.hypot(dx, dy), v = Math.sqrt(G * c.mass / r); return [c.vx - dy / r * v, c.vy + dx / r * v]; }
-/** Where a body would go from here: points of its path, the others moving too. */
-export function predict(w, b, T, points = 240) {
-  const q = { bodies: w.bodies.filter((o) => o.mass > 1e-7 || o.kind === 'planet').slice(0, 12).map((o) => ({ ...o, a: null, trail: null })), t: 0, hits: [], stamp: 1 }, me = { ...b, a: null, trail: null }, out = []; q.bodies.push(me);
-  for (let i = 0; i < points; i++) { run(q, T / points, 60); if (!q.bodies.includes(me)) { out.hit = true; break; } out.push([me.x, me.y]); }
+/** Where a body would go from here: points of its path, the others moving too. out.hit: what it runs into; out.near: the closest meeting with anybody but `skip` (an id). */
+export function predict(w, b, T, points = 240, skip = null) {
+  const q = { px: w.px, bodies: w.bodies.filter((o) => o.mass > 1e-7 || o.kind === 'planet').slice(0, 12).map((o) => ({ ...o, a: null, trail: null })), t: 0, hits: [], stamp: 1 }, me = { ...b, a: null, trail: null }, out = []; q.bodies.push(me);
+  for (let i = 0; i < points; i++) { run(q, T / points, 60); if (q.hits.some((h) => h.small === me || h.big === me)) { const h = q.hits.find((v) => v.small === me || v.big === me), o = h.small === me ? h.big : h.small; out.hit = { name: o.name, x: h.x, y: h.y, t: q.t, size: o.size, rgb: o.rgb }; out.push([h.x, h.y]); break; } out.push([me.x, me.y]); for (const o of q.bodies) { if (o === me || o.id === skip) continue; const d = Math.hypot(o.x - me.x, o.y - me.y); if (!out.near || d < out.near.d) out.near = { name: o.name, d, x: o.x, y: o.y, size: o.size, rgb: o.rgb }; } }
   return out;
 }
 

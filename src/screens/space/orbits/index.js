@@ -49,6 +49,8 @@ function mount(root, ctx, params = {}) {
     if (circle && lab.challenge?.circle !== false && c) { const s = ((x - c.x) * dy - (y - c.y) * dx) < 0 ? -1 : 1; vx += -(y - c.y) / r * round * s; vy += (x - c.x) / r * round * s; } else if (len > 6) { vx += dx / 60 * round; vy += dy / 60 * round; }
     const b = M.fromKind(kind, x, y, vx, vy); return { b, c, r, round, v: c ? Math.hypot(vx - c.vx, vy - c.vy) : Math.hypot(vx, vy) };
   }
+  /** The dotted line. A short flight is worked out once more, so that it gets all its dots. */
+  function aim(s, T) { w.px = 1 / scale(); const path = M.predict(w, s.b, T, 200, s.c?.id); return path.hit && path.length < 120 ? Object.assign(M.predict(w, s.b, path.hit.t, 200, s.c?.id), { hit: path.hit }) : path; }
   const hit = (p) => w.bodies.map((b) => [Math.hypot(X(b.x) - p[0], Y(b.y) - p[1]) - b.size, b]).filter(([d]) => d < 7).sort((a, b) => a[0] - b[0])[0]?.[1];
   lab.listen(lab.canvas, 'pointerdown', (e) => {
     const p = lab.pos(e); lab.canvas.setPointerCapture(e.pointerId); lab.canvas.focus({ preventScroll: true });
@@ -94,13 +96,14 @@ function mount(root, ctx, params = {}) {
       if (b === picked) { g.strokeStyle = '#ffd166'; g.lineWidth = 2; const s = b.size + 6; g.strokeRect(Math.round(x) - s, Math.round(y) - s, 2 * s, 2 * s); }
       if (!b.mine || b === picked) lab.text(b.name, x, y + b.size + 15, { size: 12, color: b === picked ? '#ffd166' : '#aab3dc', back: false });
     }
-    for (const f of flashes) { const q = (now - f.at) / 700; if (q < 1) { g.globalAlpha = 1 - q; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, d = 6 + q * 34 * (0.6 + 0.4 * (k % 3)); g.fillStyle = k % 2 ? '#ffd166' : '#ff7a3a'; g.fillRect(X(f.x) + Math.cos(a) * d - 2, Y(f.y) + Math.sin(a) * d - 2, 4, 4); } } } g.globalAlpha = 1; flashes = flashes.filter((f) => now - f.at < 700);
+    for (const f of flashes) { const q = (now - f.at) / 700; if (q < 1) { g.globalAlpha = 1 - q; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, d = 6 + q * 34 * (0.6 + 0.4 * (k % 3)); g.fillStyle = k % 2 ? '#ffd166' : '#ff7a3a'; g.fillRect(X(f.on?.x ?? f.x) + Math.cos(a) * d - 2, Y(f.on?.y ?? f.y) + Math.sin(a) * d - 2, 4, 4); } } } g.globalAlpha = 1; flashes = flashes.filter((f) => now - f.at < 700);
     if (drag) {
-      const s = shot(), o = s.c && M.orbit(s.b, s.c), T = Math.min(60, lab.challenge?.ahead || (o ? (o.bound ? o.period * 1.02 : Math.sqrt(s.r ** 3 / s.c.mass) * 2) : 1)), path = M.predict(w, s.b, T, 200);
+      const s = shot(), o = s.c && M.orbit(s.b, s.c), T = Math.min(60, lab.challenge?.ahead || (o ? (o.bound ? o.period * 1.02 : Math.sqrt(s.r ** 3 / s.c.mass) * 2) : 1)), path = aim(s, T);
       path.forEach(([x, y], i) => { if (i % 2) return; g.globalAlpha = 0.9 - 0.6 * i / 200; g.fillStyle = path.hit ? '#ff8a8a' : '#ffd166'; g.fillRect(Math.round(X(x)) - 1, Math.round(Y(y)) - 1, 3, 3); }); g.globalAlpha = 1;
       ball(g, X(drag.at[0]), Y(drag.at[1]), M.KINDS[kind].size, M.KINDS[kind].rgb, 0, 0);
       const x0 = X(drag.at[0]), y0 = Y(drag.at[1]), k = 60 / s.round, x1 = x0 + (s.b.vx - (s.c?.vx || 0)) * k, y1 = y0 - (s.b.vy - (s.c?.vy || 0)) * k, a = Math.atan2(y1 - y0, x1 - x0); g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); for (const q of [2.6, -2.6]) { g.moveTo(x1, y1); g.lineTo(x1 + Math.cos(a + q) * 9, y1 + Math.sin(a + q) * 9); } g.stroke();
-      if (path.hit) lab.text('It will hit something', x0, y0 - 24, { color: '#ff8a8a' });
+      if (path.hit) { const h = path.hit, r = h.size + 4; g.strokeStyle = '#ff8a8a'; g.lineWidth = 2; g.strokeRect(X(h.x) - r, Y(h.y) - r, 2 * r, 2 * r); g.globalAlpha = 0.5; ball(g, X(h.x), Y(h.y), h.size, h.rgb, 0, 0); g.globalAlpha = 1; lab.text(`Hits ${h.name} here, in ${years(h.t)}`, X(h.x), Y(h.y) - r - 12, { size: 12, color: '#ff8a8a' }); }
+      else if (path.near && path.near.d * scale() < 110) { const h = path.near; g.globalAlpha = 0.45; ball(g, X(h.x), Y(h.y), h.size, h.rgb, 0, 0); g.globalAlpha = 1; lab.text(`${h.name} will be here`, X(h.x), Y(h.y) - h.size - 12, { size: 12, color: '#aab3dc' }); }
     }
     const unit = 10 ** Math.round(Math.log10(view * 0.4)), px = unit * scale(), km = unit * 149.6; g.fillStyle = '#8d97c4'; g.fillRect(W - 16 - px, H - 18, px, 2); g.fillRect(W - 16 - px, H - 22, 2, 8); g.fillRect(W - 18, H - 22, 2, 8); lab.text(unit >= 0.01 ? `${unit} AU` : `${(km * 1e6).toLocaleString('en-US', { maximumFractionDigits: 0 })} km`, W - 16 - px / 2, H - 32, { size: 12, color: '#aab3dc', back: false });
     lab.text(w.t < 3 ? `${Math.floor(w.t * 365.25)} days` : `${w.t.toFixed(1)} years`, 12, H - 18, { size: 13, align: 'left', color: '#aab3dc', back: false });
@@ -117,10 +120,10 @@ function mount(root, ctx, params = {}) {
   // ---------------------------------------------------------------- every frame
   lab.loop((dt, now) => {
     if (!paused && !drag) {
-      M.run(w, dt * rate, 1500);
+      w.px = 1 / scale(); M.run(w, dt * rate, 1500);
       for (const b of w.bodies) { const ref = M.centerOf(w, b), last = b.trail[b.trail.length - 1], q = [b.x, b.y, 0, 0]; if (follow && follow !== b) { q[2] = follow.x; q[3] = follow.y; } if (!last || Math.hypot(X(last[0]) - X(b.x), Y(last[1]) - Y(b.y)) > 2 || (ref && follow)) { b.trail.push(q); if (b.trail.length > TRAIL) b.trail.shift(); } }
       for (const b of w.bodies) if (b.mine && b.star && w.bodies.includes(b.star)) M.watch(w, log, b, b.star);
-      if (w.hits.length > hits) { for (const h of w.hits.slice(hits)) flashes.push({ x: h.x, y: h.y, at: now }); hits = w.hits.length; ctx.sfx.boom(); if (picked && !w.bodies.includes(picked)) { picked = null; side(true); } }
+      if (w.hits.length > hits) { for (const h of w.hits.slice(hits)) { flashes.push({ x: h.x, y: h.y, at: now, on: h.big }); if (h.small.mine || h.big.mine) lab.say(`${h.small.name} hit ${h.big.name === 'Sun' || h.big.name === 'Moon' ? `the ${h.big.name}` : h.big.name} at ${(h.speed * M.KMS).toFixed(1)} km/s.`, 'good'); } hits = w.hits.length; ctx.sfx.boom(); if (picked && !w.bodies.includes(picked)) { picked = null; side(true); } }
       for (const k of earned(w, log)) lab.discover(k);
       if (lab.challenge && !lab.over && lab.challenge.check(w, log) === 'won') lab.won();
     }
