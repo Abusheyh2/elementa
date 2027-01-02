@@ -25,23 +25,26 @@ function mount(root, ctx, params = {}) {
     open: (c) => { if (c) { const t = c.tools?.[0] || 'rabbit'; tool = t; group = TOOLS.find((x) => x[1] === t)[0]; if (t === 'cloud') size = 9; start(c.make()); } }, leave: () => { renderBar(); renderFoot(); },
     act: {
       tool: (t) => { tool = t; renderBar(); renderFoot(); lab.say(TOOLS.find((x) => x[1] === t)[4]); }, group: (g) => { group = g; if (TOOLS.find((x) => x[1] === tool)[0] !== g) tool = TOOLS.find((x) => x[0] === g && allowed(x[1]))[1]; renderBar(); renderFoot(); lab.say(TOOLS.find((x) => x[1] === tool)[4]); }, pause: () => { paused = !paused; renderFoot(); }, snow: () => { k.snow = !k.snow; touch(); renderFoot(); lab.say(k.snow ? 'The climate gets colder. Over 5 years the ground turns white.' : 'It gets warmer, and the snow slowly melts.'); },
-      again: () => (lab.challenge ? lab.openChallenge(lab.challenge.id) : start(fresh())),
+      look: (v) => zoomAt(+v, [lab.W / 2, lab.H / 2]), again: () => (lab.challenge ? lab.openChallenge(lab.challenge.id) : start(fresh())),
     },
     slide: { speed: (v) => { speed = v; }, rain: (v) => { k.rain = v; known.rain = true; touch(); }, size: (v) => { size = v; } },
   });
   const touch = () => { known.hands = k.t; }, allowed = (t) => !lab?.challenge || (lab.challenge.tools || ['rabbit', 'fox', 'clear']).includes(t);
   const fresh = () => { const seed = 1 + Math.floor(Math.random() * 1e6); return place === 'world' ? M.createIsland({ seed, wild: true, rabbits: 260, foxes: 10 }) : place === 'empty' ? M.createIsland({ seed, rabbits: 0, foxes: 0 }) : place === 'bare' ? M.createIsland({ seed, wild: true, rabbits: 0, foxes: 0 }) : M.createIsland({ seed }); };
-  function start(island) { k = island; run = {}; known = { hands: null, start: M.shade(k), foxes: false, rain: false, people: false }; drops = []; flashes = []; falling = []; shake = 0; added = { rabbits: 0 }; owed = 0; paused = false; renderBar(); renderFoot(); side(); lab.say(lab.challenge ? '' : 'Watch the herds, or step in: add animals, catch some, change the rain.'); }
+  function start(island) { k = island; run = {}; known = { hands: null, start: M.shade(k), foxes: false, rain: false, people: false }; drops = []; flashes = []; falling = []; shake = 0; added = { rabbits: 0 }; owed = 0; paused = false; renderBar(); renderFoot(); side(); lab.say(lab.challenge ? '' : 'Turn the mouse wheel to look closer, and drag with the right button to move around.'); }
   function renderBar() {
     const mine = TOOLS.filter((t) => allowed(t[1])), groups = GROUPS.filter(([g]) => mine.some((t) => t[0] === g));
     lab.bar(`${groups.length > 1 ? `${groups.map(([g, n]) => lab.button('group', g, n, group === g)).join('')}<span class="sep"></span>` : ''}${mine.filter((t) => t[0] === group).map(([, id, n, c, t]) => lab.button('tool', id, `<i class="c" style="background:${c}"></i>${n}`, tool === id, t)).join('')}<span class="grow"></span>
       ${lab.challenge ? '' : `<select class="btn small" aria-label="Place">${[['island', 'The island'], ['empty', 'Empty island'], ['world', 'Random world'], ['bare', 'Empty world']].map(([id, n]) => `<option value="${id}"${place === id ? ' selected' : ''}>${n}</option>`).join('')}</select>`}${lab.button('again', '', lab.challenge ? 'Start again' : 'New')}`);
   }
   lab.listen(root, 'change', (e) => { if (e.target.matches('select')) { place = e.target.value; start(fresh()); } });
-  function renderFoot() { lab.foot(`<div class="row">${lab.button('pause', '', paused ? 'Play' : 'Pause', paused)}${lab.challenge?.rain ? '' : lab.button('snow', '', 'Snow', k.snow, 'Let the climate get colder')}</div>${lab.slider('speed', 'Speed', 0.5, 12, 0.5, speed, (v) => `${v}×`)}${lab.challenge?.rain ? '' : lab.slider('rain', 'Rain', 0, 2, 0.05, k.rain, (v) => (v < 0.03 ? 'none' : v < 0.6 ? 'drought' : v < 1.35 ? 'normal' : 'heavy'))}${lab.slider('size', 'Brush', 2, 14, 1, size, (v) => `${v * 4} m`)}`); }
+  function renderFoot() { lab.foot(`<div class="row">${lab.button('pause', '', paused ? 'Play' : 'Pause', paused)}${lab.challenge?.rain ? '' : lab.button('snow', '', 'Snow', k.snow, 'Let the climate get colder')}${lab.button('look', 1.5, '+', undefined, 'Closer (mouse wheel)')}${lab.button('look', 0.67, '−', undefined, 'Farther away (mouse wheel)')}</div>${lab.slider('speed', 'Speed', 0.5, 12, 0.5, speed, (v) => `${v}×`)}${lab.challenge?.rain ? '' : lab.slider('rain', 'Rain', 0, 2, 0.05, k.rain, (v) => (v < 0.03 ? 'none' : v < 0.6 ? 'drought' : v < 1.35 ? 'normal' : 'heavy'))}${lab.slider('size', 'Brush', 2, 14, 1, size, (v) => `${v * 4} m`)}`); }
 
   // ---------------------------------------------------------------- pointer
-  const scale = () => Math.min(lab.W / M.W, lab.H / M.H), ox = () => (lab.W - M.W * scale()) / 2, oy = () => (lab.H - M.H * scale()) / 2;
+  let zoom = 1, cam = [M.W / 2, M.H / 2], pan = null;      // cam: the tile in the middle of the picture
+  const whole = () => Math.min(lab.W / M.W, lab.H / M.H), scale = () => whole() * zoom, hold = (c, size, span) => (span >= size ? size / 2 : Math.max(span / 2, Math.min(size - span / 2, c)));      // the world never leaves the picture
+  const ox = () => lab.W / 2 - hold(cam[0], M.W, lab.W / scale()) * scale(), oy = () => lab.H / 2 - hold(cam[1], M.H, lab.H / scale()) * scale();
+  function zoomAt(f, p) { const a = [(p[0] - ox()) / scale(), (p[1] - oy()) / scale()]; zoom = Math.max(1, Math.min(2.6, zoom * f)); cam = [a[0] - (p[0] - lab.W / 2) / scale(), a[1] - (p[1] - lab.H / 2) / scale()]; cam = [hold(cam[0], M.W, lab.W / scale()), hold(cam[1], M.H, lab.H / scale())]; }
   function use(now) {
     if (!mouse || now < next || !allowed(tool)) return; const [x, y] = mouse, most = lab.challenge?.most, wait = TOOLS.find((t) => t[1] === tool)[5]; next = now + wait * 1000; if (!L.inside(Math.floor(x), Math.floor(y))) return;
     if (tool === 'clear') { const n = k.rabbits.length + k.foxes.length + k.people.length; L.clearAt(k, x, y, size); if (k.rabbits.length + k.foxes.length + k.people.length < n) { ctx.sfx.place(); touch(); } return; }
@@ -58,8 +61,9 @@ function mount(root, ctx, params = {}) {
   }
   let last = null;
   const at = (e) => { const p = lab.pos(e); return [(p[0] - ox()) / scale(), (p[1] - oy()) / scale()]; };
-  lab.listen(lab.canvas, 'pointerdown', (e) => { mouse = at(e); held = true; last = null; lab.canvas.setPointerCapture(e.pointerId); next = 0; use(performance.now()); }); lab.listen(lab.canvas, 'pointermove', (e) => { mouse = at(e); });
-  for (const t of ['pointerup', 'pointercancel']) lab.listen(lab.canvas, t, () => { held = false; }); lab.listen(lab.canvas, 'pointerleave', () => { if (!held) mouse = null; });
+  lab.listen(lab.canvas, 'wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), lab.pos(e)); mouse = at(e); }, { passive: false }); lab.listen(lab.canvas, 'contextmenu', (e) => e.preventDefault());
+  lab.listen(lab.canvas, 'pointerdown', (e) => { if (e.button) { pan = { p: lab.pos(e), cam: [hold(cam[0], M.W, lab.W / scale()), hold(cam[1], M.H, lab.H / scale())] }; lab.canvas.setPointerCapture(e.pointerId); return; } mouse = at(e); held = true; last = null; lab.canvas.setPointerCapture(e.pointerId); next = 0; use(performance.now()); }); lab.listen(lab.canvas, 'pointermove', (e) => { if (pan) { const p = lab.pos(e); cam = [pan.cam[0] - (p[0] - pan.p[0]) / scale(), pan.cam[1] - (p[1] - pan.p[1]) / scale()]; } mouse = at(e); });
+  for (const t of ['pointerup', 'pointercancel']) lab.listen(lab.canvas, t, () => { held = false; pan = null; }); lab.listen(lab.canvas, 'pointerleave', () => { if (!held) mouse = null; });
   lab.listen(window, 'keydown', (e) => { if (e.key === ' ' && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); paused = !paused; renderFoot(); } });
 
   // ---------------------------------------------------------------- drawing
@@ -114,7 +118,7 @@ function mount(root, ctx, params = {}) {
   function draw(now, f, dt) {
     const { g, W, H } = lab, z = scale(); land(now); standing(f, now); sky(now, dt); g.fillStyle = '#123a68'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false; shake = Math.max(0, shake - dt); const q = shake * 14; g.drawImage(small, ox() + (Math.random() - 0.5) * q, oy() + (Math.random() - 0.5) * q, M.W * z, M.H * z);
     if (flashes.some((e) => e.t < 0.07 && !e.ring)) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, W, H); }
-    for (const v of k.villages) if (v.pop) lab.text(`${v.name} ${v.pop}`, ox() + v.x * z, oy() + v.y * z - 34, { size: 12, color: v.color });
+    for (const v of k.villages) if (v.pop) lab.text(`${v.name} ${v.pop}`, ox() + v.x * z, oy() + v.y * z - 4.3 * z, { size: 12, color: v.color });
     if (mouse) { const t = TOOLS.find((x) => x[1] === tool); g.strokeStyle = tool === 'clear' ? '#ffffff' : t[3]; g.lineWidth = 2; const r = (BRUSH.has(tool) ? (tool === 'cloud' ? size + 2 : tool === 'fire' ? size * 0.6 : size) : tool === 'meteor' ? 4 : 1.6) * z, flat = tool === 'cloud' ? 0.66 : 1; g.beginPath(); g.ellipse(ox() + mouse[0] * z, oy() + mouse[1] * z, r, r * flat, 0, 0, 7); g.stroke(); }
     lab.text(`Year ${(k.t / M.YEAR + 1).toFixed(0)}`, 14, H - 18, { align: 'left' });
   }

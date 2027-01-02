@@ -63,9 +63,11 @@ progress in `localStorage` (`elementa.save.v1`, `elementa.sandbox.v1`, `elementa
 - The turbine takes its current out of the heat of the gas (`ledger.current`). The energy that a fan puts into the wind is not counted.
 - Ecosystem: the rules were found by trying thousands of combinations (`RULES` in `model.js`), so both herds last for years. Change them only together with the test.
 - Ecosystem weather: 60% of the rain falls evenly, the rest below clouds, so that the mean follows the slider (`growLand` in `land.js`). People live about 15 years of game time and number at most 320 (`people.js`). There is no war between villages, on purpose: the owner wanted no battle ground. In random worlds the foxes often die out.
-- Orbit lab: the slingshot challenge uses a planet of ten Jupiters, because with a real Jupiter only 2 of 360 launch angles work. Everything is flat.
+- Orbit lab: the slingshot challenge uses a planet of ten Jupiters, because with a real Jupiter only 2 of 360 launch angles work. Everything is flat. Bodies are drawn much larger than they are, so for bodies of the player a hit counts when the pictures touch (`reach` in `model.js`).
+- Plate lab: when two sea floors with continents behind them are pushed together, they become one plate that breaks at the nearest continent (`weld`), so one and the same side sinks until its ocean is gone.
 - Plate lab: plates move only toward or away from each other, lava and erosion rates are chosen for a good picture, and heights are drawn 13 times larger than depths.
 - Genetics lab: the enzyme for green skin is made up, but its gene is read with the real genetic code.
+- Motion lab: "No heat loss" makes every contact elastic and lets balls roll without slipping; rounding errors are corrected in every step.
 - Motion lab: a ball on a track that crosses itself only feels the part it is rolling on, and smooth bends cost no speed.
 - Beta decay cannot happen in the sandbox (no light element decays fast enough), so the journal does not list it.
 - Structure lab bars snap at their strength limit; real steel would bend first. It is a 2D slice 3 m deep.
@@ -120,3 +122,4 @@ Smaller ideas: shareable links for structures and sandbox worlds, periodic table
 | Jan 1, 2027 | Sandbox: turbine and Power plant scene; very cold air becomes liquid and solid oxygen, nitrogen and argon; 15 common elements show up in the material groups once unlocked, liquid oxygen and nitrogen once made (`ELEMENT_GROUP`, `SPECIALS`). The owner wants no locked names and no clutter there |
 | Jan 1, 2027 | Everything on the old roadmap: Motion lab, Wave tank, Ecosystem, Genetics lab, and the section Earth and space with Orbit lab and Plate lab. Living main page, second quest "Build a world", README for all of it |
 | Jan 2, 2027 | Ecosystem became a small god game: clouds that rain where they are, wetness, forests, fire, meteors, land tools, people who farm and found villages, random worlds, two more challenges. Rain no longer moves in diagonals: the old hash made neighbours look alike |
+| Jan 2, 2027 | Motion lab: balls roll on the surface of tracks, switch for heat. Plate lab: one bending plate that sinks out of the picture and breaks off. Orbit lab: swept collisions, hits where the pictures touch, preview of the impact. Ecosystem: zoom, roomier villages, fairer fire challenge |

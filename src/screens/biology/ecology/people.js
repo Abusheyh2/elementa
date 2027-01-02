@@ -17,11 +17,13 @@ function found(k, p) { const pick = (a) => a[Math.floor(k.rnd() * a.length)], v 
 function fine(k, x, y) { if (!inside(Math.floor(x), Math.floor(y)) || k.land[Math.floor(y) * W + Math.floor(x)] !== LAND.meadow || k.fire[Math.floor(y) * W + Math.floor(x)] || k.villages.some((v) => Math.hypot(v.x - x, v.y - y) < NEAR * 1.3)) return false; let good = 0; for (let n = 0; n < 24; n++) { const a = n * 2.4, r = 1 + n / 3; if (inside(Math.floor(x + r * Math.cos(a)), Math.floor(y + r * Math.sin(a))) && k.land[Math.floor(y + r * Math.sin(a)) * W + Math.floor(x + r * Math.cos(a))] === LAND.meadow) good++; } return good >= 18; }
 /** Best of some random tiles around the village for which score() gives a number. */
 function search(k, v, reach, score, tries = 40) { let best = null, top = -1e9; for (let n = 0; n < tries; n++) { const a = k.rnd() * 6.283, r = 1.5 + k.rnd() * reach, x = Math.floor(v.x + r * Math.cos(a)), y = Math.floor(v.y + r * Math.sin(a)); if (!inside(x, y)) continue; const q = score(y * W + x, r); if (q !== null && q > top) { top = q; best = { x: x + 0.5, y: y + 0.5, i: y * W + x }; } } return best; }
-function go(k, p, to, speed = 0.42) {
-  const d = Math.hypot(to.x - p.x, to.y - p.y); if (d < 0.5) return true; p.walked++; const a = Math.atan2(to.y - p.y, to.x - p.x) + (p.around || 0);
+function go(k, p, to, speed = 0.42, near = 0.5) {
+  const d = Math.hypot(to.x - p.x, to.y - p.y); if (d < near) return true; p.walked++; const a = Math.atan2(to.y - p.y, to.x - p.x) + (p.around || 0);
   for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) { const x = p.x + Math.cos(a + turn) * Math.min(speed, d), y = p.y + Math.sin(a + turn) * Math.min(speed, d); if (!open(k, x, y) || k.fire[Math.floor(y) * W + Math.floor(x)]) continue; if (Math.abs(Math.cos(a + turn)) > 0.2) p.face = Math.cos(a + turn) < 0 ? -1 : 1; p.around = (p.around || 0) * 0.93 + (turn ? turn * 0.25 : 0); p.x = x; p.y = y; return false; }
   return false;
 }
+/** Somewhere in the village. Bigger villages need more room. */
+const stroll = (k, v) => { const r = 6 + Math.sqrt(v.pop) * 2.2; return { x: v.x + (k.rnd() - 0.5) * r, y: v.y + (k.rnd() - 0.5) * r * 0.8 }; };
 /** What does the village need most? Each job: { kind, x, y, i }. */
 function choose(k, v, p) {
   const taken = (i) => k.people.some((q) => q !== p && q.job?.i === i), { built, land, tree, crop } = k;
@@ -29,7 +31,7 @@ function choose(k, v, p) {
   if (v.fields < v.pop * 1.7) { const q = search(k, v, 5 + Math.sqrt(v.pop) * 1.6, (i, r) => (land[i] === LAND.meadow && !built[i] && !tree[i] && r > 2 ? -r + (built[i + 1] === BUILT.field || built[i - 1] === BUILT.field || built[i + W] === BUILT.field || built[i - W] === BUILT.field ? 5 : 0) : null)); if (q && !taken(q.i)) return { kind: 'till', ...q }; }
   if (v.pop > v.houses * HOUSE - 2 && v.wood >= 8) { const q = search(k, v, 3 + Math.sqrt(v.houses) * 2.2, (i, r) => (land[i] === LAND.meadow && !built[i] && !built[i + 1] && !built[i - 1] && !built[i + W] && !built[i - W] ? -r : null)); if (q && !taken(q.i)) { v.wood -= 8; return { kind: 'build', ...q }; } }
   if (v.wood < 30) { const q = search(k, v, NEAR + 7, (i, r) => (tree[i] > 90 ? -r : null), 70); if (q && !taken(q.i)) return { kind: 'chop', ...q }; const s = !q && search(k, v, NEAR, (i, r) => (land[i] === LAND.meadow && !built[i] && !tree[i] && r > 6 ? r : null)); if (s) return { kind: 'plant', ...s }; }
-  return { kind: 'rest', x: v.x + (k.rnd() - 0.5) * 9, y: v.y + (k.rnd() - 0.5) * 7, i: -1 };
+  return { kind: 'rest', ...stroll(k, v), i: -1 };
 }
 function work(k, v, p) {
   const j = p.job, i = j.i; p.job = null; p.busy = 0;
@@ -45,10 +47,10 @@ export function peopleTick(k) {
     p.px = p.x; p.py = p.y; p.age++; p.food -= NEED; const v = p.home; if (p.food <= 0 || p.age > OLD * (0.8 + 0.4 * rnd()) || (k.fire[tile(p)] && rnd() < 0.2)) { p.dead = true; if (p.food <= 0) k.hungry = (k.hungry || 0) + 1; continue; }
     if (k.fire[tile(p)]) { go(k, p, { x: p.x + Math.cos(p.dir) * 4, y: p.y + Math.sin(p.dir) * 4 }, 0.7); continue; }
     if (!v) { seek(k, p); continue; }
-    if (p.food < 5 && v.food >= 1) { if (go(k, p, v)) { const q = Math.min(5, v.food); v.food -= q; p.food += q; p.around = 0; } continue; }
+    if (p.food < 5 && v.food >= 1) { if (go(k, p, v, 0.42, 2.2)) { const q = Math.min(5, v.food); v.food -= q; p.food += q; p.around = 0; } continue; }
     if (p.food < 3 && forage(k, p)) continue;
-    if (p.age < ADULT) { if (!p.job) p.job = { kind: 'rest', x: v.x + (rnd() - 0.5) * 7, y: v.y + (rnd() - 0.5) * 5, i: -1 }; if (go(k, p, p.job, 0.5) || p.walked > 60) { p.job = null; p.walked = 0; } continue; }
-    if (p.carry) { if (go(k, p, v) || p.walked > 260) { v[p.what] = Math.min(p.what === 'food' ? 20 + v.pop * 9 : 60, v[p.what] + p.carry); p.carry = 0; p.walked = 0; p.around = 0; } continue; }
+    if (p.age < ADULT) { if (!p.job) p.job = { kind: 'rest', ...stroll(k, v), i: -1 }; if (go(k, p, p.job, 0.5) || p.walked > 60) { p.job = null; p.walked = 0; } continue; }
+    if (p.carry) { if (go(k, p, v, 0.42, 2.2) || p.walked > 260) { v[p.what] = Math.min(p.what === 'food' ? 20 + v.pop * 9 : 60, v[p.what] + p.carry); p.carry = 0; p.walked = 0; p.around = 0; } continue; }
     if (!p.job) { p.job = choose(k, v, p); p.walked = 0; p.busy = HOW_LONG[p.job.kind]; }
     if (go(k, p, p.job)) { if (--p.busy <= 0) work(k, v, p); } else if (p.walked > 200) { if (p.job.kind === 'build') v.wood += 8; p.job = null; }
   }

@@ -11,7 +11,7 @@ function settled(s, o) {
   for (let n = 0; n < 8; n++) addPerson(k, best[0] + k.rnd() - 0.5, best[1] + k.rnd() - 0.5); return k;
 }
 /** Houses and fires close to a village. */
-const around = (k, v) => { let n = 0, f = 0; if (v) for (let y = Math.max(0, v.y - 14 | 0); y < Math.min(H, v.y + 14); y++) for (let x = Math.max(0, v.x - 14 | 0); x < Math.min(W, v.x + 14); x++) { const i = y * W + x; if (k.built[i] === BUILT.house) n++; if (k.fire[i]) f++; } return { houses: n, fires: f }; };
+const around = (k, v) => { let n = 0, f = 0; if (v) for (let y = Math.max(0, v.y - 26 | 0); y < Math.min(H, v.y + 26); y++) for (let x = Math.max(0, v.x - 26 | 0); x < Math.min(W, v.x + 26); x++) { const i = y * W + x; if (k.fire[i]) f++; if (k.built[i] === BUILT.house && Math.abs(x - v.x) < 14 && Math.abs(y - v.y) < 14) n++; } return { houses: n, fires: f }; };
 const houses = (k) => k.villages.reduce((n, v) => n + v.houses, 0), trees = (k) => { let n = 0; for (const t of k.tree) if (t > 60) n++; return n; };
 export const CHALLENGES = [
   { id: 'limit', title: 'As many as possible', goal: 'Get more than 600 rabbits onto this island at the same time. You can only add 100 by hand.', most: { rabbits: 100 }, make: (s = seed()) => createIsland({ seed: s }),
@@ -34,10 +34,10 @@ export const CHALLENGES = [
   { id: 'rain', title: 'Make it rain', goal: 'It hardly rains here. Help these settlers grow to 50 people within 5 years. All you have is rain clouds.', tools: ['cloud'], rain: true, make: (s = seed()) => settled(s, { rain: 0.3 }),
     hint: 'Hold the cloud over their fields, not over the forest. Hold longer, and it rains harder.', why: 'Water decides how much a field can feed, and that decides how many people can live there. The first cities stood on rivers in dry land, on the Nile, the Euphrates and the Indus, because there the water could be led to the fields.',
     check: (k) => (!k.people.length ? 'Everybody is gone.' : k.people.length >= 50 ? 'won' : k.t > 5 * YEAR ? `5 years are over, and only ${k.people.length} people live here.` : null) },
-  { id: 'blaze', title: 'Fire at the village', goal: 'The dry meadow burns, and the fire runs toward the village from three sides. Put it out and save at least 60% of the houses.', tools: ['cloud', 'water'], rain: true,
-    make(s = seed()) { const k = settled(s, { rain: 1 }); for (let t = 0; t < 1900; t++) tick(k); k.rain = 0.15; k.wet.fill(0.05); k.clouds = []; const v = k.villages.sort((a, b) => b.houses - a.houses)[0]; k.grass.forEach((g, i) => { if (k.land[i] === LAND.meadow && !k.built[i]) k.grass[i] = 0.9; }); k.main = v; k.start = around(k, v).houses; k.doused = 0; if (v) for (const [a, b] of [[-16, 0], [11, -11], [11, 11]]) setFire(k, v.x + a, v.y + b, 3); k.t0 = k.t; return k; },
+  { id: 'blaze', title: 'Fire at the village', goal: 'The dry meadow burns, and the fire runs toward the village from three sides. Protect it for 30 seconds: at least 60% of the houses must still stand.', tools: ['cloud', 'water'], rain: true,
+    make(s = seed()) { const k = settled(s, { rain: 1 }); for (let t = 0; t < 1900; t++) tick(k); k.rain = 0.15; k.wet.fill(0.05); k.clouds = []; const v = k.villages.sort((a, b) => b.houses - a.houses)[0]; k.grass.forEach((g, i) => { if (k.land[i] === LAND.meadow && !k.built[i]) k.grass[i] = 0.9; }); k.main = v; k.start = around(k, v).houses; k.doused = k.made = 0; if (v) for (const [a, b] of [[-18, 0], [13, -13], [13, 13]]) setFire(k, v.x + a, v.y + b, 3); k.t0 = k.t; return k; },
     hint: 'Do not chase the flames. Make the ground wet in front of the fire, around the houses.', why: 'Fire needs fuel, air and heat. Wet grass does not get hot enough, because the water has to boil away first. Firefighters do the same: they wet or clear a strip that the fire cannot cross.',
-    check(k) { const near = around(k, k.main); return near.houses < k.start * 0.6 ? 'Too many houses burned down.' : near.fires || k.t < k.t0 + 60 ? null : k.doused < 10 ? 'The fire died down by itself this time. Start again.' : 'won'; } },
+    check(k) { const { houses: n, fires } = around(k, k.main); return n < k.start * 0.6 ? 'Too many houses burned down.' : k.t < k.t0 + 300 && (fires || k.t < k.t0 + 60) ? null : k.made ? 'won' : fires ? null : 'The fire died down by itself this time. Start again.'; } },
 ];
 
 const G = '#9bd36a';

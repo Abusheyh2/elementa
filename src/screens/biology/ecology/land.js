@@ -61,7 +61,7 @@ export function meteor(k, x, y, r = 4) {
 
 // ---------------------------------------------------------------- clouds
 /** A cloud of the player. Another one at the same place makes the first one heavier. */
-export function cloud(k, x, y, r) { const c = k.clouds.find((q) => q.mine && Math.hypot(q.x - x, q.y - y) < q.r * 0.7); if (c) { c.power = Math.min(5, c.power + 0.5); c.life = 320; c.r = Math.max(c.r, r); return c; } const n = { x, y, r, age: 4, power: 1, life: 320, mine: true, seed: k.rnd() * 1000 }; k.clouds.push(n); return n; }
+export function cloud(k, x, y, r) { k.made = (k.made || 0) + 1; const c = k.clouds.find((q) => q.mine && Math.hypot(q.x - x, q.y - y) < q.r * 0.7); if (c) { c.power = Math.min(5, c.power + 0.5); c.life = 320; c.r = Math.max(c.r, r); return c; } const n = { x, y, r, age: 4, power: 1, life: 320, mine: true, seed: k.rnd() * 1000 }; k.clouds.push(n); return n; }
 const spread = (c) => c.r * c.r * 0.66 * Math.PI;      // clouds are wider than high
 /** One tick of weather and plants. The mean wetness follows the rain slider, but it comes where the clouds are. */
 export function growLand(k) {
