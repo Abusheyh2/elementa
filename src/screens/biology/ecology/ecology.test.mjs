@@ -18,19 +18,21 @@ const still = run(M.createIsland({ seed: 4, foxes: 0 }), 5, (k, t) => { if (!t) 
 
 { // weather: the slider sets how much falls, the clouds decide where
   const k = M.createIsland({ seed: 3, rabbits: 0, foxes: 0 }); let sum = 0, n = 0; run(k, 5, (q, t) => { if (t > 600 && t % 40 === 0) for (let i = 0; i < q.wet.length; i++) { sum += L.water(q, i); n++; } }); assert.ok(Math.abs(sum / n - 1) < 0.12, `mean water ${sum / n}`);
-  const d = M.createIsland({ seed: 3, rabbits: 0, foxes: 0, rain: 0.2 }); run(d, 0.5); const at = 40 * M.W + 50, far = 20 * M.W + 110, before = d.wet[far]; for (let q = 0; q < 6; q++) L.cloud(d, 50, 40, 7); assert.equal(d.clouds.filter((c) => c.mine).length, 1, 'clouds at one place become one heavy cloud'); run(d, 0.1); assert.ok(d.wet[at] > 3, `heavy rain below the cloud: ${d.wet[at]}`); assert.ok(d.wet[far] < before + 0.5, 'and nowhere else');
-  const b = M.createIsland({ seed: 3, rabbits: 0, foxes: 0, rain: 0.3 }); L.setFire(b, 50, 40, 5); run(b, 0.03); assert.ok(b.burning > 20, 'dry grass burns'); const wild = run(b, 0.06).scorched; assert.ok(wild > 60, `spreads: ${wild}`); for (let q = 0; q < 8; q++) L.cloud(b, 50, 40, 30); run(b, 0.25); let below = 0; for (let y = 28; y < 52; y++) for (let x = 35; x < 65; x++) if (b.fire[y * M.W + x]) below++; assert.equal(below, 0, 'rain puts it out'); assert.ok(b.doused > 10);
+  const d = M.createIsland({ seed: 3, rabbits: 0, foxes: 0, rain: 0.2 }); run(d, 0.5); const at = 40 * 128 + 50, far = 20 * 128 + 110, before = d.wet[far]; for (let q = 0; q < 6; q++) L.cloud(d, 50, 40, 7); assert.equal(d.clouds.filter((c) => c.mine).length, 1, 'clouds at one place become one heavy cloud'); run(d, 0.1); assert.ok(d.wet[at] > 3, `heavy rain below the cloud: ${d.wet[at]}`); assert.ok(d.wet[far] < before + 0.5, 'and nowhere else');
+  const b = M.createIsland({ seed: 3, rabbits: 0, foxes: 0, rain: 0.3 }); L.setFire(b, 50, 40, 5); run(b, 0.03); assert.ok(b.burning > 20, 'dry grass burns'); const wild = run(b, 0.06).scorched; assert.ok(wild > 60, `spreads: ${wild}`); for (let q = 0; q < 8; q++) L.cloud(b, 50, 40, 30); run(b, 0.25); let below = 0; for (let y = 28; y < 52; y++) for (let x = 35; x < 65; x++) if (b.fire[y * 128 + x]) below++; assert.equal(below, 0, 'rain puts it out'); assert.ok(b.doused > 10);
 }
 { // the hand of the player: land and a rock from space
-  const k = M.createIsland({ seed: 5 }); L.shape(k, 50, 40, 6, 'water'); assert.equal(k.land[40 * M.W + 50], M.LAND.water); assert.ok([...k.rabbits, ...k.foxes].every((a) => M.open(k, a.x, a.y)), 'nobody stands in the water'); L.shape(k, 50, 40, 6, 'meadow'); L.shape(k, 50, 40, 5, 'tree'); assert.ok(k.tree[40 * M.W + 50] || k.tree.some((t, i) => t && Math.abs(i % M.W - 50) < 4));
-  const n = k.rabbits.length; L.meteor(k, 70, 50); assert.equal(k.land[50 * M.W + 70], M.LAND.rock); assert.ok(k.rabbits.length <= n && !k.rabbits.some((a) => Math.hypot(a.x - 70, a.y - 50) < 6)); run(k, 1);
+  const k = M.createIsland({ seed: 5 }); L.shape(k, 50, 40, 6, 'water'); assert.equal(k.land[40 * 128 + 50], M.LAND.water); assert.ok([...k.rabbits, ...k.foxes].every((a) => M.open(k, a.x, a.y)), 'nobody stands in the water'); L.shape(k, 50, 40, 6, 'meadow'); L.shape(k, 50, 40, 5, 'tree'); assert.ok(k.tree[40 * 128 + 50] || k.tree.some((t, i) => t && Math.abs(i % 128 - 50) < 4));
+  const n = k.rabbits.length; L.meteor(k, 70, 50); assert.equal(k.land[50 * 128 + 70], M.LAND.rock); assert.ok(k.rabbits.length <= n && !k.rabbits.some((a) => Math.hypot(a.x - 70, a.y - 50) < 6)); run(k, 1);
 }
 { // people: they settle, farm and grow; drought keeps them few
-  const grow = (rain, seed) => { const k = M.createIsland({ seed, wild: true, rain, rabbits: 120, foxes: 0 }); let x, y; do { x = 20 + k.rnd() * 88; y = 14 + k.rnd() * 44; } while (k.land[(y | 0) * M.W + (x | 0)] !== M.LAND.meadow); for (let i = 0; i < 8; i++) addPerson(k, x, y); return run(k, 8); };
+  const grow = (rain, seed) => { const k = M.createIsland({ seed, wild: true, rain, rabbits: 120, foxes: 0 }); let x, y; do { x = 20 + k.rnd() * 88; y = 14 + k.rnd() * 44; } while (k.land[(y | 0) * 128 + (x | 0)] !== M.LAND.meadow); for (let i = 0; i < 8; i++) addPerson(k, x, y); return run(k, 8); };
   let wet = 0, dry = 0; for (const s of [1, 2, 3]) { const a = grow(1, s), b = grow(0.25, s); wet += a.people.length; dry += b.people.length; assert.ok([...a.people, ...b.people].every((p) => M.open(a, p.x, p.y) || M.open(b, p.x, p.y))); assert.ok(a.people.length <= 320); if (s === 1) { assert.ok(a.villages.length >= 2 && a.villages.every((v) => v.name && v.pop >= 0), 'they found new villages'); assert.ok(earned(a, { hands: 0, start: 0.25, people: true }).includes('farm')); } } console.log(`  after 8 years: ${Math.round(wet / 3)} people with normal rain, ${Math.round(dry / 3)} in a drought`); assert.ok(wet > 150 * 3 && dry < 0.35 * wet);
 }
 
 const SOLVE = {
+  bronze: (k, t) => { if (t === 400 && k.villages[0]) L.shape(k, k.villages[0].x + 12, k.villages[0].y, 5, 'ore'); },
+  strait: (k, t) => { if (t) return; const [a, b] = k.villages, d = Math.hypot(b.x - a.x, b.y - a.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; for (let q = -90; q <= 90; q += 2) L.shape(k, x - (b.y - a.y) / d * q, y + (b.x - a.x) / d * q, 3, 'water'); },
   limit: (k, t) => { if (t === 5) k.foxes.length = 0; },
   settle: (k, t) => { if (t < 5) for (let i = 0; i < 10; i++) M.put(k, 'rabbit'); if (k.rabbits.length > 350 && !k.foxes.length) for (let i = 0; i < 12; i++) M.put(k, 'fox'); },
   rescue: (k, t) => { if (t === 20) k.foxes.length = 6; if (t > 300 && k.foxes.length < 4 && k.rabbits.length > 150) for (let i = 0; i < 4; i++) M.put(k, 'fox'); },
@@ -41,7 +43,7 @@ const SOLVE = {
 for (const c of CHALLENGES) {
   let won = 0, when = 0; for (const s of [11, 12, 13]) { const k = c.make(s), r = {}; for (let t = 0; t < 9 * M.YEAR; t++) { SOLVE[c.id](k, t); M.tick(k); const q = t % 10 === 0 && c.check(k, r); if (q) { if (q === 'won') { won++; when += t / M.YEAR; } break; } } }
   console.log(`  ${c.id.padEnd(8)} solved on ${won} of 3 islands, after about ${(when / (won || 1)).toFixed(1)} years`); assert.ok(won >= 2, c.id);
-  const k = c.make(11), r = {}; let idle = null; for (let t = 0; t < (c.id === 'rain' ? 5.1 : 2) * M.YEAR && !idle; t++) { M.tick(k); idle = c.check(k, r); } assert.notEqual(idle, 'won', `${c.id} is not solved by waiting`);
+  const k = c.make(11), r = {}; let idle = null; for (let t = 0; t < ({ rain: 5.1, bronze: 9.1, strait: 4.2 }[c.id] || 2) * M.YEAR && !idle; t++) { M.tick(k); idle = c.check(k, r); } assert.notEqual(idle, 'won', `${c.id} is not solved by waiting`);
 }
 for (const d of Object.values(DISCOVERIES)) assert.ok(d.id.startsWith('bio-') && d.title && d.text && d.how);
 console.log(`ok - island, ${CHALLENGES.length} challenges`);

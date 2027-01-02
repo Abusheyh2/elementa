@@ -37,7 +37,7 @@ Nothing to install, no account, and it is made to run on old computers.
   </tr>
   <tr>
     <td><img src="docs/media/ecosystem.webp" alt="Ecosystem: a world with forests, villages and rain clouds"><br>
-      <b>🦊 Ecosystem</b><br>A small world to play god in. Shape the land, send rain, fire and meteors, and set rabbits, foxes and people free. They decide for themselves: herds rise and fall, villages grow, and in the snow the whole herd turns white over the generations.</td>
+      <b>🦊 Ecosystem</b><br>A world to play god in. Raise islands out of the sea, send rain, earthquakes and meteors, and set wolves, sheep or people free. They decide for themselves: societies mine ore, smelt bronze, trade, quarrel and make peace, all the way from stone tools to radio masts.</td>
     <td><img src="docs/media/genetics.webp" alt="Genetics lab: green and golden pixel dragons with their babies"><br>
       <b>🐉 Genetics lab</b><br>Breed dragons by Mendel's rules, and edit a gene letter by letter in the real genetic code.</td>
   </tr>
@@ -102,7 +102,7 @@ The engines are written from scratch and checked against textbook results:
 | Accelerator | nuclear reactions and energies | published experiments |
 | Motion lab | rolling, collisions, springs, pendulums | 5/7 g on a slope, momentum, T = 2π√(l/g), conservation of energy |
 | Wave tank | the wave equation on 57 600 points | speed, wavelength, Doppler formula, silent angles behind two gaps |
-| Ecosystem | every animal on its own | swings of hunters and prey, carrying capacity, selection |
+| Ecosystem | every animal on its own | swings of hunters and prey, carrying capacity, selection, alloys, trade and eras |
 | Genetics lab | inheritance and the standard genetic code | 3 : 1, 9 : 3 : 3 : 1, codon table |
 | Orbit lab | gravity between all bodies | years of the planets, escape speed, Kepler's laws |
 | Plate lab | crust that floats on the mantle | height of continents, depth of the sea floor by age |

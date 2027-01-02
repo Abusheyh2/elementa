@@ -16,7 +16,7 @@ const IDEAS = [
   { title: 'Make waves disappear', hint: 'Wave tank: find the place where two waves cancel', go: 'physics/waves', params: { challenge: 'quiet' } },
   { title: 'Zoom into a human cell', hint: 'Life explorer: Digestion, then down to microvilli', go: 'bio/explorer', params: { organism: 'human', topic: 'villi' } },
   { title: 'Save an island', hint: 'Ecosystem: 20 rabbits and 45 hungry foxes', go: 'bio/ecology', params: { challenge: 'rescue' } },
-  { title: 'Play god', hint: 'Ecosystem: choose "Random world" and set people free', go: 'bio/ecology' },
+  { title: 'Play god', hint: 'Ecosystem: lead a society from stone tools to radio', go: 'bio/ecology' },
   { title: 'Breed a golden dragon', hint: 'Genetics lab: both parents are green', go: 'bio/genetics', params: { challenge: 'gold' } },
   { title: 'Repair a broken gene', hint: 'Genetics lab: one wrong letter is enough', go: 'bio/genetics', params: { challenge: 'repair' } },
   { title: 'Launch a planet', hint: 'Orbit lab: miss the star forever', go: 'space/orbits', params: { challenge: 'circle' } },
@@ -26,7 +26,9 @@ const SHOWN = 5;
 let first = Math.floor(Math.random() * IDEAS.length);
 
 const CSS = `
-.hub { position:absolute; inset:0; overflow:auto; padding:24px 16px 40px; }
+.hub { position:absolute; inset:0; overflow:auto; padding:24px 16px 40px; background:linear-gradient(#4f8bd2, #86b4e4 60%, #f2d9b6) fixed;
+  --c-panel:#24365f; --c-line:#7fa3dc; --c-line-dark:#1a2848; --c-soft:#dbe6fb; --c-muted:#b3c5ea; --c-gold:#ffd873; }
+.hub .panel { background:linear-gradient(#2c4273, #22345d); } .hub .btn:not(.primary) { background:#35508a; }
 .hub-in { max-width: 1120px; margin: 0 auto; }
 .hub h1 { font-family: var(--font-hd); font-weight:400; font-size: 30px; color: var(--c-gold); margin: 0 0 4px; }
 .hub .lead { color: #dfe6ff; font-size: 16px; margin: 0; max-width: 22em; line-height:1.45; }
@@ -34,7 +36,8 @@ const CSS = `
 .hub-hero canvas, .hub-pic { display:block; width:100%; height:100%; image-rendering:pixelated; }
 .hub-hero .txt { position:absolute; left:18px; top:12px; pointer-events:none; text-shadow:2px 2px 0 #05070e; }
 .hub-hero .spot { position:absolute; bottom:10px; transform:translateX(-50%); padding:4px 10px; background:rgba(5,7,14,.88); border:var(--px) solid var(--c-gold); color:var(--c-gold); font-size:14px; white-space:nowrap; pointer-events:none; }
-.hub-card .hub-pic { height:66px; width:calc(100% + 28px); margin:-4px -14px 2px; background:#0a0f1e; }
+.hub-card .hub-pic { height:66px; width:calc(100% + 28px); margin:-4px -14px 2px; }
+.hub-pic[data-pic=chem] { background:linear-gradient(#5a4a8a, #c9785a); } .hub-pic[data-pic=physics] { background:linear-gradient(#2f6fb0, #5aa8d8); } .hub-pic[data-pic=bio] { background:linear-gradient(#1f6a6a, #3f9a72); } .hub-pic[data-pic=space] { background:linear-gradient(#33286e, #6a4fa8); }
 @media (prefers-reduced-motion: no-preference) {
   .hub-in > * { animation: hub-in .42s steps(7) backwards; } .hub-in > :nth-child(2) { animation-delay:.07s; } .hub-in > :nth-child(3) { animation-delay:.14s; } .hub-in > :nth-child(4) { animation-delay:.21s; } .hub-in > :nth-child(5) { animation-delay:.28s; }
   .hub-start .step, .hub-card { transition: transform .12s steps(3); } .hub-start .step:hover, .hub-card:hover { transform: translateY(-4px); }
