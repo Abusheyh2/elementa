@@ -501,6 +501,8 @@ export function createSim(M, { seed = 0x9e3779b9 } = {}) {
         if (f.boom || f.spread || f.event === 'thermite') ignite(j, a, b); else { ignite(j, a, b); if (rnd() < 0.5) finish(j, f); }
       });
       for (const c of cells) if (air.t[c] < most) book('tools', air.heat(c, step * air.m[c] * AIR_CAP));
+    } else if (tool === 'oxygen') {      // becomes part of the air itself, at 25 °C, so it brings no heat; oxygen from the gases stays a dot
+      const cells = new Set(); square(x, y, r, (a, b) => cells.add(cellAt(a, b))); for (const c of cells) if (!air.block[c] && air.m[c] < 20) { const d = strong ? 0.6 : 0.2; air.add(c, d * AIR_CAP, ROOM, d); }
     } else if (tool === 'wind') {
       const q = Math.ceil((r + 2) / AC), push = strong ? 1.2 : 0.35, cx = (x / AC) | 0, cy = (y / AC) | 0; air.calm = false;
       for (let b = cy - q; b <= cy + q; b++) for (let a = cx - q; a <= cx + q; a++) if (a >= 0 && b >= 0 && a < AW && b < air.AH) { const c = b * AW + a; air.u[c] = Math.max(-7, Math.min(7, air.u[c] + (o.dx || 0) * push)); air.v[c] = Math.max(-7, Math.min(7, air.v[c] + (o.dy || 0) * push)); }

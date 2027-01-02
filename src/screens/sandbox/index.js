@@ -14,7 +14,7 @@ import { esc } from '../../ui/overlay.js';
 const W = 400, H = 224, KEY = 'elementa.sandbox.v1';
 const TOOLS = [
   ['place', 'Draw', 'B', 'Draw with the material of the button you press'], ['line', 'Line', 'L', 'Draw a straight line'], ['fill', 'Fill', 'F', 'Fill an empty space. In the open it fills up to the height where you click'],
-  ['erase', 'Erase', 'E', 'Remove dots'], ['wind', 'Wind', 'W', 'Drag to blow the air along'], ['drag', 'Grab', 'D', 'Drag loose dots around'], ['mix', 'Mix', 'M', 'Stir dots together'],
+  ['erase', 'Erase', 'E', 'Remove dots'], ['wind', 'Wind', 'W', 'Drag to blow the air along'], ['oxygen', 'Add oxygen', 'O', 'Blow pure oxygen into the air. Its share goes up, and so does the pressure'], ['drag', 'Grab', 'D', 'Drag loose dots around'], ['mix', 'Mix', 'M', 'Stir dots together'],
   ['heat', 'Heat', 'H', '25 degrees warmer with every step. With Shift 75'], ['cool', 'Cool', 'C', 'Cool things down. With Shift everything freezes at once, to -270 °C'], ['incinerate', 'Incinerate', 'I', 'A million degrees at a time. Keep your distance'], ['spark', 'Spark', 'S', 'Send current into metal, or set off explosives'],
 ];
 const MAX_SIZE = 80, SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], VIEWS = [['normal', 'Normal'], ['heat', 'Heat'], ['air', 'Air']];
@@ -216,7 +216,7 @@ function mount(root, ctx, params = {}) {
     tg.clearRect(0, 0, W, H); if (!pointer) return;
     const [x, y] = pointer.map(Math.floor), n = tool === 'fill' ? 1 : size, lo = (n - 1) >> 1, s = stroke?.slot || active;      // the square that the brush covers, see square() in sim.js
     if (tool === 'line' && stroke) { const dx = x - stroke.x0, dy = y - stroke.y0, k = Math.max(1, Math.abs(dx), Math.abs(dy)); tg.fillStyle = colorOf(slots[s]); tg.globalAlpha = 0.6; for (let q = 0; q <= k; q++) { const a = Math.round(stroke.x0 + dx * q / k) - lo, b = Math.round(stroke.y0 + dy * q / k) - lo; tg.clearRect(a, b, n, n); tg.fillRect(a, b, n, n); } tg.globalAlpha = 1; }
-    tg.fillStyle = tool === 'erase' ? '#ff5c5c' : tool === 'incinerate' ? '#ff4a1f' : tool === 'heat' ? '#ff8a5c' : tool === 'cool' || tool === 'wind' ? '#7fd0ff' : tool === 'spark' ? '#fff2a0' : '#ffffff';
+    tg.fillStyle = tool === 'erase' ? '#ff5c5c' : tool === 'incinerate' ? '#ff4a1f' : tool === 'heat' ? '#ff8a5c' : tool === 'cool' || tool === 'wind' || tool === 'oxygen' ? '#7fd0ff' : tool === 'spark' ? '#fff2a0' : '#ffffff';
     const a = x - lo - 1, b = y - lo - 1; tg.fillRect(a, b, n + 2, 1); tg.fillRect(a, b + n + 1, n + 2, 1); tg.fillRect(a, b, 1, n + 2); tg.fillRect(a + n + 1, b, 1, n + 2);      // a frame just outside it
     if (strong()) for (const [u, v] of [[a - 1, b - 1], [a + n, b - 1], [a - 1, b + n], [a + n, b + n]]) tg.fillRect(u, v, 3, 3);      // boosted: heavy corners
   }
